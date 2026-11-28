@@ -70,7 +70,8 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 	if n.open && !n.loaded && !n.loading && n.err == nil {
 		b.loadTables(n)
 	}
-	schema := ui.TreeItem(c, n.name, &n.open, func() {
+	// The rows have no label of the tree's own: the icon goes before the name, where a label would come first.
+	schema := ui.TreeItem(c, "", &n.open, func() {
 		switch {
 		case n.err != nil:
 			ui.Text(c, errorText(n.err)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
@@ -83,14 +84,21 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		}
 		for _, table := range n.tables {
 			key := prefix + "\x00" + n.name + "\x00" + table.Name
-			item := ui.TreeItem(c, table.Name, nil, nil)
+			item := ui.TreeItem(c, "", nil, nil).Label(table.Name)
 			chosenLook(c, item, *selected == key)
+			color := t.Accent
 			switch table.Kind {
 			case driver.KindView:
 				item.Tooltip("View")
+				color = t.Success
 			case driver.KindMaterializedView:
 				item.Tooltip("Materialized view")
+				color = t.Success
 			}
+			item.Children(func() {
+				treeIcon(c, iconTable, color)
+				ui.Text(c, table.Name).SingleLine()
+			})
 			open := item.Clicked()
 			item.ContextMenu(func(m *ui.Menu) {
 				if m.Item("Open").Chosen() {
@@ -105,6 +113,10 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				actions.openTable(n.name, table.Name)
 			}
 		}
+	}).Label(n.name)
+	schema.Children(func() {
+		treeIcon(c, iconDatabase, t.Warning)
+		ui.Text(c, n.name).SingleLine()
 	})
 	schema.ContextMenu(func(m *ui.Menu) {
 		if m.Item("ER Diagram").Chosen() {
