@@ -4,10 +4,12 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -209,12 +211,29 @@ type File struct {
 // knownTools are the programs a [tools] table can place.
 var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "ssh"}
 
-// A missing file is an empty one.
+// fileMode is the only mode a config file is read with, as it holds passwords in plain text.
+const fileMode fs.FileMode = 0o600
+
+// A missing file is an empty one. A file with any mode but fileMode is not read.
 func Load(path string) (File, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return File{}, nil
 	}
+	if err != nil {
+		return File{}, err
+	}
+	defer f.Close()
+	// The mode is taken from the open file, so that it is the mode of what gets read.
+	info, err := f.Stat()
+	if err != nil {
+		return File{}, err
+	}
+	// Windows has no such modes: every file there reports the same one.
+	if mode := info.Mode().Perm(); mode != fileMode && runtime.GOOS != "windows" {
+		return File{}, fmt.Errorf("its permissions are %04o but must be %04o, as it holds passwords: run chmod 600 %s", mode, fileMode, shellQuote(path))
+	}
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return File{}, err
 	}
@@ -273,4 +292,9 @@ func Load(path string) (File, error) {
 		out.Connections = append(out.Connections, conn)
 	}
 	return out, nil
+}
+
+// shellQuote writes path so that a shell takes it as one word.
+func shellQuote(path string) string {
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
