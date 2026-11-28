@@ -37,3 +37,9 @@ user = "root"
 password = "mysql"
 database = "blog"
 color = "#4a6fe3"
+
+# A SQLite database, made by docker compose as this folder's notes.db.
+[connections.notes]
+kind = "sqlite"
+path = "notes.db"
+color = "#8a8f99"

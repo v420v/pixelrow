@@ -28,6 +28,9 @@ type Driver struct{}
 var _ driver.Driver = Driver{}
 
 func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
+	if cfg.Host == "" {
+		return nil, errors.New("a MySQL connection needs host, the server of its database")
+	}
 	port := cfg.Port
 	if port == 0 {
 		port = Driver{}.DefaultPort()
@@ -127,6 +130,8 @@ func (Driver) DefaultSchema(database string) string { return database }
 func (Driver) QuoteIdent(name string) string {
 	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
+
+func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " () VALUES ()" }
 
 func (Driver) Placeholder(int) string { return "?" }
 

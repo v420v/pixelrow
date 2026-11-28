@@ -25,6 +25,8 @@ type Connection struct {
 	User     string `toml:"user"`
 	Password string `toml:"password"`
 	Database string `toml:"database"`
+	// Path is the file of a database that is one, as SQLite's is, in place of Host. It is absolute once loaded.
+	Path string `toml:"path"`
 	// SSH is the SSH server to reach Host through. Its zero value connects directly.
 	SSH SSH `toml:"ssh"`
 	// Color marks the connection wherever it shows, as "#rgb" or "#rrggbb", or is "" for none.
@@ -153,6 +155,11 @@ const template = `# Connections of PixelRow.
 # passphrase = "the passphrase of the key"
 # password = "the password of the server, where it asks for one"
 
+# A SQLite database is a file, named by path in place of host. A path that does not start at / or ~ starts at this file's folder.
+# [connections.notes]
+# kind = "sqlite"
+# path = "~/Documents/notes.db"
+
 # A color to tell a connection apart wherever it shows, and readonly to keep the app from writing to it.
 # [connections.production]
 # color = "#dc2626"
@@ -161,6 +168,7 @@ const template = `# Connections of PixelRow.
 # Anything else the driver takes when it connects goes in options, under the driver's own names.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
 # MySQL: the parameters of its Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
+# SQLite: its PRAGMAs (foreign_keys, busy_timeout, …).
 # [connections.production.options]
 # sslmode = "verify-full"
 # sslrootcert = "~/certs/ca.pem"
@@ -267,8 +275,18 @@ func Load(path string) (File, error) {
 		if conn.Kind == "" {
 			conn.Kind = DefaultKind
 		}
-		if strings.TrimSpace(conn.Host) == "" {
-			return File{}, fmt.Errorf("connection %q has no host", conn.Name)
+		switch {
+		case conn.Path != "" && conn.Host != "":
+			return File{}, fmt.Errorf("connection %q has both host and path: a database is a server or a file", conn.Name)
+		case conn.Path != "" && conn.SSH.Host != "":
+			return File{}, fmt.Errorf("connection %q has both path and ssh: a file is opened on this machine", conn.Name)
+		case conn.Path != "":
+			conn.Path, err = absolute(conn.Path, filepath.Dir(path))
+			if err != nil {
+				return File{}, err
+			}
+		case strings.TrimSpace(conn.Host) == "":
+			return File{}, fmt.Errorf("connection %q has no host, nor path for a database that is a file", conn.Name)
 		}
 		if conn.Port < 0 || conn.Port > 65535 {
 			return File{}, fmt.Errorf("connection %q has an invalid port %d", conn.Name, conn.Port)
@@ -292,6 +310,21 @@ func Load(path string) (File, error) {
 		out.Connections = append(out.Connections, conn)
 	}
 	return out, nil
+}
+
+// absolute resolves a path of the config file: "~/" is the home folder, and a relative path starts at dir, the folder of the file.
+func absolute(path, dir string) (string, error) {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(home, rest), nil
+	}
+	if filepath.IsAbs(path) {
+		return filepath.Clean(path), nil
+	}
+	return filepath.Abs(filepath.Join(dir, path))
 }
 
 // shellQuote writes path so that a shell takes it as one word.

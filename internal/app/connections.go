@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -150,7 +151,7 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 					s.selected = name
 					s.onTable(name, schema, table)
 				},
-				dump:    func(schema, table string) { s.onDump(name, schema, table) },
+				dump:    s.dumpIn(n),
 				diagram: func(schema string) { s.onDiagram(name, schema) },
 				runFile: s.runFileIn(n),
 			})
@@ -188,7 +189,7 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 			s.selected, s.selectedTable = name, ""
 			s.onQuery(name)
 		}
-		if m.Item("Run SQL File…").Disabled(n.conf.ReadOnly).Chosen() {
+		if m.Item("Run SQL File…").Disabled(n.conf.ReadOnly || tools.Clients[n.conf.Kind] == nil).Chosen() {
 			s.onRunFile(name, "")
 		}
 		m.Separator()
@@ -212,6 +213,14 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 			n.open = !n.open
 		}
 	}
+}
+
+// dumpIn returns what dumps a schema or a table of n, or nil where no program does.
+func (s *connections) dumpIn(n *connNode) func(schema, table string) {
+	if tools.Dumpers[n.conf.Kind] == nil {
+		return nil
+	}
+	return func(schema, table string) { s.onDump(n.conf.Name, schema, table) }
 }
 
 // runFileIn returns what runs a SQL file in a schema of n, or nil where a file cannot be aimed at one.
@@ -332,6 +341,7 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 		User:       conf.User,
 		Password:   conf.Password,
 		Database:   conf.Database,
+		Path:       conf.Path,
 		ReadOnly:   conf.ReadOnly,
 		Options:    conf.Options,
 		ServerName: tlsName(conf),
@@ -452,6 +462,10 @@ func (s *connections) Close() {
 // address describes where conn points, as user@host:port/database, with the SSH server it goes through.
 // hostPort is where the database of conn listens, with the port its kind uses when conn names none.
 func (s *connections) hostPort(conn config.Connection) string {
+	// The folders of a file would push its name out of a narrow sidebar.
+	if conn.Path != "" {
+		return filepath.Base(conn.Path)
+	}
 	port := conn.Port
 	if drv := s.drivers[conn.Kind]; port == 0 && drv != nil {
 		port = drv.DefaultPort()
@@ -463,6 +477,9 @@ func (s *connections) hostPort(conn config.Connection) string {
 }
 
 func address(conn config.Connection) string {
+	if conn.Path != "" {
+		return conn.Path
+	}
 	s := conn.Host
 	if conn.User != "" {
 		s = conn.User + "@" + s

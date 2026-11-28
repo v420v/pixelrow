@@ -9,6 +9,8 @@ type Config struct {
 	User     string
 	Password string
 	Database string
+	// Path is the file of a database that is one, in place of Host.
+	Path string
 	// ReadOnly makes the session refuse statements that write.
 	ReadOnly bool
 	// Options are the driver's own connection parameters, by the names the driver gives them.
@@ -23,6 +25,8 @@ type Driver interface {
 	QuoteIdent(name string) string
 	// Placeholder is how the sql of Conn.Exec writes its nth parameter, counted from 1.
 	Placeholder(n int) string
+	// InsertDefaults is the statement that adds to table, written as the sql names it, a row of defaults alone, which each database writes its own way.
+	InsertDefaults(table string) string
 	// DefaultPort is the port Open connects to when Config names none.
 	DefaultPort() int
 	// DefaultSchema is the schema a table named without one is looked up in, on a connection to database. It is "" when there is none.

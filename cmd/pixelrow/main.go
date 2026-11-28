@@ -12,6 +12,7 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/internal/driver/mysql"
 	"github.com/v420v/pixelrow/internal/driver/postgres"
+	"github.com/v420v/pixelrow/internal/driver/sqlite"
 	"github.com/v420v/pixelrow/internal/tools"
 )
 
@@ -40,6 +41,7 @@ func main() {
 		drivers := map[string]driver.Driver{
 			"postgres": postgres.Driver{},
 			"mysql":    mysql.Driver{},
+			"sqlite":   sqlite.Driver{},
 		}
 		a := app.New(app.Options{
 			Drivers:    drivers,

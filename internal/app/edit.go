@@ -160,9 +160,9 @@ func (e *edits) statements(drv driver.Driver, rows [][]driver.Value) []statement
 				values = append(values, drv.Placeholder(len(args)))
 			}
 		}
-		// A row of defaults alone still has to name a column: PostgreSQL and MySQL share no other way to write it.
 		if len(names) == 0 {
-			names, values = []string{drv.QuoteIdent(e.columns[0])}, []string{"DEFAULT"}
+			out = append(out, statement{drv.InsertDefaults(e.table), nil})
+			continue
 		}
 		out = append(out, statement{"INSERT INTO " + e.table + " (" + strings.Join(names, ", ") + ") VALUES (" + strings.Join(values, ", ") + ")", args})
 	}

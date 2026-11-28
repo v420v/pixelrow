@@ -23,6 +23,9 @@ type Driver struct{}
 var _ driver.Driver = Driver{}
 
 func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
+	if cfg.Host == "" {
+		return nil, errors.New("a PostgreSQL connection needs host, the server of its database")
+	}
 	port := cfg.Port
 	if port == 0 {
 		port = Driver{}.DefaultPort()
@@ -78,6 +81,8 @@ func (Driver) DefaultSchema(string) string { return "public" }
 func (Driver) QuoteIdent(name string) string {
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
+
+func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " DEFAULT VALUES" }
 
 func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
 
