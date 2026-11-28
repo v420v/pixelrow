@@ -11,8 +11,12 @@ go tool mygo dev            # run the app, reloading as the code changes
 go tool mygo build          # package the app into build/
 go build ./... && go vet ./...
 gofmt -l .                  # must print nothing
-docker compose up -d --wait # databases to connect to
+docker compose up -d --wait # databases to connect to, put back to the data of dev/db
 ```
+
+`dev/pixelrow/config.toml` has the connections to those databases: run the app with `XDG_CONFIG_HOME="$PWD/dev"` to use it, after `chmod 600` on the file.
+
+Every `docker compose up -d` drops what the servers hold and fills them again from `dev/db`, so anything done to them by hand is gone after the next one. The data is the same on every run: write it without `random()`, `now()` or anything else that changes. The schema `showcase` of the connection shop, and the database `showcase` of the connection blog, hold what is awkward to show: every type, NULLs, long values, names that need quoting, a table without a key, an empty one, a wide one and one of many rows. Add a case there when a change is about one.
 
 The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. That file is the user's own and holds real passwords: do not edit it or print what it holds.
 

@@ -1,37 +1,74 @@
-# docker compose up -d --wait
+# The databases to develop against: docker compose up -d --wait
+#
+# Every "up" puts them back to the data of dev/db, running or not: the seed services run again each time,
+# and drop whatever the servers hold before they fill them. Nothing is kept on disk either.
+# dev/pixelrow/config.toml has the connections to them.
+name: pixelrow
+
 services:
-  postgres:
+  shop:
     image: postgres:17
     ports:
       - "127.0.0.1:55432:5432"
     environment:
       POSTGRES_PASSWORD: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      # Over TCP, so the check fails while the first start still runs without networking.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 1s
       timeout: 3s
       retries: 30
 
-  postgres-warehouse:
+  shop-seed:
+    image: postgres:17
+    depends_on:
+      shop:
+        condition: service_healthy
+    environment:
+      PGHOST: shop
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    volumes:
+      - ./dev/db/shop:/seed:ro
+    command: ["psql", "--quiet", "--set", "ON_ERROR_STOP=1", "--dbname", "postgres", "--file", "/seed/seed.sql"]
+
+  warehouse:
     image: postgres:17
     ports:
       - "127.0.0.1:55433:5432"
     environment:
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: warehouse
+    tmpfs:
+      - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "warehouse"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 1s
       timeout: 3s
       retries: 30
 
-  mysql:
+  warehouse-seed:
+    image: postgres:17
+    depends_on:
+      warehouse:
+        condition: service_healthy
+    environment:
+      PGHOST: warehouse
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    volumes:
+      - ./dev/db/warehouse:/seed:ro
+    command: ["psql", "--quiet", "--set", "ON_ERROR_STOP=1", "--dbname", "postgres", "--file", "/seed/seed.sql"]
+
+  blog:
     image: mysql:8.4
     ports:
       - "127.0.0.1:53306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: mysql
-      MYSQL_DATABASE: app
+    tmpfs:
+      - /var/lib/mysql
     healthcheck:
       # Over TCP, so the check fails while the first start still runs without networking.
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmysql"]
@@ -39,3 +76,26 @@ services:
       timeout: 3s
       retries: 60
 
+  blog-seed:
+    image: mysql:8.4
+    depends_on:
+      blog:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: mysql
+    volumes:
+      - ./dev/db/blog:/seed:ro
+    command: ["sh", "/seed/seed.sh"]
+
+  # Depends on the seeding having ended, which is what makes "up --wait" wait for it.
+  ready:
+    image: postgres:17
+    depends_on:
+      shop-seed:
+        condition: service_completed_successfully
+      warehouse-seed:
+        condition: service_completed_successfully
+      blog-seed:
+        condition: service_completed_successfully
+    command: ["sleep", "infinity"]
+    stop_grace_period: 0s
