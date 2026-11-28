@@ -1,4 +1,4 @@
-// Package mysql implements driver.Driver for MySQL.
+// Package mysql implements driver.Driver for MySQL, and for MariaDB, which it tells apart by itself once connected.
 package mysql
 
 import (
@@ -83,10 +83,12 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 	}
 	c := &conn{db: db, sc: sc}
 	// The ID is what KILL QUERY names to cancel a query of this session.
-	if err := sc.QueryRowContext(ctx, "SELECT CONNECTION_ID()").Scan(&c.id); err != nil {
+	var version string
+	if err := sc.QueryRowContext(ctx, "SELECT CONNECTION_ID(), VERSION()").Scan(&c.id, &version); err != nil {
 		c.Close()
 		return nil, wrapErr(ctx, err)
 	}
+	c.maria = strings.Contains(version, "MariaDB")
 	// A result read a page at a time waits between reads, and the server drops a client it cannot write to for this long.
 	if _, err := sc.ExecContext(ctx, "SET SESSION net_write_timeout = 600"); err != nil {
 		c.Close()
@@ -139,6 +141,8 @@ type conn struct {
 	db *sql.DB
 	sc *sql.Conn
 	id int64
+	// maria is set when the server is MariaDB, which speaks MySQL's protocol and differs in what it keeps about itself.
+	maria bool
 }
 
 func (c *conn) Ping(ctx context.Context) error {
@@ -215,15 +219,24 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			return nil, err
 		}
 		col.Default = driver.Value{Text: def.String, Null: !def.Valid}
+		// MariaDB writes the lack of a default as the word NULL, and a default that is that text in quotes.
+		if c.maria && def.String == "NULL" {
+			col.Default = driver.Value{Null: true}
+		}
 		info.Columns = append(info.Columns, col)
 	}
 	if err := closeRows(ctx, rows); err != nil {
 		return nil, err
 	}
 
+	// MySQL names the expression of a part of an index that is one. MariaDB has no such indexes, nor the column.
+	part := "COALESCE(column_name, expression)"
+	if c.maria {
+		part = "column_name"
+	}
 	rows, err = c.sc.QueryContext(ctx, `
 		SELECT index_name, NOT non_unique, index_name = 'PRIMARY',
-			COALESCE(GROUP_CONCAT(COALESCE(column_name, expression) ORDER BY seq_in_index SEPARATOR ', '), '')
+			COALESCE(GROUP_CONCAT(`+part+` ORDER BY seq_in_index SEPARATOR ', '), '')
 		FROM information_schema.statistics
 		WHERE table_schema = ? AND table_name = ?
 		GROUP BY index_name, non_unique ORDER BY index_name = 'PRIMARY' DESC, index_name`, schema, table)
@@ -315,7 +328,7 @@ func (c *conn) Diagram(ctx context.Context, schema string) (*driver.SchemaDiagra
 		SELECT c.table_name, c.column_name, c.column_type, c.column_key = 'PRI'
 		FROM information_schema.columns c
 		JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-		WHERE c.table_schema = ? AND t.table_type = 'BASE TABLE'
+		WHERE c.table_schema = ? AND t.table_type IN ('BASE TABLE', 'SYSTEM VERSIONED')
 		ORDER BY c.table_name, c.ordinal_position`, schema)
 	if err != nil {
 		return nil, wrapErr(ctx, err)

@@ -1,4 +1,4 @@
-// Package tools runs the command-line programs of the databases: mysqldump and pg_dump to dump, mysql and psql to run SQL files.
+// Package tools runs the command-line programs of the databases: mysqldump, mariadb-dump and pg_dump to dump, mysql, mariadb and psql to run SQL files.
 package tools
 
 import (
@@ -24,6 +24,7 @@ func Find(name, configured string) (string, error) {
 		"/opt/homebrew/bin", "/usr/local/bin",
 		"/opt/homebrew/opt/libpq/bin", "/usr/local/opt/libpq/bin",
 		"/opt/homebrew/opt/mysql-client/bin", "/usr/local/opt/mysql-client/bin",
+		"/opt/homebrew/opt/mariadb/bin", "/usr/local/opt/mariadb/bin",
 		"/Applications/Postgres.app/Contents/Versions/latest/bin",
 		"/usr/local/mysql/bin",
 		"/etc/profiles/per-user/" + os.Getenv("USER") + "/bin", "/run/current-system/sw/bin",

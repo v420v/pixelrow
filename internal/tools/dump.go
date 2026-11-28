@@ -54,7 +54,9 @@ type Dumper struct {
 
 // Dumpers maps a connection's kind to the program that dumps it.
 var Dumpers = map[string]*Dumper{
-	"mysql":    {Name: "mysqldump", Extras: mysqlExtras, command: mysqldump},
+	"mysql": {Name: "mysqldump", Extras: mysqlExtras, command: mysqldump},
+	// MySQL's mysqldump asks a MariaDB server for tables it does not have, so MariaDB is dumped with its own.
+	"mariadb":  {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
 	"postgres": {Name: "pg_dump", Extras: pgExtras, command: pgDump},
 }
 
@@ -63,7 +65,12 @@ var mysqlExtras = []Extra{
 	{Key: "triggers", Label: "Triggers", Default: true},
 }
 
-func mysqldump(o DumpOptions) (args, env []string) {
+func mysqldump(o DumpOptions) (args, env []string) { return mysqlDumpArgs(o, mysqlTLS(o.Target)) }
+
+func mariadbDump(o DumpOptions) (args, env []string) { return mysqlDumpArgs(o, mariadbTLS(o.Target)) }
+
+// mysqlDumpArgs is what mysqldump and mariadb-dump share, which is all but how they are told to encrypt.
+func mysqlDumpArgs(o DumpOptions, tls []string) (args, env []string) {
 	args = []string{
 		"--host=" + o.Host, "--user=" + o.User,
 		// One transaction gives a consistent copy of InnoDB tables without locking them.
@@ -74,7 +81,7 @@ func mysqldump(o DumpOptions) (args, env []string) {
 		// A port only counts over TCP, and "localhost" alone means the socket file.
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
 	}
-	args = append(args, mysqlTLS(o.Target)...)
+	args = append(args, tls...)
 	switch o.Content {
 	case StructureOnly:
 		args = append(args, "--no-data")

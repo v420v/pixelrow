@@ -35,15 +35,22 @@ type Client struct {
 // Clients maps a connection's kind to its client.
 var Clients = map[string]*Client{
 	"mysql":    {Name: "mysql", PerSchema: true, command: mysqlClient},
+	"mariadb":  {Name: "mariadb", PerSchema: true, command: mariadbClient},
 	"postgres": {Name: "psql", SingleTransaction: true, command: psql},
 }
 
-func mysqlClient(o RunOptions) (args, env []string) {
+func mysqlClient(o RunOptions) (args, env []string) { return mysqlClientArgs(o, mysqlTLS(o.Target)) }
+
+func mariadbClient(o RunOptions) (args, env []string) {
+	return mysqlClientArgs(o, mariadbTLS(o.Target))
+}
+
+func mysqlClientArgs(o RunOptions, tls []string) (args, env []string) {
 	args = []string{"--host=" + o.Host, "--user=" + o.User, "--default-character-set=utf8mb4"}
 	if o.Port != 0 {
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
 	}
-	args = append(args, mysqlTLS(o.Target)...)
+	args = append(args, tls...)
 	if o.KeepGoing {
 		args = append(args, "--force")
 	}

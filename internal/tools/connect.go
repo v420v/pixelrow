@@ -71,6 +71,32 @@ func pgConnect(t Target) (arg string, env []string) {
 	return "--dbname=" + strings.TrimSpace(b.String()), env
 }
 
+// mariadbTLS is mysqlTLS for mariadb and mariadb-dump, which have no --ssl-mode and check the certificate unless told not to.
+func mariadbTLS(t Target) []string {
+	var args []string
+	for _, key := range []string{"ssl-ca", "ssl-cert", "ssl-key"} {
+		if t.Options[key] != "" {
+			args = append(args, "--"+key+"="+t.Options[key])
+		}
+	}
+	mode := strings.ToLower(t.Options["tls"])
+	if mode == "" && len(args) > 0 {
+		mode = "true"
+	}
+	switch mode {
+	case "true", "1":
+		return append(args, "--ssl", "--ssl-verify-server-cert")
+	case "skip-verify":
+		return append(args, "--ssl", "--skip-ssl-verify-server-cert")
+	case "preferred":
+		// Encrypting when the server can is what these programs do by themselves, but only if they need not check it.
+		return append(args, "--skip-ssl-verify-server-cert")
+	case "false", "0":
+		return append(args, "--skip-ssl")
+	}
+	return args
+}
+
 // mysqlTLS returns the arguments that make mysql and mysqldump encrypt as the options of t ask the driver to.
 // The other options are the driver's own, and mean nothing to these programs.
 func mysqlTLS(t Target) []string {

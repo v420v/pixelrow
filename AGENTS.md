@@ -35,7 +35,7 @@ The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `
 cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
 internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
-internal/driver   the interface a database is used through, with postgres/, mysql/ and sqlite/ implementing it
+internal/driver   the interface a database is used through, with postgres/, mysql/ (MariaDB too) and sqlite/ implementing it
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql and ssh
 ```
 
