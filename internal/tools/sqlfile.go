@@ -37,6 +37,9 @@ var Clients = map[string]*Client{
 	"mysql":    {Name: "mysql", PerSchema: true, command: mysqlClient},
 	"mariadb":  {Name: "mariadb", PerSchema: true, command: mariadbClient},
 	"postgres": {Name: "psql", SingleTransaction: true, command: psql},
+	// CockroachDB takes psql, but has no program that dumps it as pg_dump does.
+	// It commits before a statement that changes the schema, so one transaction would not undo a file.
+	"cockroach": {Name: "psql", command: cockroachClient},
 }
 
 func mysqlClient(o RunOptions) (args, env []string) { return mysqlClientArgs(o, mysqlTLS(o.Target)) }
@@ -58,6 +61,14 @@ func mysqlClientArgs(o RunOptions, tls []string) (args, env []string) {
 		args = append(args, o.Database)
 	}
 	return args, []string{"MYSQL_PWD=" + o.Password}
+}
+
+func cockroachClient(o RunOptions) (args, env []string) {
+	// psql would go to PostgreSQL's port when told none.
+	if o.Port == 0 {
+		o.Port = 26257
+	}
+	return psql(o)
 }
 
 func psql(o RunOptions) (args, env []string) {

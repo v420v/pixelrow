@@ -17,7 +17,7 @@
 
 ## Features
 
-- **Connections**: PostgreSQL, MySQL, MariaDB and SQLite, several open at once, each in its own tabs, read from a TOML file.
+- **Connections**: PostgreSQL, MySQL, MariaDB, CockroachDB and SQLite, several open at once, each in its own tabs, read from a TOML file.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
@@ -46,7 +46,7 @@ On the first start PixelRow creates `~/.config/pixelrow/config.toml` with commen
 
 ```toml
 [connections.local]
-kind = "postgres"       # or "mysql", "mariadb" or "sqlite"; postgres when left out
+kind = "postgres"       # or "mysql", "mariadb", "cockroach" or "sqlite"; postgres when left out
 host = "127.0.0.1"
 port = 5432
 user = "postgres"
@@ -54,7 +54,7 @@ password = "postgres"
 database = "postgres"
 ```
 
-Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers, a MySQL server, a MariaDB server and a SQLite file, filled with tables of every sort, and a config file with the connections to them:
+Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers, a MySQL server, a MariaDB server, a CockroachDB server and a SQLite file, filled with tables of every sort, and a config file with the connections to them:
 
 ```sh
 docker compose up -d --wait
@@ -105,7 +105,7 @@ connect_timeout = 10
 statement_timeout = "30s"
 ```
 
-- **PostgreSQL**: the [connection parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) that [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#ParseConfig) knows, such as `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `connect_timeout` and `target_session_attrs`. Any other name is a setting of the session, such as `search_path` or `statement_timeout`.
+- **PostgreSQL** and **CockroachDB**: the [connection parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) that [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#ParseConfig) knows, such as `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `connect_timeout` and `target_session_attrs`. Any other name is a setting of the session, such as `search_path` or `statement_timeout`.
 - **SQLite**: its [PRAGMAs](https://sqlite.org/pragma.html), such as `busy_timeout` and `journal_mode`. Foreign keys are checked unless `foreign_keys = "off"` says otherwise.
 - **MySQL** and **MariaDB**: the [parameters of the Go driver](https://github.com/go-sql-driver/mysql#parameters), such as `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation` and `timeout`, and `ssl-ca`, `ssl-cert` and `ssl-key` for certificate files. Any other name is a system variable of the session, such as `sql_mode`.
 
@@ -147,6 +147,8 @@ mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
 mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 ```
 
+CockroachDB runs SQL files with `psql`, and has no program that dumps it.
+
 A MariaDB server also answers a connection of kind `mysql`, but is dumped with MariaDB's own programs only as kind `mariadb`: `mysqldump` asks it for tables it does not have.
 
 
@@ -154,4 +156,4 @@ A MariaDB server also answers a connection of kind `mysql`, but is dumped with M
 
 Issues and pull requests are welcome.
 
-The PostgreSQL, MySQL, MariaDB and SQLite logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).
+The PostgreSQL, MySQL, MariaDB, CockroachDB and SQLite logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).
