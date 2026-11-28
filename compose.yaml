@@ -87,6 +87,14 @@ services:
       - ./dev/db/blog:/seed:ro
     command: ["sh", "/seed/seed.sh"]
 
+  # SQLite has no server: its database is a file, made anew beside the config file that names it.
+  notes-seed:
+    image: python:3-alpine
+    volumes:
+      - ./dev/db/notes:/seed:ro
+      - ./dev/pixelrow:/out
+    command: ["python", "/seed/seed.py", "/out/notes.db"]
+
   # Depends on the seeding having ended, which is what makes "up --wait" wait for it.
   ready:
     image: postgres:17
@@ -96,6 +104,8 @@ services:
       warehouse-seed:
         condition: service_completed_successfully
       blog-seed:
+        condition: service_completed_successfully
+      notes-seed:
         condition: service_completed_successfully
     command: ["sleep", "infinity"]
     stop_grace_period: 0s

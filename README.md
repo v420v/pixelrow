@@ -17,7 +17,7 @@
 
 ## Features
 
-- **Connections**: several open at once, each in its own tabs, read from a TOML file.
+- **Connections**: PostgreSQL, MySQL and SQLite, several open at once, each in its own tabs, read from a TOML file.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
@@ -46,7 +46,7 @@ On the first start PixelRow creates `~/.config/pixelrow/config.toml` with commen
 
 ```toml
 [connections.local]
-kind = "postgres"       # or "mysql"; postgres when left out
+kind = "postgres"       # or "mysql" or "sqlite"; postgres when left out
 host = "127.0.0.1"
 port = 5432
 user = "postgres"
@@ -54,7 +54,7 @@ password = "postgres"
 database = "postgres"
 ```
 
-Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers and a MySQL server, filled with tables of every sort, and a config file with the connections to them:
+Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers, a MySQL server and a SQLite file, filled with tables of every sort, and a config file with the connections to them:
 
 ```sh
 docker compose up -d --wait
@@ -67,6 +67,16 @@ Every `docker compose up -d` puts the databases back to that data, whatever was 
 ## Configuration
 
 The file is at `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. Each `[connections.<name>]` table is one connection.
+
+A SQLite database is a file, so its connection has a `path` in place of a `host`:
+
+```toml
+[connections.notes]
+kind = "sqlite"
+path = "~/Documents/notes.db"   # a path that does not start at / or ~ starts at the config file's folder
+```
+
+The file must be there already: PixelRow does not make a database of a path that is misspelled. Dumps and SQL files are not there yet for SQLite.
 
 > [!WARNING]
 > Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`), and refuses to read it with any other permissions.
@@ -96,6 +106,7 @@ statement_timeout = "30s"
 ```
 
 - **PostgreSQL**: the [connection parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) that [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#ParseConfig) knows, such as `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `connect_timeout` and `target_session_attrs`. Any other name is a setting of the session, such as `search_path` or `statement_timeout`.
+- **SQLite**: its [PRAGMAs](https://sqlite.org/pragma.html), such as `busy_timeout` and `journal_mode`. Foreign keys are checked unless `foreign_keys = "off"` says otherwise.
 - **MySQL**: the [parameters of the Go driver](https://github.com/go-sql-driver/mysql#parameters), such as `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation` and `timeout`, and `ssl-ca`, `ssl-cert` and `ssl-key` for certificate files. Any other name is a system variable of the session, such as `sql_mode`.
 
 Dumps and SQL files connect with the same options, except that `mysqldump` and `mysql` only take the ones about TLS, and need `ssl-ca` to check a certificate. `host`, `port`, `user`, `password` and `database` stay on the connection itself, and `readonly` cannot be lifted from here.
@@ -139,4 +150,4 @@ mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
 
 Issues and pull requests are welcome.
 
-The PostgreSQL and MySQL logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).
+The PostgreSQL, MySQL and SQLite logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).

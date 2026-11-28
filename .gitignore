@@ -1,4 +1,4 @@
 /build/
 /.mygo/
 mygo_windows_*.syso
-
+/dev/pixelrow/*.db*

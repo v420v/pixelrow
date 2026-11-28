@@ -30,7 +30,7 @@ type browser struct {
 // treeActions is what the items of one connection do.
 type treeActions struct {
 	openTable func(schema, table string)
-	// dump asks to dump table of schema, or the whole schema when table is "".
+	// dump asks to dump table of schema, or the whole schema when table is "". It is nil where no program dumps the database.
 	dump    func(schema, table string)
 	diagram func(schema string)
 	// runFile asks to run a SQL file in schema. It is nil where a schema is not something a file can be aimed at.
@@ -148,7 +148,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				if m.Item("Open").Chosen() {
 					open = true
 				}
-				if m.Item("Dump Table…").Chosen() {
+				if m.Item("Dump Table…").Disabled(actions.dump == nil).Chosen() {
 					actions.dump(n.name, table.Name)
 				}
 			})
@@ -166,7 +166,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		if m.Item("ER Diagram").Chosen() {
 			actions.diagram(n.name)
 		}
-		if m.Item("Dump Schema…").Chosen() {
+		if m.Item("Dump Schema…").Disabled(actions.dump == nil).Chosen() {
 			actions.dump(n.name, "")
 		}
 		if actions.runFile != nil && m.Item("Run SQL File…").Chosen() {
