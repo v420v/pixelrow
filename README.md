@@ -18,6 +18,7 @@
 ## Features
 
 - **Connections**: several open at once, each in its own tabs, read from a TOML file.
+- **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
