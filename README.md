@@ -64,7 +64,7 @@ docker compose up -d --wait
 The file is at `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. Each `[connections.<name>]` table is one connection.
 
 > [!WARNING]
-> Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`). Keep it that way.
+> Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`), and refuses to read it with any other permissions.
 
 ### Color and read-only
 
