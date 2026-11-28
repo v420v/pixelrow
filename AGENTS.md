@@ -1,0 +1,62 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+PixelRow is a desktop database client written in Go on [MyGo](https://github.com/egoist/mygo), a native UI toolkit. The README describes what it does for its users.
+
+## Commands
+
+```sh
+go tool mygo dev            # run the app, reloading as the code changes
+go tool mygo build          # package the app into build/
+go build ./... && go vet ./...
+gofmt -l .                  # must print nothing
+docker compose up -d --wait # databases to connect to
+```
+
+The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. That file is the user's own and holds real passwords: do not edit it or print what it holds.
+
+## Rules of this repository
+
+- **No test files.** The repository keeps no `_test.go` files. Check a change with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
+- **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
+- **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
+- **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
+- **Text the user reads is English**, in the app, the README and error messages. An error says what is wrong and what to do about it.
+- **Update the README** when a change adds or alters something its users see.
+
+## Architecture
+
+```
+cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
+internal/app      every screen, and the state behind them
+internal/config   reads and checks the config file
+internal/driver   the interface a database is used through, with postgres/ and mysql/ implementing it
+internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql and ssh
+```
+
+`internal/app` knows a database only as `driver.Driver` and `driver.Conn`. What differs between PostgreSQL and MySQL belongs in the driver, behind that interface, not in a `switch` on the kind in the screens. A new kind of database is a new package under `internal/driver`, an entry in the map in `main.go`, and where they apply a logo in `internal/app/logos` and its tools in `internal/tools`.
+
+### The UI
+
+MyGo is an immediate-mode toolkit: `App.View` runs on the main thread for every frame and builds the whole window from the state in the structs. Nothing is kept between frames but that state.
+
+- Whatever blocks (a query, a connection, a program) runs in a goroutine, and hands its result back through the `update` function passed down from `main.go`, which runs it on the main thread and redraws. State the views read is written nowhere else. `connections.mu` guards the few fields that goroutines read directly.
+- Each thing that talks to a database has a session of its own, so that none waits for another: the tree of a connection (`browser`), and each tab (`QueryPane`).
+- `App` owns the tabs and passes callbacks (`onTable`, `onDump`, …) to the sidebar, which knows nothing of tabs.
+- Looks come from `theme.go` (colors, shared sizes) and `icons.go`. Use the theme's colors, so that light and dark both work.
+- The diagrams are painted, not built from elements, and draw only what is in view, so that a schema of thousands of tables stays fast. Keep that property when changing them.
+
+Before using a MyGo API, read it in the pinned source: `go list -m -f '{{.Dir}}' github.com/egoist/mygo`. `.agents/skills/mygo-maintenance/SKILL.md` holds the rules of the toolkit on lifetimes, identity and threads; read it before a change to the UI that is more than a small one.
+
+### Programs the app runs
+
+Dumps and SQL files go through the databases' own programs, and SSH tunnels through the system's `ssh`. `tools.Find` looks for them beyond `PATH`, as a desktop app does not get a shell's, and the `[tools]` table of the config file places them by hand.
+
+`ssh` cannot be given a passphrase, so it is told to ask a program for one, and that program is the app itself: `main` calls `tools.Askpass()` first, which answers and ends when the app was started for that. Nothing that opens a window or prints may come before that call.
+
+### Safety
+
+- A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, but the external programs do not know of it: anything that runs one has to check `ReadOnly` itself.
+- The config file is read only with permissions `0600`.
+- Only the user opening a connection connects to it. Nothing else the app does on its own may.
