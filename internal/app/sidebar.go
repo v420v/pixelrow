@@ -48,9 +48,12 @@ type schemaNode struct {
 
 // items builds the tree items of the schemas, inside the item of their connection.
 // selected is the key of the table chosen in the whole tree, and prefix what the keys of this connection start with.
-func (b *browser) items(c *ui.Context, selected *string, prefix string, actions treeActions) {
+// A query that is not "" leaves only the schemas and tables that hold it.
+func (b *browser) items(c *ui.Context, selected *string, prefix, query string, actions treeActions) {
 	t := c.Theme()
 	switch {
+	case query != "":
+		// Only what was found shows.
 	case b.err != nil:
 		ui.Text(c, errorText(b.err)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
 	case len(b.schemas) > 0:
@@ -61,18 +64,56 @@ func (b *browser) items(c *ui.Context, selected *string, prefix string, actions 
 		ui.TreeItem(c, "No schemas", nil, nil).Disabled(true)
 	}
 	for _, n := range b.schemas {
-		b.schemaItem(c, n, selected, prefix, actions)
+		if n.found(query) {
+			b.schemaItem(c, n, selected, prefix, query, actions)
+		}
 	}
 }
 
-func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, prefix string, actions treeActions) {
+// found reports whether the search finds a schema or a table among those read so far.
+// It reads the tables of every schema, so that a table is found wherever it is.
+func (b *browser) found(query string) bool {
+	found := false
+	for _, n := range b.schemas {
+		if query != "" && !n.loaded && !n.loading && n.err == nil {
+			b.loadTables(n)
+		}
+		found = found || n.found(query)
+	}
+	return found
+}
+
+func (n *schemaNode) found(query string) bool {
+	if hasText(n.name, query) {
+		return true
+	}
+	for _, table := range n.tables {
+		if hasText(table.Name, query) {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
 	t := c.Theme()
 	if n.open && !n.loaded && !n.loading && n.err == nil {
 		b.loadTables(n)
 	}
+	// A schema found by its own name shows all of its tables.
+	if hasText(n.name, query) {
+		query = ""
+	}
+	// What the search found inside shows without changing whether the item is open once the search is over.
+	open, searching := &n.open, query != ""
+	if searching {
+		open = new(true)
+	}
 	// The rows have no label of the tree's own: the icon goes before the name, where a label would come first.
-	schema := ui.TreeItem(c, "", &n.open, func() {
+	schema := ui.TreeItem(c, "", open, func() {
 		switch {
+		case searching:
+			// Only what was found shows.
 		case n.err != nil:
 			ui.Text(c, errorText(n.err)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
 		case len(n.tables) > 0:
@@ -83,6 +124,9 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 			ui.TreeItem(c, "No tables", nil, nil).Disabled(true)
 		}
 		for _, table := range n.tables {
+			if !hasText(table.Name, query) {
+				continue
+			}
 			key := prefix + "\x00" + n.name + "\x00" + table.Name
 			item := ui.TreeItem(c, "", nil, nil).Label(table.Name)
 			chosenLook(c, item, *selected == key)
@@ -130,7 +174,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		}
 	})
 	// A click on the name opens the schema, not only its arrow.
-	if schema.Clicked() {
+	if schema.Clicked() && !searching {
 		n.open = !n.open
 	}
 }

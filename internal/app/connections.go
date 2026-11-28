@@ -6,6 +6,7 @@ import (
 	"net"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/egoist/mygo/ui"
@@ -45,6 +46,8 @@ type connections struct {
 	selected      string
 	selectedTable string
 	fileErr       error
+	// search is what the tree is narrowed down to, as typed.
+	search string
 
 	// mu guards confs, tools and tunnels, which connections being opened read off the UI thread.
 	mu      sync.RWMutex
@@ -74,16 +77,28 @@ func (s *connections) view(c *ui.Context) {
 			iconButton(c, iconReload, "Reload").Tooltip("Read the config file again").OnClick(s.reload)
 		})
 		hairline(c)
-		ui.Scroll(c).Grow(1).FillWidth().Padding(t.Space(1), 0).Children(func() {
+		ui.Row(c).FillWidth().Shrink(0).Padding(t.Space(1.5), t.Space(2)).Children(func() {
+			ui.SearchField(c, &s.search).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(24).Padding(0, t.Space(1.5)).FontSize(smallText)
+		})
+		query := strings.ToLower(strings.TrimSpace(s.search))
+		ui.Scroll(c).Grow(1).FillWidth().Padding(0, 0, t.Space(1), 0).Children(func() {
+			found := false
+			for _, n := range s.nodes {
+				found = found || s.found(n, query)
+			}
 			switch {
 			case s.loadErr != nil:
 				ui.Text(c, "The config file could not be read: "+s.loadErr.Error()).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
 			case len(s.nodes) == 0:
 				ui.Text(c, "No connections yet. Add a [connections.<name>] table to the config file, then reload.").TextColor(t.TextMuted).Padding(t.Space(2))
+			case !found:
+				ui.Text(c, "Nothing matches. Tables are searched in the connections that are open.").TextColor(t.TextMuted).Padding(t.Space(2))
 			}
 			ui.Tree(c, func() {
 				for _, n := range s.nodes {
-					s.connItem(c, n)
+					if s.found(n, query) {
+						s.connItem(c, n, query)
+					}
 				}
 			})
 		})
@@ -95,8 +110,23 @@ func (s *connections) view(c *ui.Context) {
 	})
 }
 
-func (s *connections) connItem(c *ui.Context, n *connNode) {
+// found reports whether the search finds n: by its own name, or by a schema or table it has read.
+func (s *connections) found(n *connNode, query string) bool {
+	return hasText(n.conf.Name, query) || n.browser != nil && n.browser.found(query)
+}
+
+// hasText reports whether name holds query, which is in lower case. An empty query is held by every name.
+func hasText(name, query string) bool {
+	return strings.Contains(strings.ToLower(name), query)
+}
+
+// connItem builds the item of n. A query that is not "" narrows the tree down to what holds it.
+func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 	name := n.conf.Name
+	// A connection found by its own name shows everything it holds.
+	if hasText(name, query) {
+		query = ""
+	}
 	// Opening the item connects, and closing one that failed lets the next opening try again.
 	if n.open && n.browser == nil {
 		s.connect(n)
@@ -107,10 +137,15 @@ func (s *connections) connItem(c *ui.Context, n *connNode) {
 	}
 
 	chosen := s.selected == name && s.selectedTable == ""
+	// What the search found inside shows without changing whether the item is open once the search is over.
+	open, searching := &n.open, query != ""
+	if searching {
+		open = new(true)
+	}
 	// The row has no label of the tree's own: the logo goes before the name, where a label would come first.
-	item := ui.TreeItem(c, "", &n.open, func() {
+	item := ui.TreeItem(c, "", open, func() {
 		if n.browser != nil {
-			n.browser.items(c, &s.selectedTable, name, treeActions{
+			n.browser.items(c, &s.selectedTable, name, query, treeActions{
 				openTable: func(schema, table string) {
 					s.selected = name
 					s.onTable(name, schema, table)
@@ -173,7 +208,9 @@ func (s *connections) connItem(c *ui.Context, n *connNode) {
 	case item.Clicked():
 		// A click on the name chooses the connection and opens it, not only its arrow.
 		s.selected, s.selectedTable = name, ""
-		n.open = !n.open
+		if !searching {
+			n.open = !n.open
+		}
 	}
 }
 
