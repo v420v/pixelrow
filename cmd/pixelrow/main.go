@@ -41,6 +41,7 @@ func main() {
 		drivers := map[string]driver.Driver{
 			"postgres": postgres.Driver{},
 			"mysql":    mysql.Driver{},
+			"mariadb":  mysql.Driver{},
 			"sqlite":   sqlite.Driver{},
 		}
 		a := app.New(app.Options{

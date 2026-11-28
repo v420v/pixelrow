@@ -87,6 +87,32 @@ services:
       - ./dev/db/blog:/seed:ro
     command: ["sh", "/seed/seed.sh"]
 
+  helpdesk:
+    image: mariadb:11.8
+    ports:
+      - "127.0.0.1:53307:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: mariadb
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      # Over TCP, so the check fails while the first start still runs without networking.
+      test: ["CMD", "mariadb-admin", "ping", "-h", "127.0.0.1", "-uroot", "-pmariadb"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  helpdesk-seed:
+    image: mariadb:11.8
+    depends_on:
+      helpdesk:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: mariadb
+    volumes:
+      - ./dev/db/helpdesk:/seed:ro
+    command: ["sh", "/seed/seed.sh"]
+
   # SQLite has no server: its database is a file, made anew beside the config file that names it.
   notes-seed:
     image: python:3-alpine
@@ -104,6 +130,8 @@ services:
       warehouse-seed:
         condition: service_completed_successfully
       blog-seed:
+        condition: service_completed_successfully
+      helpdesk-seed:
         condition: service_completed_successfully
       notes-seed:
         condition: service_completed_successfully

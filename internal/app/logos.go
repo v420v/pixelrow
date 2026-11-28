@@ -31,6 +31,7 @@ var logoColors = map[string]string{
 	"postgres": "#4169e1",
 	"mysql":    "#4479a1",
 	"sqlite":   "#003b57",
+	"mariadb":  "#003545",
 }
 
 // logoColorsDark lightens the marks that are too dim on the dark background to tell apart.
@@ -38,6 +39,7 @@ var logoColorsDark = map[string]string{
 	"postgres": "#6f8ff0",
 	"mysql":    "#5d9bc4",
 	"sqlite":   "#4fa3d1",
+	"mariadb":  "#5fa8b8",
 }
 
 // logo builds the mark of the database of kind, or leaves its room empty so that names stay lined up.

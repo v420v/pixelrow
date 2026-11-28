@@ -17,13 +17,13 @@
 
 ## Features
 
-- **Connections**: PostgreSQL, MySQL and SQLite, several open at once, each in its own tabs, read from a TOML file.
+- **Connections**: PostgreSQL, MySQL, MariaDB and SQLite, several open at once, each in its own tabs, read from a TOML file.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
 - **Diagrams**: an entity-relationship diagram of a schema, or of one table and what refers to it.
-- **Dump and SQL files**: dump with `pg_dump` or `mysqldump`, and run a SQL file with `psql` or `mysql`.
+- **Dump and SQL files**: dump with `pg_dump`, `mysqldump` or `mariadb-dump`, and run a SQL file with `psql`, `mysql` or `mariadb`.
 - **SSH tunnels**: reach a database behind a bastion through your own `ssh`.
 - **Color and read-only**: mark a connection with a color, and keep the app from writing to it.
 
@@ -46,7 +46,7 @@ On the first start PixelRow creates `~/.config/pixelrow/config.toml` with commen
 
 ```toml
 [connections.local]
-kind = "postgres"       # or "mysql" or "sqlite"; postgres when left out
+kind = "postgres"       # or "mysql", "mariadb" or "sqlite"; postgres when left out
 host = "127.0.0.1"
 port = 5432
 user = "postgres"
@@ -54,7 +54,7 @@ password = "postgres"
 database = "postgres"
 ```
 
-Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers, a MySQL server and a SQLite file, filled with tables of every sort, and a config file with the connections to them:
+Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers, a MySQL server, a MariaDB server and a SQLite file, filled with tables of every sort, and a config file with the connections to them:
 
 ```sh
 docker compose up -d --wait
@@ -107,9 +107,9 @@ statement_timeout = "30s"
 
 - **PostgreSQL**: the [connection parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) that [pgx](https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#ParseConfig) knows, such as `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `connect_timeout` and `target_session_attrs`. Any other name is a setting of the session, such as `search_path` or `statement_timeout`.
 - **SQLite**: its [PRAGMAs](https://sqlite.org/pragma.html), such as `busy_timeout` and `journal_mode`. Foreign keys are checked unless `foreign_keys = "off"` says otherwise.
-- **MySQL**: the [parameters of the Go driver](https://github.com/go-sql-driver/mysql#parameters), such as `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation` and `timeout`, and `ssl-ca`, `ssl-cert` and `ssl-key` for certificate files. Any other name is a system variable of the session, such as `sql_mode`.
+- **MySQL** and **MariaDB**: the [parameters of the Go driver](https://github.com/go-sql-driver/mysql#parameters), such as `tls` (`true`, `skip-verify`, `preferred`), `charset`, `collation` and `timeout`, and `ssl-ca`, `ssl-cert` and `ssl-key` for certificate files. Any other name is a system variable of the session, such as `sql_mode`.
 
-Dumps and SQL files connect with the same options, except that `mysqldump` and `mysql` only take the ones about TLS, and need `ssl-ca` to check a certificate. `host`, `port`, `user`, `password` and `database` stay on the connection itself, and `readonly` cannot be lifted from here.
+Dumps and SQL files connect with the same options, except that the programs of MySQL and MariaDB only take the ones about TLS, and need `ssl-ca` to check a certificate. `host`, `port`, `user`, `password` and `database` stay on the connection itself, and `readonly` cannot be lifted from here.
 
 ### SSH tunnel
 
@@ -135,7 +135,7 @@ A host that is already set up in `~/.ssh/config` takes one line: `ssh = "bastion
 
 ### Tools
 
-PixelRow looks for `pg_dump`, `psql`, `mysqldump`, `mysql` and `ssh` on your `PATH` and in the usual Homebrew, Postgres.app and Nix places. Tell it where they are when it does not find them:
+PixelRow looks for `pg_dump`, `psql`, `mysqldump`, `mysql`, `mariadb-dump`, `mariadb` and `ssh` on your `PATH` and in the usual Homebrew, Postgres.app and Nix places. Tell it where they are when it does not find them:
 
 ```toml
 [tools]
@@ -143,11 +143,15 @@ pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
 psql = "/opt/homebrew/opt/libpq/bin/psql"
 mysqldump = "/opt/homebrew/opt/mysql-client/bin/mysqldump"
 mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
+mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
+mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 ```
+
+A MariaDB server also answers a connection of kind `mysql`, but is dumped with MariaDB's own programs only as kind `mariadb`: `mysqldump` asks it for tables it does not have.
 
 
 ## Contributing
 
 Issues and pull requests are welcome.
 
-The PostgreSQL, MySQL and SQLite logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).
+The PostgreSQL, MySQL, MariaDB and SQLite logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).

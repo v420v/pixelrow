@@ -38,6 +38,16 @@ password = "mysql"
 database = "blog"
 color = "#4a6fe3"
 
+# The tickets of a support team, with what MariaDB has and MySQL has not.
+[connections.helpdesk]
+kind = "mariadb"
+host = "127.0.0.1"
+port = 53307
+user = "root"
+password = "mariadb"
+database = "helpdesk"
+color = "#7c3aed"
+
 # A SQLite database, made by docker compose as this folder's notes.db.
 [connections.notes]
 kind = "sqlite"

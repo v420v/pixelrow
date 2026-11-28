@@ -132,7 +132,7 @@ const template = `# Connections of PixelRow.
 # This file holds passwords in plain text, so keep it readable by you alone.
 
 # [connections.local]
-# kind = "postgres"
+# kind = "postgres"        # or "mysql", "mariadb" or "sqlite"
 # host = "127.0.0.1"
 # port = 5432
 # user = "postgres"
@@ -167,7 +167,7 @@ const template = `# Connections of PixelRow.
 
 # Anything else the driver takes when it connects goes in options, under the driver's own names.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
-# MySQL: the parameters of its Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
+# MySQL and MariaDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
 # SQLite: its PRAGMAs (foreign_keys, busy_timeout, …).
 # [connections.production.options]
 # sslmode = "verify-full"
@@ -177,6 +177,8 @@ const template = `# Connections of PixelRow.
 # [tools]
 # mysqldump = "/opt/homebrew/opt/mysql-client/bin/mysqldump"
 # mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
+# mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
+# mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 # pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
 # psql = "/opt/homebrew/opt/libpq/bin/psql"
 `
@@ -217,7 +219,7 @@ type File struct {
 }
 
 // knownTools are the programs a [tools] table can place.
-var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "ssh"}
+var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "ssh"}
 
 // fileMode is the only mode a config file is read with, as it holds passwords in plain text.
 const fileMode fs.FileMode = 0o600
