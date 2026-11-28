@@ -113,6 +113,27 @@ services:
       - ./dev/db/helpdesk:/seed:ro
     command: ["sh", "/seed/seed.sh"]
 
+  ledger:
+    image: cockroachdb/cockroach:v26.4.1
+    ports:
+      - "127.0.0.1:56257:26257"
+    # One node that keeps its data in memory and asks nobody for a password.
+    command: ["start-single-node", "--insecure", "--store=type=mem,size=1GiB"]
+    healthcheck:
+      test: ["CMD", "cockroach", "sql", "--insecure", "--execute", "SELECT 1"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  ledger-seed:
+    image: cockroachdb/cockroach:v26.4.1
+    depends_on:
+      ledger:
+        condition: service_healthy
+    volumes:
+      - ./dev/db/ledger:/seed:ro
+    entrypoint: ["sh", "/seed/seed.sh"]
+
   # SQLite has no server: its database is a file, made anew beside the config file that names it.
   notes-seed:
     image: python:3-alpine
@@ -132,6 +153,8 @@ services:
       blog-seed:
         condition: service_completed_successfully
       helpdesk-seed:
+        condition: service_completed_successfully
+      ledger-seed:
         condition: service_completed_successfully
       notes-seed:
         condition: service_completed_successfully

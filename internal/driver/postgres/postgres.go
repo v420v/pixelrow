@@ -1,4 +1,4 @@
-// Package postgres implements driver.Driver for PostgreSQL.
+// Package postgres implements driver.Driver for PostgreSQL, and for CockroachDB, which it tells apart by itself once connected.
 package postgres
 
 import (
@@ -18,17 +18,20 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-type Driver struct{}
+type Driver struct {
+	// Port is the port of a database that speaks PostgreSQL's protocol on one of its own, as CockroachDB does, or 0 for PostgreSQL's.
+	Port int
+}
 
 var _ driver.Driver = Driver{}
 
-func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
+func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
 		return nil, errors.New("a PostgreSQL connection needs host, the server of its database")
 	}
 	port := cfg.Port
 	if port == 0 {
-		port = Driver{}.DefaultPort()
+		port = d.DefaultPort()
 	}
 	u := url.URL{
 		Scheme: "postgres",
@@ -70,10 +73,16 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 	if err != nil {
 		return nil, wrapErr(ctx, err)
 	}
-	return &conn{pg: c}, nil
+	// CockroachDB says what it is as it greets, which PostgreSQL does not.
+	return &conn{pg: c, cockroach: c.ParameterStatus("crdb_version") != ""}, nil
 }
 
-func (Driver) DefaultPort() int { return 5432 }
+func (d Driver) DefaultPort() int {
+	if d.Port != 0 {
+		return d.Port
+	}
+	return 5432
+}
 
 // A session's search path can name others, and "public" is the one nearly every database keeps.
 func (Driver) DefaultSchema(string) string { return "public" }
@@ -88,6 +97,17 @@ func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
 
 type conn struct {
 	pg *pgconn.PgConn
+	// cockroach is set when the server is CockroachDB, which speaks PostgreSQL's protocol and keeps more in its tables than it shows.
+	cockroach bool
+}
+
+// shown is the condition that leaves out the columns of a that CockroachDB makes for itself and SELECT * passes over,
+// such as the bucket of a hash-sharded index. The one it makes for a table without a key stays, being the key.
+func (c *conn) shown(a, primary string) string {
+	if !c.cockroach {
+		return "true"
+	}
+	return "(NOT " + a + ".attishidden OR " + primary + ")"
 }
 
 func (c *conn) Ping(ctx context.Context) error {
@@ -112,7 +132,7 @@ func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 	return c.names(ctx, `
 		SELECT nspname FROM pg_namespace
 		WHERE nspname !~ '^pg_(toast|temp_|toast_temp_)'
-		ORDER BY nspname IN ('pg_catalog', 'information_schema'), nspname`)
+		ORDER BY nspname IN ('pg_catalog', 'information_schema', 'pg_extension', 'crdb_internal'), nspname`)
 }
 
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
@@ -154,14 +174,16 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	info := &driver.TableInfo{}
 
 	// serial names the sequence a column owns, which is what makes its nextval default a serial column.
+	// Only a table is asked for one: CockroachDB refuses the question about a view.
+	primary := "EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = a.attrelid AND i.indisprimary AND a.attnum = ANY (i.indkey))"
 	rows, err = c.read(ctx, `
 		SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid),
-			EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = a.attrelid AND i.indisprimary AND a.attnum = ANY (i.indkey)),
-			a.attidentity, a.attgenerated, pg_get_serial_sequence($2, a.attname)
+			`+primary+`,
+			a.attidentity, a.attgenerated, CASE WHEN $3::text IN ('r', 'p') THEN pg_get_serial_sequence($2, a.attname) END
 		FROM pg_attribute a
 		LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-		WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
-		ORDER BY a.attnum`, oid, name)
+		WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped AND `+c.shown("a", primary)+`
+		ORDER BY a.attnum`, oid, name, relkind)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +290,16 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	ddl = append(ddl, indexes...)
 	ddl = append(ddl, post...)
 	info.DDL = strings.Join(ddl, "\n")
+	// CockroachDB writes the statement itself, with what PostgreSQL's tables have no place for, such as column families.
+	if c.cockroach {
+		rows, err := c.read(ctx, "SELECT create_statement FROM [SHOW CREATE "+name+"]")
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) > 0 {
+			info.DDL = string(rows[0][0]) + ";"
+		}
+	}
 	return info, nil
 }
 
@@ -312,7 +344,7 @@ func (c *conn) Diagram(ctx context.Context, schema string) (*driver.SchemaDiagra
 		JOIN pg_namespace n ON n.oid = c.relnamespace
 		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
 		LEFT JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary
-		WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+		WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND `+c.shown("a", "COALESCE(a.attnum = ANY (i.indkey), false)")+`
 		ORDER BY c.relname, a.attnum`, schema)
 	if err != nil {
 		return nil, err
@@ -359,7 +391,7 @@ func (c *conn) Catalog(ctx context.Context, schema string) ([]driver.CatalogTabl
 		FROM pg_class c
 		JOIN pg_namespace n ON n.oid = c.relnamespace
 		JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-		WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'f', 'v', 'm')
+		WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'f', 'v', 'm') AND `+c.shown("a", "false")+`
 		ORDER BY c.relname, a.attnum`, schema)
 	if err != nil {
 		return nil, err

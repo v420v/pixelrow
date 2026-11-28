@@ -40,9 +40,11 @@ func main() {
 		}
 		drivers := map[string]driver.Driver{
 			"postgres": postgres.Driver{},
-			"mysql":    mysql.Driver{},
-			"mariadb":  mysql.Driver{},
-			"sqlite":   sqlite.Driver{},
+			// CockroachDB speaks PostgreSQL's protocol, on a port of its own.
+			"cockroach": postgres.Driver{Port: 26257},
+			"mysql":     mysql.Driver{},
+			"mariadb":   mysql.Driver{},
+			"sqlite":    sqlite.Driver{},
 		}
 		a := app.New(app.Options{
 			Drivers:    drivers,

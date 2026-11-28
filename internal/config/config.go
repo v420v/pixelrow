@@ -132,7 +132,7 @@ const template = `# Connections of PixelRow.
 # This file holds passwords in plain text, so keep it readable by you alone.
 
 # [connections.local]
-# kind = "postgres"        # or "mysql", "mariadb" or "sqlite"
+# kind = "postgres"        # or "mysql", "mariadb", "cockroach" or "sqlite"
 # host = "127.0.0.1"
 # port = 5432
 # user = "postgres"
