@@ -1,0 +1,39 @@
+# Connections to the databases of compose.yaml. To run the app with this file instead of your own:
+#
+#   chmod 600 dev/pixelrow/config.toml
+#   XDG_CONFIG_HOME="$PWD/dev" go tool mygo dev
+#
+# The passwords here are those of the containers, which listen on this machine only.
+
+[connections.shop]
+kind = "postgres"
+host = "127.0.0.1"
+port = 55432
+user = "postgres"
+password = "postgres"
+database = "shop"
+color = "#2f9461"
+
+# Large tables in several schemas. Read-only, to see what the app holds back.
+[connections.warehouse]
+kind = "postgres"
+host = "127.0.0.1"
+port = 55433
+user = "postgres"
+password = "postgres"
+database = "warehouse"
+color = "#d9a441"
+readonly = true
+
+[connections.warehouse.options]
+statement_timeout = "30s"
+
+# The databases blog, hr and showcase.
+[connections.blog]
+kind = "mysql"
+host = "127.0.0.1"
+port = 53306
+user = "root"
+password = "mysql"
+database = "blog"
+color = "#4a6fe3"

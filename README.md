@@ -54,11 +54,15 @@ password = "postgres"
 database = "postgres"
 ```
 
-Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers and a MySQL server:
+Want something to connect to? The repository has a `compose.yaml` with two PostgreSQL servers and a MySQL server, filled with tables of every sort, and a config file with the connections to them:
 
 ```sh
 docker compose up -d --wait
+chmod 600 dev/pixelrow/config.toml
+XDG_CONFIG_HOME="$PWD/dev" go tool mygo dev
 ```
+
+Every `docker compose up -d` puts the databases back to that data, whatever was done to them in between.
 
 ## Configuration
 
