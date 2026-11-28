@@ -15,6 +15,9 @@ var (
 	iconPlus   = stroked(`<path d="M12 5v14M5 12h14"/>`)
 	iconMinus  = stroked(`<path d="M5 12h14"/>`)
 	iconFit    = stroked(`<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>`)
+
+	iconDatabase = stroked(`<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>`)
+	iconTable    = stroked(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10"/>`)
 )
 
 func filled(shapes string) *ui.SVG {
@@ -63,4 +66,10 @@ func toggleButton(c *ui.Context, icon *ui.SVG, label string, on bool) ui.Element
 		b.Background(t.SurfacePressed).TextColor(t.Text)
 	}
 	return b
+}
+
+// treeIcon builds the mark that goes before a name in the connection tree, the size of a connection's logo.
+func treeIcon(c *ui.Context, icon *ui.SVG, color ui.Color) {
+	ui.Icon(c, icon).Size(logoSize, logoSize).Shrink(0).TextColor(color)
+	ui.Column(c).Width(c.Theme().Space(1))
 }
