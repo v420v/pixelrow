@@ -365,7 +365,7 @@ func (p *QueryPane) cellMenu(r *result) func(m *ui.Menu, row, col int) {
 func (p *QueryPane) editBar(c *ui.Context, r *result) {
 	t := c.Theme()
 	e := r.edits
-	ui.Button(c, "Add Row").Height(24).OnClick(r.addRow)
+	iconButton(c, iconPlus, "Add Row").OnClick(r.addRow)
 	n := e.count()
 	if n == 0 {
 		return
