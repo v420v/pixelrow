@@ -64,6 +64,8 @@ type QueryPane struct {
 
 	editor *editor.State
 	split  float32
+	// inspector shows the whole value of a cell of the result.
+	inspector inspector
 
 	running bool
 	cancel  context.CancelFunc
@@ -112,9 +114,10 @@ func NewQueryPane(open func(ctx context.Context) (driver.Conn, error), update fu
 	buf := editor.NewBuffer("")
 	buf.SetLanguage(editor.LanguageNamed("SQL"))
 	p := &QueryPane{
-		open:   open,
-		update: update,
-		split:  40,
+		open:      open,
+		update:    update,
+		split:     40,
+		inspector: inspector{split: 68},
 		editor: &editor.State{
 			Buffer:      buf,
 			Label:       "SQL",
@@ -207,37 +210,44 @@ func (p *QueryPane) resultView(c *ui.Context) {
 	switch {
 	case r == nil || len(r.columns) == 0:
 		ui.Column(c).Fill()
+	case p.inspector.open:
+		ui.SplitPercent(c, &p.inspector.split, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
 	default:
-		c.Key(r.id)
-		r.table.Selection, r.table.Selected, r.table.CellSelect = &r.chosen, &r.row, true
-		// A wash of the accent rather than a solid block: the cells keep their own text colors,
-		// which also tell NULLs and pending edits apart, and the cursor's border stays visible on it.
-		t := c.Theme()
-		r.table.CellsStyle = ui.CellsStyle{
-			Cell:     t.Accent.Alpha(0.16),
-			CellText: t.Accent,
-			Row:      t.Accent.Alpha(0.05),
+		p.rowsView(c, r)
+	}
+}
+
+// rowsView builds the table of the rows of r.
+func (p *QueryPane) rowsView(c *ui.Context, r *result) {
+	c.Key(r.id)
+	r.table.Selection, r.table.Selected, r.table.CellSelect = &r.chosen, &r.row, true
+	// A wash of the accent rather than a solid block: the cells keep their own text colors,
+	// which also tell NULLs and pending edits apart, and the cursor's border stays visible on it.
+	t := c.Theme()
+	r.table.CellsStyle = ui.CellsStyle{
+		Cell:     t.Accent.Alpha(0.16),
+		CellText: t.Accent,
+		Row:      t.Accent.Alpha(0.05),
+	}
+	r.table.RowHeight = rowHeight
+	// The rows stay as they are while a commit runs, which ends by reading them again.
+	editing := r.edits != nil && !p.running
+	r.table.CellMenu = p.cellMenu(c, r, editing)
+	table := ui.Table(c, &r.table, r.columns, r.shown(), func(row, col int) {
+		// The table builds only the rows in view, so building one near the end means the user scrolled there.
+		if col == 0 && row >= r.shown()-loadAhead {
+			p.loadMore()
 		}
-		r.table.RowHeight = rowHeight
-		// The rows stay as they are while a commit runs, which ends by reading them again.
-		editing := r.edits != nil && !p.running
-		r.table.CellMenu = p.cellMenu(c, r, editing)
-		table := ui.Table(c, &r.table, r.columns, r.shown(), func(row, col int) {
-			// The table builds only the rows in view, so building one near the end means the user scrolled there.
-			if col == 0 && row >= r.shown()-loadAhead {
-				p.loadMore()
-			}
-			p.cellView(c, r, cell{row, col})
-		}).Fill()
-		if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
-			if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
-				c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
-			}
+		p.cellView(c, r, cell{row, col})
+	}).Fill()
+	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
+		if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
+			c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
 		}
-		// A double click or Enter edits the cell the keys are on.
-		if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() {
-			r.beginEdit(cell{r.row, col})
-		}
+	}
+	// A double click or Enter edits the cell the keys are on.
+	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() {
+		r.beginEdit(cell{r.row, col})
 	}
 }
 
@@ -269,6 +279,9 @@ func (p *QueryPane) statusView(c *ui.Context) {
 				ui.Text(c, r.summary()+" · Read-only").TextColor(t.TextMuted).Grow(1)
 			default:
 				ui.Text(c, r.summary()).TextColor(t.TextMuted).Grow(1)
+			}
+			if len(r.columns) > 0 {
+				toggleButton(c, iconPanel, "Value", p.inspector.open).Tooltip("Show the whole value of a cell").OnClick(func() { p.inspector.open = !p.inspector.open })
 			}
 			if len(r.columns) > 0 && p.saveFile != nil {
 				p.exportButton(c)
