@@ -12,6 +12,7 @@ go tool mygo build          # package the app into build/
 go build ./... && go vet ./...
 gofmt -l .                  # must print nothing
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
+go run ./dev/screenshots    # draw the pictures of the README again, from those databases
 ```
 
 `dev/pixelrow/config.toml` has the connections to those databases: run the app with `XDG_CONFIG_HOME="$PWD/dev"` to use it, after `chmod 600` on the file.
@@ -27,7 +28,7 @@ The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
 - **Text the user reads is English**, in the app, the README and error messages. An error says what is wrong and what to do about it.
-- **Update the README** when a change adds or alters something its users see.
+- **Update the README** when a change adds or alters something its users see. Its pictures, `docs/query.png` and `docs/diagram.png`, are drawn by `dev/screenshots`, never by hand: run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`.
 
 ## Architecture
 
