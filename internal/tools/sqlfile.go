@@ -37,8 +37,7 @@ var Clients = map[string]*Client{
 	"mysql":    {Name: "mysql", PerSchema: true, command: mysqlClient},
 	"mariadb":  {Name: "mariadb", PerSchema: true, command: mariadbClient},
 	"postgres": {Name: "psql", SingleTransaction: true, command: psql},
-	// CockroachDB takes psql, but has no program that dumps it as pg_dump does.
-	// It commits before a statement that changes the schema, so one transaction would not undo a file.
+	// CockroachDB commits before a statement that changes the schema, so one transaction would not undo a file.
 	"cockroach": {Name: "psql", command: cockroachClient},
 	// A dump of SQLite opens a transaction of its own, which one around the file would collide with.
 	"sqlite": {Name: "sqlite3", command: sqliteClient},
@@ -66,11 +65,16 @@ func mysqlClientArgs(o RunOptions, tls []string) (args, env []string) {
 }
 
 func cockroachClient(o RunOptions) (args, env []string) {
-	// psql would go to PostgreSQL's port when told none.
-	if o.Port == 0 {
-		o.Port = 26257
-	}
+	o.Target = cockroachTarget(o.Target)
 	return psql(o)
+}
+
+// cockroachTarget is t with the port of CockroachDB, where psql and pg_dump would go to PostgreSQL's when told none.
+func cockroachTarget(t Target) Target {
+	if t.Port == 0 {
+		t.Port = 26257
+	}
+	return t
 }
 
 func psql(o RunOptions) (args, env []string) {
