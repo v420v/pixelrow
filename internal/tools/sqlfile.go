@@ -40,6 +40,8 @@ var Clients = map[string]*Client{
 	// CockroachDB takes psql, but has no program that dumps it as pg_dump does.
 	// It commits before a statement that changes the schema, so one transaction would not undo a file.
 	"cockroach": {Name: "psql", command: cockroachClient},
+	// A dump of SQLite opens a transaction of its own, which one around the file would collide with.
+	"sqlite": {Name: "sqlite3", command: sqliteClient},
 }
 
 func mysqlClient(o RunOptions) (args, env []string) { return mysqlClientArgs(o, mysqlTLS(o.Target)) }
@@ -94,6 +96,9 @@ func psql(o RunOptions) (args, env []string) {
 // read, if not nil, is kept at the count of bytes read from the file so far, for another goroutine to read.
 // The file is streamed, so its size does not matter to memory.
 func (c *Client) Run(ctx context.Context, program, path string, o RunOptions, read *atomic.Int64) error {
+	if err := o.checkFile(); err != nil {
+		return err
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return err

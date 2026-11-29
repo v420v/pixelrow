@@ -351,7 +351,7 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 // target is the database of conf as a dump or a SQL file reaches it, before its tunnel moves the host and the port.
 func target(conf config.Connection, database string) tools.Target {
 	return tools.Target{
-		Host: conf.Host, Port: conf.Port, User: conf.User, Password: conf.Password, Database: database,
+		Host: conf.Host, Port: conf.Port, User: conf.User, Password: conf.Password, Database: database, Path: conf.Path,
 		Options: conf.Options, ServerName: tlsName(conf),
 	}
 }

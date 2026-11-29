@@ -58,6 +58,7 @@ var Dumpers = map[string]*Dumper{
 	// MySQL's mysqldump asks a MariaDB server for tables it does not have, so MariaDB is dumped with its own.
 	"mariadb":  {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
 	"postgres": {Name: "pg_dump", Extras: pgExtras, command: pgDump},
+	"sqlite":   {Name: "sqlite3", command: sqliteDump},
 }
 
 var mysqlExtras = []Extra{
@@ -142,6 +143,9 @@ func pgName(name string) string {
 // written, if not nil, is kept at the count of bytes written so far, for another goroutine to read.
 // A dump that fails or is canceled leaves no file.
 func (t *Dumper) Run(ctx context.Context, program, path string, o DumpOptions, written *atomic.Int64) (int64, error) {
+	if err := o.checkFile(); err != nil {
+		return 0, err
+	}
 	// The file takes its name only once it is whole, so a dump that failed is never mistaken for one that worked.
 	part := path + ".part"
 	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
