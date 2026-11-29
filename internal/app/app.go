@@ -242,6 +242,11 @@ func (a *App) newQuery(conn string) {
 }
 
 func (a *App) openTable(conn, schema, table string) {
+	a.openRows(conn, schema, table, "")
+}
+
+// openRows opens the table as openTable does, on the rows that cond holds for unless it is "".
+func (a *App) openRows(conn, schema, table, cond string) {
 	conf, ok := a.connections.conf(conn)
 	if !ok {
 		return
@@ -251,11 +256,21 @@ func (a *App) openTable(conn, schema, table string) {
 		return
 	}
 	sql := drv.SelectAll(schema, table)
+	// The query still starts with sql, so its rows stay rows of the table, to edit and to follow.
+	run := sql
+	if cond != "" {
+		run += " WHERE " + cond
+	}
 	key := schema + "\x00" + table
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.active = i
-			tb.pane.Run(sql)
+			// A pane with edits not yet committed runs nothing, so its text is left to say what its rows are of.
+			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
+				tb.view = 0
+				tb.pane.SetText(run)
+			}
+			tb.pane.Run(run)
 			return
 		}
 	}
@@ -288,8 +303,8 @@ func (a *App) openTable(conn, schema, table string) {
 	}
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views
 	tb.pane.table = &tableRef{schema: schema, table: table, sql: sql, drv: drv}
-	tb.pane.SetText(sql)
-	tb.pane.Run(sql)
+	tb.pane.SetText(run)
+	tb.pane.Run(run)
 }
 
 func (a *App) openDiagram(conn, schema string) {
@@ -316,6 +331,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {
 		a.catalog(conn).complete(text, offset, show)

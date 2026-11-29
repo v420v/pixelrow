@@ -17,6 +17,7 @@ var (
 	iconExport = stroked(`<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>`)
 	iconCopy   = stroked(`<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>`)
 	iconPanel  = stroked(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>`)
+	iconFollow = stroked(`<path d="M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/><path d="M14.5 3.5h6v6M20.5 3.5L11 13"/>`)
 	iconFit    = stroked(`<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>`)
 
 	iconDatabase = stroked(`<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>`)

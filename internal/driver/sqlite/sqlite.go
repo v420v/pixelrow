@@ -98,6 +98,10 @@ func (Driver) DefaultSchema(string) string { return "main" }
 
 func (Driver) QuoteIdent(name string) string { return sqlite3.QuoteIdentifier(name) }
 
+func (Driver) QuoteString(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+}
+
 func (d Driver) SelectAll(schema, table string) string {
 	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
 }

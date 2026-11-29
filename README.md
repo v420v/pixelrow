@@ -32,6 +32,7 @@
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
+- **Foreign keys**: in the rows of a table, point at a cell of a foreign key and press the arrow that shows to open the row it refers to.
 - **Value panel**: the whole value of a cell beside the rows, for what one line of the grid cuts short. JSON is laid out and highlighted.
 - **Copy and export**: copy the cells chosen with <kbd>Cmd</kbd>+<kbd>C</kbd> to paste into a spreadsheet, or as CSV or JSON from their menu. Export writes every row of a result to a CSV or JSON file, not only those loaded so far: it runs the query again on a session of its own.
 - **Diagrams**: an entity-relationship diagram of a schema, or of one table and what refers to it.

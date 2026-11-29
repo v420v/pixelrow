@@ -23,6 +23,8 @@ type Driver interface {
 	// Open establishes a connection. Canceling ctx aborts the attempt.
 	Open(ctx context.Context, cfg Config) (Conn, error)
 	QuoteIdent(name string) string
+	// QuoteString writes s as the text a query holds a value as, where it cannot be a parameter.
+	QuoteString(s string) string
 	// Placeholder is how the sql of Conn.Exec writes its nth parameter, counted from 1.
 	Placeholder(n int) string
 	// SelectAll is the query that reads everything of table in schema, which is what opening the table runs.
