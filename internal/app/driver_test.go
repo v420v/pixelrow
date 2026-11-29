@@ -1,0 +1,41 @@
+package app
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/v420v/pixelrow/internal/driver"
+)
+
+// testDriver writes SQL as PostgreSQL does, and opens nothing.
+type testDriver struct{}
+
+func (testDriver) Open(context.Context, driver.Config) (driver.Conn, error) { return nil, nil }
+func (testDriver) QuoteIdent(name string) string {
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+}
+func (testDriver) QuoteString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+func (testDriver) Placeholder(n int) string    { return "$" + strconv.Itoa(n) }
+func (d testDriver) SelectAll(schema, table string) string {
+	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
+}
+func (testDriver) InsertDefaults(table string) string {
+	return "INSERT INTO " + table + " DEFAULT VALUES"
+}
+func (testDriver) DefaultPort() int            { return 0 }
+func (testDriver) DefaultSchema(string) string { return "public" }
+
+// text and null are the values of the tables of cases.
+func text(s string) driver.Value { return driver.Value{Text: s} }
+
+var null = driver.Value{Null: true}
+
+// columns returns columns of text with these names.
+func columns(names ...string) []driver.Column {
+	cols := make([]driver.Column, len(names))
+	for i, name := range names {
+		cols[i] = driver.Column{Name: name}
+	}
+	return cols
+}
