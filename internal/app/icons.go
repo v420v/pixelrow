@@ -14,6 +14,7 @@ var (
 	iconLinks  = stroked(`<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/><path d="M10 7h3a2 2 0 0 1 2 2v5"/>`)
 	iconPlus   = stroked(`<path d="M12 5v14M5 12h14"/>`)
 	iconMinus  = stroked(`<path d="M5 12h14"/>`)
+	iconExport = stroked(`<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>`)
 	iconFit    = stroked(`<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>`)
 
 	iconDatabase = stroked(`<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>`)

@@ -54,6 +54,10 @@ type QueryPane struct {
 	open func(ctx context.Context) (driver.Conn, error)
 	// update runs fn on the UI thread and redraws, as Window.Update does.
 	update func(fn func())
+	// saveFile asks where to save a file named name, and returns "" when the user cancels. Without it the pane offers no export.
+	saveFile func(name string) (string, error)
+	// jobs runs an export, as the one long task the app runs at a time.
+	jobs *jobs
 
 	// table is the table the pane was opened for, whose rows can be edited, or nil for a blank query.
 	table *tableRef
@@ -215,12 +219,9 @@ func (p *QueryPane) resultView(c *ui.Context) {
 			Row:      t.Accent.Alpha(0.05),
 		}
 		r.table.RowHeight = rowHeight
-		r.table.CellMenu = nil
 		// The rows stay as they are while a commit runs, which ends by reading them again.
 		editing := r.edits != nil && !p.running
-		if editing {
-			r.table.CellMenu = p.cellMenu(r)
-		}
+		r.table.CellMenu = p.cellMenu(c, r, editing)
 		table := ui.Table(c, &r.table, r.columns, r.shown(), func(row, col int) {
 			// The table builds only the rows in view, so building one near the end means the user scrolled there.
 			if col == 0 && row >= r.shown()-loadAhead {
@@ -228,6 +229,11 @@ func (p *QueryPane) resultView(c *ui.Context) {
 			}
 			p.cellView(c, r, cell{row, col})
 		}).Fill()
+		if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
+			if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
+				c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
+			}
+		}
 		// A double click or Enter edits the cell the keys are on.
 		if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() {
 			r.beginEdit(cell{r.row, col})
@@ -263,6 +269,9 @@ func (p *QueryPane) statusView(c *ui.Context) {
 				ui.Text(c, r.summary()+" · Read-only").TextColor(t.TextMuted).Grow(1)
 			default:
 				ui.Text(c, r.summary()).TextColor(t.TextMuted).Grow(1)
+			}
+			if len(r.columns) > 0 && p.saveFile != nil {
+				p.exportButton(c)
 			}
 			if r.edits != nil {
 				p.editBar(c, r)

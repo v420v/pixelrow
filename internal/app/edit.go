@@ -335,11 +335,16 @@ func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 	text.TextColor(color).Font(monospace).FontSize(smallText).SingleLine()
 }
 
-// cellMenu is the context menu of the cells of a result that can be edited.
-func (p *QueryPane) cellMenu(r *result) func(m *ui.Menu, row, col int) {
+// cellMenu is the context menu of the cells of a result: what copies them, and with editing what changes them.
+func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.Menu, row, col int) {
 	return func(m *ui.Menu, row, col int) {
 		e := r.edits
 		at := cell{row, col}
+		r.copyItems(c, m, at)
+		if !editing {
+			return
+		}
+		m.Separator()
 		if m.Item("Edit").Disabled(!r.editable(at)).Chosen() {
 			r.beginEdit(at)
 		}
