@@ -33,7 +33,7 @@ var logoColors = map[string]string{
 	"sqlite":    "#003b57",
 	"mariadb":   "#003545",
 	"cockroach": "#6933ff",
-	"redis":     "#ff4438",
+	"redis":     "#dc382d",
 }
 
 // logoColorsDark lightens the marks that are too dim on the dark background to tell apart.
