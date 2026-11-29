@@ -33,6 +33,7 @@ var logoColors = map[string]string{
 	"sqlite":    "#003b57",
 	"mariadb":   "#003545",
 	"cockroach": "#6933ff",
+	"redis":     "#ff4438",
 }
 
 // logoColorsDark lightens the marks that are too dim on the dark background to tell apart.
@@ -42,6 +43,7 @@ var logoColorsDark = map[string]string{
 	"sqlite":    "#4fa3d1",
 	"mariadb":   "#5fa8b8",
 	"cockroach": "#9d7bff",
+	"redis":     "#ff6b61",
 }
 
 // logo builds the mark of the database of kind, or leaves its room empty so that names stay lined up.

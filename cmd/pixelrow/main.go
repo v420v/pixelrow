@@ -12,6 +12,7 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/internal/driver/mysql"
 	"github.com/v420v/pixelrow/internal/driver/postgres"
+	"github.com/v420v/pixelrow/internal/driver/redis"
 	"github.com/v420v/pixelrow/internal/driver/sqlite"
 	"github.com/v420v/pixelrow/internal/tools"
 )
@@ -44,6 +45,7 @@ func main() {
 			"cockroach": postgres.Driver{Port: 26257},
 			"mysql":     mysql.Driver{},
 			"mariadb":   mysql.Driver{},
+			"redis":     redis.Driver{},
 			"sqlite":    sqlite.Driver{},
 		}
 		a := app.New(app.Options{

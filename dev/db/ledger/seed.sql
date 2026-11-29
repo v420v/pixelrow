@@ -148,7 +148,7 @@ SELECT
     CASE WHEN n % 3 = 0 THEN NULL ELSE jsonb_build_object('channel', (ARRAY['api', 'app', 'branch'])[1 + n % 3], 'memo', 'Payment ' || n::STRING, 'retries', n % 4) END,
     TIMESTAMPTZ '2023-01-01 00:00:00+00' + (n * INTERVAL '4 minutes 13 seconds'),
     CASE WHEN n % 9 < 6 THEN TIMESTAMPTZ '2023-01-01 00:00:30+00' + (n * INTERVAL '4 minutes 13 seconds') END
-FROM generate_series(1, 60000) AS n;
+FROM generate_series(1, 20000) AS n;
 
 INSERT INTO entries (transfer_id, line, account_id, amount)
 SELECT id, 1, from_account, -amount FROM transfers WHERE status IN ('posted', 'reversed')

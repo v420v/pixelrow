@@ -25,6 +25,8 @@ type Driver interface {
 	QuoteIdent(name string) string
 	// Placeholder is how the sql of Conn.Exec writes its nth parameter, counted from 1.
 	Placeholder(n int) string
+	// SelectAll is the query that reads everything of table in schema, which is what opening the table runs.
+	SelectAll(schema, table string) string
 	// InsertDefaults is the statement that adds to table, written as the sql names it, a row of defaults alone, which each database writes its own way.
 	InsertDefaults(table string) string
 	// DefaultPort is the port Open connects to when Config names none.

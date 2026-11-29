@@ -248,7 +248,7 @@ func (a *App) openTable(conn, schema, table string) {
 	if drv == nil {
 		return
 	}
-	sql := "SELECT * FROM " + drv.QuoteIdent(schema) + "." + drv.QuoteIdent(table)
+	sql := drv.SelectAll(schema, table)
 	key := schema + "\x00" + table
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
