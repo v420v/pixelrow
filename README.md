@@ -169,7 +169,7 @@ mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 ```
 
-CockroachDB runs SQL files with `psql`, and has no program that dumps it.
+CockroachDB is dumped with `pg_dump` and runs SQL files with `psql`. `pg_dump` must be at least the version of PostgreSQL the server gives as its own, which is 18 for CockroachDB 26, and a server too old to answer `pg_dump` cannot be dumped. To run such a dump, check "Keep going after a statement fails": it creates the schema `public`, which is there already. A hash-sharded index does not come back from it, and a dump cannot drop what it creates.
 
 SQLite is dumped, and runs SQL files, with `sqlite3` 3.37 or later, which macOS comes with. It runs in its safe mode, where a file cannot run a program or open another database, and a file that fails is undone only as far as it opened a transaction itself, as a dump does.
 

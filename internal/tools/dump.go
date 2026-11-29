@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"strings"
@@ -48,6 +49,8 @@ type Extra struct {
 type Dumper struct {
 	Name   string
 	Extras []Extra
+	// NoDrop marks a tool whose dump cannot drop what it creates, so that Drop is not offered.
+	NoDrop bool
 	// command returns the arguments and the environment for o. The password goes in the environment, never in the arguments, which other users of the machine can list.
 	command func(o DumpOptions) (args, env []string)
 }
@@ -58,7 +61,10 @@ var Dumpers = map[string]*Dumper{
 	// MySQL's mysqldump asks a MariaDB server for tables it does not have, so MariaDB is dumped with its own.
 	"mariadb":  {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
 	"postgres": {Name: "pg_dump", Extras: pgExtras, command: pgDump},
-	"sqlite":   {Name: "sqlite3", command: sqliteDump},
+	// CockroachDB answers pg_dump as PostgreSQL would once asked to, and names the version of PostgreSQL that pg_dump must be at least.
+	// What pg_dump writes to drop a table takes its constraints off first, which CockroachDB refuses of a table whose schema is locked, as its tables are made.
+	"cockroach": {Name: "pg_dump", Extras: pgExtras, NoDrop: true, command: cockroachDump},
+	"sqlite":    {Name: "sqlite3", command: sqliteDump},
 }
 
 var mysqlExtras = []Extra{
@@ -134,6 +140,19 @@ func pgDump(o DumpOptions) (args, env []string) {
 		args = append(args, "--table="+pgName(o.Schema)+"."+pgName(table))
 	}
 	return args, env
+}
+
+func cockroachDump(o DumpOptions) (args, env []string) {
+	o.Target = cockroachTarget(o.Target)
+	o.Drop = false
+	// The server turns this on by itself for a program named pg_dump, with a notice that would stand before every error.
+	// A server too old to know the setting says so, and could not be dumped either way.
+	o.Options = maps.Clone(o.Options)
+	if o.Options == nil {
+		o.Options = map[string]string{}
+	}
+	o.Options["pg_dump_compatibility"] = "cockroachdb"
+	return pgDump(o)
 }
 
 func pgName(name string) string {

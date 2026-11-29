@@ -125,7 +125,9 @@ func (d *dumper) dialog(c *ui.Context) {
 			}).Label("Content")
 
 			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				ui.Checkbox(c, &f.drop, "Drop each object before creating it")
+				if !f.tool.NoDrop {
+					ui.Checkbox(c, &f.drop, "Drop each object before creating it")
+				}
 				for i, extra := range f.tool.Extras {
 					if extra.WholeSchema && f.table != "" {
 						continue
