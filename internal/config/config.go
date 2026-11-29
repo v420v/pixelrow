@@ -132,7 +132,7 @@ const template = `# Connections of PixelRow.
 # This file holds passwords in plain text, so keep it readable by you alone.
 
 # [connections.local]
-# kind = "postgres"        # or "mysql", "mariadb", "cockroach" or "sqlite"
+# kind = "postgres"        # or "mysql", "mariadb", "cockroach", "redis" or "sqlite"
 # host = "127.0.0.1"
 # port = 5432
 # user = "postgres"
@@ -155,6 +155,13 @@ const template = `# Connections of PixelRow.
 # passphrase = "the passphrase of the key"
 # password = "the password of the server, where it asks for one"
 
+# Redis: database is the number of one of its databases, and a password alone is enough where the server has no users.
+# [connections.cache]
+# kind = "redis"
+# host = "127.0.0.1"
+# password = "secret"
+# database = "0"
+
 # A SQLite database is a file, named by path in place of host. A path that does not start at / or ~ starts at this file's folder.
 # [connections.notes]
 # kind = "sqlite"
@@ -169,6 +176,7 @@ const template = `# Connections of PixelRow.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
 # MySQL and MariaDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
 # SQLite: its PRAGMAs (foreign_keys, busy_timeout, …).
+# Redis: tls ("true", or "skip-verify" to encrypt without checking the certificate).
 # [connections.production.options]
 # sslmode = "verify-full"
 # sslrootcert = "~/certs/ca.pem"

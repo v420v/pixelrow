@@ -117,8 +117,9 @@ services:
     image: cockroachdb/cockroach:v26.4.1
     ports:
       - "127.0.0.1:56257:26257"
-    # One node that keeps its data in memory and asks nobody for a password.
-    command: ["start-single-node", "--insecure", "--store=type=mem,size=1GiB"]
+    # One node that asks nobody for a password. Its data is in the container, and goes with it.
+    # Left to itself it takes a quarter of the machine's memory, and what each seeding drops stays until it is collected.
+    command: ["start-single-node", "--insecure", "--cache=128MiB", "--max-sql-memory=256MiB"]
     healthcheck:
       test: ["CMD", "cockroach", "sql", "--insecure", "--execute", "SELECT 1"]
       interval: 1s
@@ -133,6 +134,29 @@ services:
     volumes:
       - ./dev/db/ledger:/seed:ro
     entrypoint: ["sh", "/seed/seed.sh"]
+
+  cache:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:56379:6379"
+    # Nothing is written to disk: the keys are set again on every start.
+    command: ["redis-server", "--requirepass", "redis", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=redis redis-cli ping | grep -q PONG"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  cache-seed:
+    image: redis:8-alpine
+    depends_on:
+      cache:
+        condition: service_healthy
+    environment:
+      REDISCLI_AUTH: redis
+    volumes:
+      - ./dev/db/cache:/seed:ro
+    command: ["sh", "/seed/seed.sh"]
 
   # SQLite has no server: its database is a file, made anew beside the config file that names it.
   notes-seed:
@@ -155,6 +179,8 @@ services:
       helpdesk-seed:
         condition: service_completed_successfully
       ledger-seed:
+        condition: service_completed_successfully
+      cache-seed:
         condition: service_completed_successfully
       notes-seed:
         condition: service_completed_successfully

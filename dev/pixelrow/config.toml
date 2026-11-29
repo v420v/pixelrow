@@ -61,6 +61,15 @@ color = "#6933ff"
 [connections.ledger.options]
 sslmode = "disable"
 
+# What a web app keeps beside its database: sessions, pages kept ready, queues and counters.
+[connections.cache]
+kind = "redis"
+host = "127.0.0.1"
+port = 56379
+password = "redis"
+database = "0"
+color = "#ff4438"
+
 # A SQLite database, made by docker compose as this folder's notes.db.
 [connections.notes]
 kind = "sqlite"

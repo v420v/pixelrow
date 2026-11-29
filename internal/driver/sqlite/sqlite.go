@@ -98,6 +98,10 @@ func (Driver) DefaultSchema(string) string { return "main" }
 
 func (Driver) QuoteIdent(name string) string { return sqlite3.QuoteIdentifier(name) }
 
+func (d Driver) SelectAll(schema, table string) string {
+	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
+}
+
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " DEFAULT VALUES" }
 
 func (Driver) Placeholder(int) string { return "?" }
