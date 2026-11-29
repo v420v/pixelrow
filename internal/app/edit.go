@@ -341,6 +341,10 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 		e := r.edits
 		at := cell{row, col}
 		r.copyItems(c, m, at)
+		// The click that opened the menu put the keys on its cell, which is the one the panel shows.
+		if m.Item("View Value").Chosen() {
+			p.inspector.open = true
+		}
 		if !editing {
 			return
 		}
