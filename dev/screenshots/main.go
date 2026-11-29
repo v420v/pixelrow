@@ -83,7 +83,12 @@ const (
 
 func main() {
 	out := flag.String("out", "docs", "the folder the pictures are written to")
+	iconPath := flag.String("icon", "resources/icon.png", "the icon of the app, which the first picture shows")
 	flag.Parse()
+	icon, err := readImage(*iconPath)
+	if err != nil {
+		log.Fatalf("%v. Run this from the root of the repository, or name the icon with -icon.", err)
+	}
 
 	dir, err := os.MkdirTemp("", "pixelrow-screenshots")
 	if err != nil {
@@ -150,7 +155,8 @@ func main() {
 	}
 	s.tt.Key(ui.Cmd, ui.KeyEnter)
 	s.until("the query to run", s.ran)
-	s.save(filepath.Join(*out, "query.png"), color.NRGBA{0x6d, 0x5e, 0xfc, 0xff}, color.NRGBA{0x22, 0xc1, 0xc3, 0xff})
+	// The first picture of the README is the one that introduces the app, so it is the one with the Dock and the app's icon in it.
+	s.save(filepath.Join(*out, "query.png"), color.NRGBA{0x6d, 0x5e, 0xfc, 0xff}, color.NRGBA{0x22, 0xc1, 0xc3, 0xff}, icon)
 
 	// The tab of the diagram has the name of its schema, as the tree has: its close button is the one thing only it has.
 	closeTab, ok := s.tt.Find("Close staging blog")
@@ -159,7 +165,7 @@ func main() {
 	}
 	s.tt.ClickAt(closeTab.X-20, closeTab.Y+closeTab.H/2)
 	s.until("the diagram to show", s.contains("relations"))
-	s.save(filepath.Join(*out, "diagram.png"), color.NRGBA{0xf9, 0x73, 0x16, 0xff}, color.NRGBA{0xdb, 0x27, 0x77, 0xff})
+	s.save(filepath.Join(*out, "diagram.png"), color.NRGBA{0xf9, 0x73, 0x16, 0xff}, color.NRGBA{0xdb, 0x27, 0x77, 0xff}, nil)
 }
 
 // session drives the app on one goroutine, which stands for the main thread: what the app hands to Update waits in updates until then.
@@ -223,7 +229,20 @@ func (s *session) contains(part string) func() bool {
 // ran reports whether the pane in front shows how many rows its query gave, which it does once they are there.
 func (s *session) ran() bool { return s.contains("rows · ")() }
 
-func (s *session) save(path string, from, to color.NRGBA) {
+func readImage(path string) (image.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return img, nil
+}
+
+func (s *session) save(path string, from, to color.NRGBA, icon image.Image) {
 	// The pointer rests where it last clicked, and would light up what is under it.
 	s.tt.Move(-10, -10)
 	s.tt.Frame()
@@ -232,7 +251,7 @@ func (s *session) save(path string, from, to color.NRGBA) {
 		log.Fatal(err)
 	}
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
-	if err := encoder.Encode(f, frame(image.Image(s.tt.Image()), from, to)); err != nil {
+	if err := encoder.Encode(f, frame(image.Image(s.tt.Image()), from, to, icon)); err != nil {
 		log.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
