@@ -106,6 +106,8 @@ func main() {
 		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}},
 		ConfigPath: config,
 		Update:     func(fn func()) { s.updates <- fn },
+		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
+		SaveFile: func(string) (string, error) { return "", nil },
 	})
 	defer a.Close()
 	s.tt = ui.NewTesterWith(a.View, width, height, ui.TesterOptions{Dark: true})

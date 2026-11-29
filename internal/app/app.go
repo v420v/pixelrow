@@ -17,6 +17,8 @@ import (
 type App struct {
 	drivers map[string]driver.Driver
 	update  func(fn func())
+	// saveFile asks where to save a file, for the panes to export to.
+	saveFile func(name string) (string, error)
 
 	connections  *connections
 	dumper       *dumper
@@ -70,7 +72,7 @@ type Options struct {
 }
 
 func New(o Options) *App {
-	a := &App{drivers: o.Drivers, update: o.Update, sidebarWidth: 260}
+	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260}
 	a.connections = &connections{
 		path:         o.ConfigPath,
 		drivers:      o.Drivers,
@@ -313,6 +315,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	conf, _ := a.connections.conf(conn)
 	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
+	pane.saveFile, pane.jobs = a.saveFile, a.jobs
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {
 		a.catalog(conn).complete(text, offset, show)
