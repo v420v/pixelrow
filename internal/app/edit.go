@@ -322,17 +322,24 @@ func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 		}
 		at.row += created
 	}
-	text := ui.Text(c, v.Text)
-	if v.Null {
-		text = ui.Text(c, "NULL").Italic()
-		if color == t.Text {
-			color = t.TextMuted
+	value := func() ui.Element {
+		text := ui.Text(c, v.Text)
+		if v.Null {
+			text = ui.Text(c, "NULL").Italic()
+			if color == t.Text {
+				color = t.TextMuted
+			}
 		}
+		if deleted {
+			text.Strikethrough()
+		}
+		return text.TextColor(color).Font(monospace).FontSize(smallText).SingleLine()
 	}
-	if deleted {
-		text.Strikethrough()
+	if r.links[at.col] != nil {
+		p.linkedCell(c, r, at, value)
+		return
 	}
-	text.TextColor(color).Font(monospace).FontSize(smallText).SingleLine()
+	value()
 }
 
 // cellMenu is the context menu of the cells of a result: what copies them, and with editing what changes them.
@@ -344,6 +351,9 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 		// The click that opened the menu put the keys on its cell, which is the one the panel shows.
 		if m.Item("View Value").Chosen() {
 			p.inspector.open = true
+		}
+		if to, ok := p.target(r, at); ok && m.Item("Open Referenced Row").Chosen() {
+			p.follow(to.schema, to.table, to.cond)
 		}
 		if !editing {
 			return

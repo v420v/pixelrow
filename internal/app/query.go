@@ -61,6 +61,8 @@ type QueryPane struct {
 
 	// table is the table the pane was opened for, whose rows can be edited, or nil for a blank query.
 	table *tableRef
+	// follow opens the rows of table in schema that cond, a condition of SQL, holds for.
+	follow func(schema, table, cond string)
 
 	editor *editor.State
 	split  float32
@@ -106,6 +108,8 @@ type result struct {
 	row    int
 	// edits is nil for a result that cannot be edited.
 	edits *edits
+	// links holds the foreign key of each column that has one, for a result of the pane's table.
+	links map[int]*link
 	// id keys the table so that each result starts with fresh scroll and column state.
 	id int
 }
@@ -502,10 +506,10 @@ func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bo
 		}
 		p.conn = conn
 	}
-	// The table's key is read before the query, whose open result keeps the session busy.
-	// Without it the result still shows, read-only.
+	// The table's keys are read before the query, whose open result keeps the session busy.
+	// Without them the result still shows, read-only and with no key to follow.
 	var info *driver.TableInfo
-	if editable && p.table != nil && p.table.selects(sql) {
+	if p.table != nil && p.table.selects(sql) {
 		info, _ = p.conn.Describe(ctx, p.table.schema, p.table.table)
 	}
 	res, err := p.conn.Query(ctx, sql)
@@ -515,7 +519,10 @@ func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bo
 	if streamable(sql) {
 		err := readFirst(res, r)
 		if err == nil && info != nil {
-			r.edits = newEdits(p.table, info, r.cols)
+			r.links = newLinks(info, r.cols)
+			if editable {
+				r.edits = newEdits(p.table, info, r.cols)
+			}
 		}
 		return err
 	}

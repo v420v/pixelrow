@@ -133,6 +133,11 @@ func (Driver) QuoteIdent(name string) string {
 	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
 }
 
+// A backslash starts an escape in MySQL's strings, unless the server's mode says otherwise.
+func (Driver) QuoteString(s string) string {
+	return "'" + strings.NewReplacer(`\`, `\\`, "'", "''").Replace(s) + "'"
+}
+
 func (d Driver) SelectAll(schema, table string) string {
 	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
 }

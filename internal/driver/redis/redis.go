@@ -76,6 +76,8 @@ func (Driver) QuoteIdent(name string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`).Replace(name) + `"`
 }
 
+func (d Driver) QuoteString(s string) string { return d.QuoteIdent(s) }
+
 func (Driver) SelectAll(schema, table string) string {
 	return "SHOW KEYS " + Driver{}.QuoteIdent(table) + " IN " + strings.TrimPrefix(schema, "db")
 }
