@@ -1,9 +1,12 @@
 package tools
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"net"
+	"os"
 	"slices"
 	"strings"
 )
@@ -15,10 +18,23 @@ type Target struct {
 	User     string
 	Password string
 	Database string
+	// Path is the file of a database that is one, as SQLite's is, in place of Host.
+	Path string
 	// Options are the options of the connection, by the names the app's own drivers give them.
 	Options map[string]string
 	// ServerName is the host the server's certificate is checked against when Host is the local end of a tunnel, or "".
 	ServerName string
+}
+
+// checkFile says that the file of t is not there in the words of the app, which are clearer than those of the program about to open it.
+func (t Target) checkFile() error {
+	if t.Path == "" {
+		return nil
+	}
+	if _, err := os.Stat(t.Path); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("there is no file at %s", t.Path)
+	}
+	return nil
 }
 
 // libpqParams are the options psql and pg_dump take as connection parameters.

@@ -36,7 +36,7 @@ cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
 internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it
-internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql and ssh
+internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
 ```
 
 `internal/app` knows a database only as `driver.Driver` and `driver.Conn`. What differs between one database and another belongs in the driver, behind that interface, not in a `switch` on the kind in the screens. A new kind of database is a new package under `internal/driver`, an entry in the map in `main.go`, and where they apply a logo in `internal/app/logos` and its tools in `internal/tools`.

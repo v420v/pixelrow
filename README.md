@@ -23,7 +23,7 @@
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
 - **Diagrams**: an entity-relationship diagram of a schema, or of one table and what refers to it.
-- **Dump and SQL files**: dump with `pg_dump`, `mysqldump` or `mariadb-dump`, and run a SQL file with `psql`, `mysql` or `mariadb`.
+- **Dump and SQL files**: dump with `pg_dump`, `mysqldump`, `mariadb-dump` or `sqlite3`, and run a SQL file with `psql`, `mysql`, `mariadb` or `sqlite3`.
 - **SSH tunnels**: reach a database behind a bastion through your own `ssh`.
 - **Color and read-only**: mark a connection with a color, and keep the app from writing to it.
 
@@ -76,7 +76,7 @@ kind = "sqlite"
 path = "~/Documents/notes.db"   # a path that does not start at / or ~ starts at the config file's folder
 ```
 
-The file must be there already: PixelRow does not make a database of a path that is misspelled. Dumps and SQL files are not there yet for SQLite.
+The file must be there already: PixelRow does not make a database of a path that is misspelled.
 
 > [!WARNING]
 > Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`), and refuses to read it with any other permissions.
@@ -156,7 +156,7 @@ A host that is already set up in `~/.ssh/config` takes one line: `ssh = "bastion
 
 ### Tools
 
-PixelRow looks for `pg_dump`, `psql`, `mysqldump`, `mysql`, `mariadb-dump`, `mariadb` and `ssh` on your `PATH` and in the usual Homebrew, Postgres.app and Nix places. Tell it where they are when it does not find them:
+PixelRow looks for `pg_dump`, `psql`, `mysqldump`, `mysql`, `mariadb-dump`, `mariadb`, `sqlite3` and `ssh` on your `PATH` and in the usual Homebrew, Postgres.app and Nix places. Tell it where they are when it does not find them:
 
 ```toml
 [tools]
@@ -166,9 +166,12 @@ mysqldump = "/opt/homebrew/opt/mysql-client/bin/mysqldump"
 mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
 mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
 mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
+sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 ```
 
 CockroachDB runs SQL files with `psql`, and has no program that dumps it.
+
+SQLite is dumped, and runs SQL files, with `sqlite3` 3.37 or later, which macOS comes with. It runs in its safe mode, where a file cannot run a program or open another database, and a file that fails is undone only as far as it opened a transaction itself, as a dump does.
 
 A MariaDB server also answers a connection of kind `mysql`, but is dumped with MariaDB's own programs only as kind `mariadb`: `mysqldump` asks it for tables it does not have.
 

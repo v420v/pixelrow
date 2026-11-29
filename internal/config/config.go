@@ -189,6 +189,7 @@ const template = `# Connections of PixelRow.
 # mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 # pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
 # psql = "/opt/homebrew/opt/libpq/bin/psql"
+# sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 `
 
 func Path() (string, error) {
@@ -227,7 +228,7 @@ type File struct {
 }
 
 // knownTools are the programs a [tools] table can place.
-var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "ssh"}
+var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
 
 // fileMode is the only mode a config file is read with, as it holds passwords in plain text.
 const fileMode fs.FileMode = 0o600

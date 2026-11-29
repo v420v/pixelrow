@@ -1,4 +1,4 @@
-// Package tools runs the command-line programs of the databases: mysqldump, mariadb-dump and pg_dump to dump, mysql, mariadb and psql to run SQL files.
+// Package tools runs the command-line programs of the databases: mysqldump, mariadb-dump, pg_dump and sqlite3 to dump, mysql, mariadb, psql and sqlite3 to run SQL files.
 package tools
 
 import (
