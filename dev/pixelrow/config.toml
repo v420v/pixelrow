@@ -4,8 +4,11 @@
 #   XDG_CONFIG_HOME="$PWD/dev" go tool mygo dev
 #
 # The passwords here are those of the containers, which listen on this machine only.
+#
+# The connections are in the spaces Shop and Content, but for ledger and notes, which name none.
 
 [connections.shop]
+space = "Shop"
 kind = "postgres"
 host = "127.0.0.1"
 port = 55432
@@ -16,6 +19,7 @@ color = "#2f9461"
 
 # Large tables in several schemas. Read-only, to see what the app holds back.
 [connections.warehouse]
+space = "Shop"
 kind = "postgres"
 host = "127.0.0.1"
 port = 55433
@@ -30,6 +34,7 @@ statement_timeout = "30s"
 
 # The databases blog, hr and showcase.
 [connections.blog]
+space = "Content"
 kind = "mysql"
 host = "127.0.0.1"
 port = 53306
@@ -40,6 +45,7 @@ color = "#4a6fe3"
 
 # The tickets of a support team, with what MariaDB has and MySQL has not.
 [connections.helpdesk]
+space = "Content"
 kind = "mariadb"
 host = "127.0.0.1"
 port = 53307
@@ -63,6 +69,7 @@ sslmode = "disable"
 
 # What a web app keeps beside its database: sessions, pages kept ready, queues and counters.
 [connections.cache]
+space = "Shop"
 kind = "redis"
 host = "127.0.0.1"
 port = 56379

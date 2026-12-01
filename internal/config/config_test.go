@@ -54,6 +54,16 @@ func TestLoad(t *testing.T) {
 			[]Connection{{Name: "production", Kind: "postgres", Host: "h", Color: "#dc2626", ReadOnly: true}},
 		},
 		{
+			"a space, without the blanks around its name",
+			"[connections.a]\nhost = \"h\"\nspace = \"Acme Shop\"\n[connections.b]\nhost = \"h\"\nspace = \"  Acme  \"\n",
+			[]Connection{{Name: "a", Kind: "postgres", Host: "h", Space: "Acme Shop"}, {Name: "b", Kind: "postgres", Host: "h", Space: "Acme"}},
+		},
+		{
+			"a space of blanks is none",
+			"[connections.a]\nhost = \"h\"\nspace = \"  \"\n",
+			[]Connection{{Name: "a", Kind: "postgres", Host: "h"}},
+		},
+		{
 			"a short color",
 			"[connections.a]\nhost = \"h\"\ncolor = \"#F0a\"\n",
 			[]Connection{{Name: "a", Kind: "postgres", Host: "h", Color: "#F0a"}},
