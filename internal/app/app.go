@@ -29,8 +29,15 @@ type App struct {
 	// catalogs holds the tables known for completion, by connection.
 	catalogs map[string]*catalog
 
+	// tabs are those of every space. A tab belongs to the space of its connection, and the bar shows those of the space in view.
 	tabs   []*tab
 	active int
+	// bar is the tabs the bar showed in the last frame, and chosen the index among them of the one in front, which the bar writes once that frame is built.
+	// chosenWas is what chosen was as the frame was built, to tell a choice of the bar from a tab the app brought to the front.
+	bar               []*tab
+	chosen, chosenWas int
+	// front is the id of the tab last in front in each space, to come back to.
+	front map[string]int
 	// revealed is the id of the tab the bar last scrolled to.
 	revealed int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
@@ -113,14 +120,14 @@ func (a *App) View(c *ui.Context) {
 
 func (a *App) tabsView(c *ui.Context) {
 	t := c.Theme()
-	if len(a.tabs) == 0 {
+	a.arrange()
+	if len(a.bar) == 0 {
 		ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
 			ui.Text(c, "No query open").FontSize(15).FontWeight(600)
 			ui.Text(c, "Choose a table on the left, or right-click a connection and choose New Query.").FontSize(smallText).TextColor(t.TextMuted)
 		})
 		return
 	}
-	a.active = min(a.active, len(a.tabs)-1)
 
 	act := tabAction{close: -1, from: -1}
 	ui.Column(c).Fill().Children(func() {
@@ -174,12 +181,14 @@ type draggedTab int
 
 func (a *App) tabBar(c *ui.Context, act *tabAction) {
 	t := c.Theme()
-	tabs := ui.TabsBase(c, &a.active, len(a.tabs))
+	tabs := ui.TabsBase(c, &a.chosen, len(a.bar))
 	tabs.List.Children(func() {
-		for i, tb := range a.tabs {
+		for at, tb := range a.bar {
+			// The index among all the tabs, which is what closing and moving go by.
+			i := slices.Index(a.tabs, tb)
 			c.Key(tb.id)
 			// The tabs keep their width and the bar scrolls, rather than squeeze them until none can be read.
-			item := tabs.Tab(i).Row().Shrink(0).Height(barHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(2), 0, t.Space(3)).
+			item := tabs.Tab(at).Row().Shrink(0).Height(barHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(2), 0, t.Space(3)).
 				BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
 			// The tab shown is cut out of the bar, on the background of what it shows, and the others stay back.
 			name, title := t.TextMuted, t.TextMuted
@@ -264,7 +273,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	key := schema + "\x00" + table
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
-			a.active = i
+			a.show(i)
 			// A pane with edits not yet committed runs nothing, so its text is left to say what its rows are of.
 			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
 				tb.view = 0
@@ -312,7 +321,7 @@ func (a *App) openDiagram(conn, schema string) {
 	key := "\x00diagram\x00" + schema
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
-			a.active = i
+			a.show(i)
 			return
 		}
 	}
@@ -338,8 +347,59 @@ func (a *App) addTab(conn, table, title string) *tab {
 	}
 	tb := &tab{id: a.ids, conn: conn, table: table, title: title, pane: pane}
 	a.tabs = append(a.tabs, tb)
-	a.active = len(a.tabs) - 1
+	a.show(len(a.tabs) - 1)
 	return tb
+}
+
+// show brings tab i to the front, and into view the space it belongs to.
+func (a *App) show(i int) {
+	a.active = i
+	if conf, ok := a.connections.conf(a.tabs[i].conn); ok {
+		if a.front == nil {
+			a.front = map[string]int{}
+		}
+		a.front[conf.Space] = a.tabs[i].id
+		a.connections.showSpace(conf.Space)
+	}
+}
+
+// arrange sets bar to the tabs of the space in view, and brings one of them to the front when the tab in front is of another space.
+func (a *App) arrange() {
+	// What the bar chose is among the tabs it was built with.
+	if a.chosen != a.chosenWas && a.chosen < len(a.bar) {
+		if i := slices.Index(a.tabs, a.bar[a.chosen]); i >= 0 {
+			a.active = i
+		}
+	}
+	space := a.connections.space()
+	a.bar = a.bar[:0]
+	for _, tb := range a.tabs {
+		// A tab whose connection left the config file belongs nowhere, and shows everywhere rather than hide what was typed in it.
+		if conf, ok := a.connections.conf(tb.conn); !ok || conf.Space == space {
+			a.bar = append(a.bar, tb)
+		}
+	}
+	if len(a.bar) == 0 {
+		return
+	}
+	a.active = min(a.active, len(a.tabs)-1)
+	a.chosen = slices.Index(a.bar, a.tabs[a.active])
+	if a.chosen < 0 {
+		// The tab last in front here, or, as when that one was closed, the one that took its place in the bar.
+		a.chosen = slices.IndexFunc(a.bar, func(tb *tab) bool { return tb.id == a.front[space] })
+		if a.chosen < 0 {
+			a.chosen = slices.IndexFunc(a.bar, func(tb *tab) bool { return slices.Index(a.tabs, tb) >= a.active })
+			if a.chosen < 0 {
+				a.chosen = len(a.bar) - 1
+			}
+		}
+		a.active = slices.Index(a.tabs, a.bar[a.chosen])
+	}
+	if a.front == nil {
+		a.front = map[string]int{}
+	}
+	a.front[space] = a.tabs[a.active].id
+	a.chosenWas = a.chosen
 }
 
 func (a *App) mark(pane *QueryPane, conf config.Connection) {
