@@ -70,9 +70,12 @@ func TestSpacesView(t *testing.T) {
 	s.nodes = nodesOf(specs...)
 	s.spaces = spacesOf(s.nodes)
 	tt := ui.NewTester(s.view, width, height)
+	// settle lets the fingers leave, and then the pager arrive.
 	settle := func() {
-		tt.Advance(time.Second)
-		tt.Frame()
+		for range 2 {
+			tt.Advance(time.Second)
+			tt.Frame()
+		}
 	}
 	// inView reports whether the text shows within the window, rather than on a page beside it.
 	inView := func(text string) bool {
@@ -103,10 +106,41 @@ func TestSpacesView(t *testing.T) {
 		t.Errorf("the dot of Acme shows page %d at %v of %v: %q", s.shown(), s.pager.X, s.pager.MaxX, tt.Texts())
 	}
 
-	tt.Scroll(100, 200, width, 0)
+	// The pager follows the fingers, and goes back when they leave having gone nowhere.
+	tt.Scroll(100, 200, 10, 1)
+	if want := s.pager.MaxX/2 + 10; s.pager.X != want {
+		t.Errorf("the pager is at %v under the fingers, not at %v", s.pager.X, want)
+	}
 	settle()
-	if s.shown() != 2 || !inView("BLOG") || !inView("posts") {
+	if s.shown() != 1 || s.pager.X != s.pager.MaxX/2 {
+		t.Errorf("a swipe that went nowhere shows page %d at %v of %v", s.shown(), s.pager.X, s.pager.MaxX)
+	}
+	// A short way is enough to go on once they leave, and no further than the next space however far they went.
+	tt.Scroll(100, 200, swipeStart, 0)
+	settle()
+	if s.shown() != 2 || s.pager.X != s.pager.MaxX || !inView("BLOG") || !inView("posts") {
 		t.Errorf("a swipe shows page %d at %v of %v", s.shown(), s.pager.X, s.pager.MaxX)
+	}
+	tt.Scroll(100, 200, -2*width, 0)
+	settle()
+	if s.shown() != 1 {
+		t.Errorf("a long swipe back shows page %d", s.shown())
+	}
+	// A swipe while the pager is on its way goes one space further than where it was going.
+	tt.Scroll(100, 200, -swipeStart, 0)
+	tt.Advance(swipeGap)
+	tt.Frame()
+	tt.Scroll(100, 200, swipeStart, 0)
+	tt.Scroll(100, 200, swipeStart, 0)
+	settle()
+	if s.shown() != 1 {
+		t.Errorf("a swipe back and one on show page %d", s.shown())
+	}
+	// Up and down is the page's, also on a page too short to scroll.
+	tt.Scroll(100, 200, 3, 40)
+	settle()
+	if s.shown() != 1 || s.pager.X != s.pager.MaxX/2 {
+		t.Errorf("scrolling down moved the pager to %v of %v", s.pager.X, s.pager.MaxX)
 	}
 
 	s.search = "p"

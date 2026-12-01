@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -47,6 +48,9 @@ type connections struct {
 	pager ui.ScrollState
 	// page is the size the pager was last laid out at, which each page is built to.
 	page ui.Rect
+	// goal is the space the pager is on its way to, while it is.
+	goal  int
+	swipe swipe
 	// paged is whether the frame before built the pager, and so laid it out.
 	paged   bool
 	loadErr error
@@ -99,6 +103,89 @@ func (s *connections) shown() int {
 	return min(last, int(s.pager.X/s.pager.MaxX*float32(last)+0.5))
 }
 
+// swipe is one sideways move of the fingers on a touchpad over the pager, which follows them until they leave.
+type swipe struct {
+	// on is whether the fingers are on the touchpad and the pager follows them.
+	on bool
+	// coasting is whether the fingers have left and what still comes is the system carrying their move on.
+	coasting bool
+	// last is when the fingers last moved.
+	last time.Time
+	// from is the space the swipe started at, start where the pager was then, and moved how far the fingers went since.
+	from         int
+	start, moved float32
+}
+
+const (
+	// swipeStart is how far the fingers go, in DIPs, for letting go to change the space rather than bring the pager back.
+	swipeStart = 20
+	// swipeGap is how long fingers that the system does not carry on rest before they are taken to have left.
+	swipeGap = 100 * time.Millisecond
+)
+
+// slide is how the pager goes to a space once the fingers leave: quickly, with none of the wait of the toolkit's snapping.
+var slide = ui.Animation{Spring: ui.SpringOptions{Duration: 250 * time.Millisecond}}
+
+// swiped takes the sideways scrolling of a touchpad over the pager, as HandleInput gives it.
+// The pager follows the fingers, and goes to the next space the moment they leave, however short the way they went past swipeStart.
+func (s *connections) swiped(ev ui.InputEvent) bool {
+	// A wheel's notches go to the next space already, as the pager snaps.
+	if ev.Kind != ui.InputScroll || !ev.Precise {
+		return false
+	}
+	sw := &s.swipe
+	if ev.Momentum {
+		// The fingers left: what the system adds from here would carry the pager past the space next to it.
+		if sw.on {
+			s.letGo()
+			sw.coasting = true
+		}
+		return sw.coasting
+	}
+	sw.coasting = false
+	if !sw.on {
+		// What goes up or down scrolls the page.
+		if max(ev.DX, -ev.DX) <= max(ev.DY, -ev.DY) {
+			return false
+		}
+		// From where the pager is going, so that swipes in a row each go one space further.
+		from := s.shown()
+		if s.pager.Scrolling() {
+			from = s.goal
+		}
+		*sw = swipe{on: true, from: from, start: s.pager.X}
+	}
+	sw.last = ev.Time
+	sw.moved += ev.DX
+	// A new state, as one on its way somewhere (ScrollTo) would not stay where it is put.
+	s.pager = ui.ScrollState{Handle: s.pager.Handle, X: max(0, min(sw.start+sw.moved, s.pager.MaxX)), MaxX: s.pager.MaxX}
+	return true
+}
+
+// letGo ends the swipe as the fingers leave: on to the next space the way they went, or back where they went nowhere.
+func (s *connections) letGo() {
+	sw := &s.swipe
+	sw.on = false
+	switch {
+	case sw.moved >= swipeStart:
+		s.show(sw.from + 1)
+	case sw.moved <= -swipeStart:
+		s.show(sw.from - 1)
+	default:
+		s.show(sw.from)
+	}
+}
+
+// show slides the pager to the space at index i, or the nearest there is.
+func (s *connections) show(i int) {
+	last := len(s.spaces) - 1
+	if last < 1 {
+		return
+	}
+	s.goal = max(0, min(i, last))
+	s.pager.ScrollTo(s.pager.MaxX*float32(s.goal)/float32(last), 0, slide)
+}
+
 // title is what the sidebar calls a space: the connections that name none are simply the connections.
 func (sp space) title() string {
 	if sp.name == "" {
@@ -143,8 +230,16 @@ func (s *connections) view(c *ui.Context) {
 				s.page, s.paged = b, true
 				c.Invalidate()
 			}
-			// The pager snaps, so a sideways swipe rests on the next space with no gesture code here.
-			ui.ScrollHorizontal(c).Grow(1).FillWidth().ScrollSnap(ui.SnapMandatory).Scrollbars(false).TrackScroll(&s.pager).Children(func() {
+			// Fingers that leave slowly are carried on by nothing, so that only their rest tells that they left.
+			if s.swipe.on {
+				if rest := c.Now().Sub(s.swipe.last); rest >= swipeGap {
+					s.letGo()
+				} else {
+					c.After(swipeGap - rest)
+				}
+			}
+			// The snapping is for a wheel's notches, and for the pager to rest on a page whatever moves it: a touchpad goes through swiped.
+			ui.ScrollHorizontal(c).Grow(1).FillWidth().ScrollSnap(ui.SnapMandatory).Scrollbars(false).TrackScroll(&s.pager).HandleInput(s.swiped).Children(func() {
 				for _, sp := range s.spaces {
 					// A space keeps how far down its page is scrolled while others come and go.
 					c.Key(sp.name)
@@ -203,7 +298,7 @@ func (s *connections) dots(c *ui.Context) {
 			c.Key(sp.name)
 			// The room around the dot is pressed with it, as the dot alone is hard to hit.
 			ui.Column(c).Padding(t.Space(1)).Label(sp.title()).Tooltip(sp.title()).OnClick(func() {
-				s.pager.ScrollTo(s.pager.MaxX*float32(i)/float32(len(s.spaces)-1), 0, ui.Smooth)
+				s.show(i)
 			}).Children(func() {
 				colorDot(c, color)
 			})
