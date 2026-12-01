@@ -31,6 +31,8 @@ type Connection struct {
 	SSH SSH `toml:"ssh"`
 	// Color marks the connection wherever it shows, as "#rgb" or "#rrggbb", or is "" for none.
 	Color string `toml:"color"`
+	// Space is the name of the space of the sidebar the connection shows in, or "" for the one without a name.
+	Space string `toml:"space"`
 	// ReadOnly keeps the app from writing to the database.
 	ReadOnly bool `toml:"readonly"`
 	// Options are the connection parameters of the kind's own driver, such as sslmode for PostgreSQL and tls for MySQL.
@@ -172,6 +174,10 @@ const template = `# Connections of PixelRow.
 # color = "#dc2626"
 # readonly = true
 
+# A space to keep the connections of a project together: the sidebar shows one space at a time, and a sideways swipe goes to the next.
+# [connections.production]
+# space = "Acme Shop"
+
 # Anything else the driver takes when it connects goes in options, under the driver's own names.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
 # MySQL and MariaDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
@@ -286,6 +292,7 @@ func Load(path string) (File, error) {
 		if conn.Kind == "" {
 			conn.Kind = DefaultKind
 		}
+		conn.Space = strings.TrimSpace(conn.Space)
 		switch {
 		case conn.Path != "" && conn.Host != "":
 			return File{}, fmt.Errorf("connection %q has both host and path: a database is a server or a file", conn.Name)

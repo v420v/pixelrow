@@ -6,6 +6,7 @@ import (
 	"net"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,8 +39,16 @@ type connections struct {
 	onRunFile func(conn, database string)
 	footer    func(c *ui.Context)
 
-	loaded  bool
-	nodes   []*connNode
+	loaded bool
+	nodes  []*connNode
+	// spaces holds the nodes as the sidebar pages them, and is never empty once loaded.
+	spaces []space
+	// pager is where the pages of the spaces are scrolled to, which is all that says which space shows.
+	pager ui.ScrollState
+	// page is the size the pager was last laid out at, which each page is built to.
+	page ui.Rect
+	// paged is whether the frame before built the pager, and so laid it out.
+	paged   bool
 	loadErr error
 	// tools maps the programs the config file places to their paths.
 	tools map[string]string
@@ -54,6 +63,48 @@ type connections struct {
 	mu      sync.RWMutex
 	confs   map[string]config.Connection
 	tunnels map[string]*tunnel
+}
+
+// space is the connections the config file puts under one name, which the sidebar shows as one page.
+type space struct {
+	// name is "" for the connections that name no space.
+	name  string
+	nodes []*connNode
+}
+
+// spacesOf groups nodes into their spaces: the one without a name first, then the others as nodes first name them.
+// Without nodes there is still one space, for the sidebar to say so in.
+func spacesOf(nodes []*connNode) []space {
+	spaces := []space{{}}
+	for _, n := range nodes {
+		i := slices.IndexFunc(spaces, func(sp space) bool { return sp.name == n.conf.Space })
+		if i < 0 {
+			i = len(spaces)
+			spaces = append(spaces, space{name: n.conf.Space})
+		}
+		spaces[i].nodes = append(spaces[i].nodes, n)
+	}
+	if len(spaces) > 1 && len(spaces[0].nodes) == 0 {
+		spaces = spaces[1:]
+	}
+	return spaces
+}
+
+// shown is the index of the space whose page the pager is nearest to.
+func (s *connections) shown() int {
+	if s.pager.MaxX <= 0 {
+		return 0
+	}
+	last := len(s.spaces) - 1
+	return min(last, int(s.pager.X/s.pager.MaxX*float32(last)+0.5))
+}
+
+// title is what the sidebar calls a space: the connections that name none are simply the connections.
+func (sp space) title() string {
+	if sp.name == "" {
+		return "Connections"
+	}
+	return sp.name
 }
 
 type connNode struct {
@@ -72,7 +123,7 @@ func (s *connections) view(c *ui.Context) {
 
 	ui.Column(c).Fill().Background(t.Surface).Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
-			heading(c, "CONNECTIONS")
+			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)
 			ui.Spacer(c)
 			iconButton(c, iconFile, "Open Config File").Tooltip("Open " + s.path).OnClick(s.openConfig)
 			iconButton(c, iconReload, "Reload").Tooltip("Read the config file again").OnClick(s.reload)
@@ -82,31 +133,80 @@ func (s *connections) view(c *ui.Context) {
 			ui.SearchField(c, &s.search).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(24).Padding(0, t.Space(1.5)).FontSize(smallText)
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
-		ui.Scroll(c).Grow(1).FillWidth().Padding(0, 0, t.Space(1), 0).Children(func() {
-			found := false
-			for _, n := range s.nodes {
-				found = found || s.found(n, query)
+		if query != "" {
+			// A search is for finding something wherever it is, so it looks in every space at once.
+			s.tree(c, s.nodes, query).Grow(1)
+			s.paged = false
+		} else {
+			// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
+			if b := s.pager.Bounds(c); b.W != s.page.W || b.H != s.page.H || !s.paged {
+				s.page, s.paged = b, true
+				c.Invalidate()
 			}
-			switch {
-			case s.loadErr != nil:
-				ui.Text(c, "The config file could not be read: "+s.loadErr.Error()).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
-			case len(s.nodes) == 0:
-				ui.Text(c, "No connections yet. Add a [connections.<name>] table to the config file, then reload.").TextColor(t.TextMuted).Padding(t.Space(2))
-			case !found:
-				ui.Text(c, "Nothing matches. Tables are searched in the connections that are open.").TextColor(t.TextMuted).Padding(t.Space(2))
-			}
-			ui.Tree(c, func() {
-				for _, n := range s.nodes {
-					if s.found(n, query) {
-						s.connItem(c, n, query)
-					}
+			// The pager snaps, so a sideways swipe rests on the next space with no gesture code here.
+			ui.ScrollHorizontal(c).Grow(1).FillWidth().ScrollSnap(ui.SnapMandatory).Scrollbars(false).TrackScroll(&s.pager).Children(func() {
+				for _, sp := range s.spaces {
+					// A space keeps how far down its page is scrolled while others come and go.
+					c.Key(sp.name)
+					s.tree(c, sp.nodes, "").Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
 				}
 			})
-		})
+			s.dots(c)
+		}
 		s.footer(c)
 		if s.fileErr != nil {
 			ui.Divider(c)
 			ui.Text(c, "Could not open the config file: "+s.fileErr.Error()).TextColor(t.Danger).FontSize(11).Padding(t.Space(2))
+		}
+	})
+}
+
+// tree builds the connections of nodes that query finds, as wide as the sidebar and scrolling by itself.
+func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.Element {
+	t := c.Theme()
+	return ui.Scroll(c).FillWidth().Padding(0, 0, t.Space(1), 0).Children(func() {
+		found := false
+		for _, n := range nodes {
+			found = found || s.found(n, query)
+		}
+		switch {
+		case s.loadErr != nil:
+			ui.Text(c, "The config file could not be read: "+s.loadErr.Error()).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
+		case len(s.nodes) == 0:
+			ui.Text(c, "No connections yet. Add a [connections.<name>] table to the config file, then reload.").TextColor(t.TextMuted).Padding(t.Space(2))
+		case !found:
+			ui.Text(c, "Nothing matches. Tables are searched in the connections that are open.").TextColor(t.TextMuted).Padding(t.Space(2))
+		}
+		ui.Tree(c, func() {
+			for _, n := range nodes {
+				if s.found(n, query) {
+					s.connItem(c, n, query)
+				}
+			}
+		})
+	})
+}
+
+// dots builds one dot for each space, to see which one shows and to go to another without a swipe.
+func (s *connections) dots(c *ui.Context) {
+	if len(s.spaces) < 2 {
+		return
+	}
+	t := c.Theme()
+	shown := s.shown()
+	ui.Row(c).FillWidth().Shrink(0).Center().Padding(t.Space(1), t.Space(2)).Children(func() {
+		for i, sp := range s.spaces {
+			color := t.Border
+			if i == shown {
+				color = t.Text
+			}
+			c.Key(sp.name)
+			// The room around the dot is pressed with it, as the dot alone is hard to hit.
+			ui.Column(c).Padding(t.Space(1)).Label(sp.title()).Tooltip(sp.title()).OnClick(func() {
+				s.pager.ScrollTo(s.pager.MaxX*float32(i)/float32(len(s.spaces)-1), 0, ui.Smooth)
+			}).Children(func() {
+				colorDot(c, color)
+			})
 		}
 	})
 }
@@ -296,7 +396,7 @@ func (s *connections) reload() {
 	s.mu.Lock()
 	s.confs, s.tools = confs, file.Tools
 	s.mu.Unlock()
-	s.nodes = nodes
+	s.nodes, s.spaces = nodes, spacesOf(nodes)
 	for _, n := range old {
 		if n.browser != nil {
 			n.browser.close()

@@ -28,6 +28,7 @@
 ## Features
 
 - **Connections**: PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite and Redis, several open at once, each in its own tabs, read from a TOML file.
+- **Spaces**: keep the connections of each project in a space of their own, and swipe sideways to go from one to the next.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
@@ -93,6 +94,25 @@ The file must be there already: PixelRow does not make a database of a path that
 
 > [!WARNING]
 > Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`), and refuses to read it with any other permissions.
+
+### Spaces
+
+A `space` puts a connection on a page of the sidebar with the others of the same space, to keep each project's connections together:
+
+```toml
+[connections.shop]
+space = "Acme Shop"
+host = "127.0.0.1"
+
+[connections.shop-staging]
+space = "Acme Shop"
+host = "staging.example.com"
+```
+
+- Swipe sideways on the sidebar to go to the next space, or press one of the dots under it. The heading names the space that shows.
+- The spaces come in the order the file first names them. Connections without a `space` share a page of their own, which comes first.
+- A search looks in every space at once.
+- Queries stay open in their tabs whichever space shows, and so do the connections.
 
 ### Redis
 
