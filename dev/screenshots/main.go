@@ -28,8 +28,10 @@ import (
 )
 
 // connections are servers of compose.yaml under the names a reader expects to see, with the passwords compose.yaml gives them.
+// They are one space of three, so that the pictures show the sidebar with spaces: those of the other two are never opened.
 const connections = `
 [connections.local]
+space = "Storefront"
 kind = "postgres"
 host = "127.0.0.1"
 port = 55432
@@ -38,6 +40,7 @@ password = "postgres"
 database = "shop"
 
 [connections.staging]
+space = "Storefront"
 kind = "mysql"
 host = "127.0.0.1"
 port = 53306
@@ -47,6 +50,7 @@ database = "blog"
 color = "#d9a441"
 
 [connections.production]
+space = "Storefront"
 kind = "postgres"
 host = "127.0.0.1"
 port = 55433
@@ -55,6 +59,16 @@ password = "postgres"
 database = "warehouse"
 color = "#d64545"
 readonly = true
+
+[connections.events]
+space = "Analytics"
+kind = "postgres"
+host = "127.0.0.1"
+
+[connections.notes]
+space = "Side Project"
+kind = "sqlite"
+path = "notes.db"
 `
 
 // query is what the query tab holds. Its first statement is the one that runs.
