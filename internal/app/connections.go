@@ -183,7 +183,30 @@ func (s *connections) show(i int) {
 		return
 	}
 	s.goal = max(0, min(i, last))
-	s.pager.ScrollTo(s.pager.MaxX*float32(s.goal)/float32(last), 0, slide)
+	x := s.pager.MaxX * float32(s.goal) / float32(last)
+	if !s.paged {
+		// A pager that is not built, as during a search, would only set off once it is: it is put there instead.
+		s.pager = ui.ScrollState{Handle: s.pager.Handle, X: x, MaxX: s.pager.MaxX}
+		return
+	}
+	s.pager.ScrollTo(x, 0, slide)
+}
+
+// space is the name of the space that shows, which is "" before the config file is read.
+func (s *connections) space() string {
+	if len(s.spaces) == 0 {
+		return ""
+	}
+	return s.spaces[s.shown()].name
+}
+
+// showSpace slides the pager to the space named name, if there is one and it does not show already.
+func (s *connections) showSpace(name string) {
+	i := slices.IndexFunc(s.spaces, func(sp space) bool { return sp.name == name })
+	if i < 0 || i == s.shown() && !s.pager.Scrolling() {
+		return
+	}
+	s.show(i)
 }
 
 // title is what the sidebar calls a space: the connections that name none are simply the connections.
