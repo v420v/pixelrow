@@ -132,6 +132,7 @@ func (a *App) tabsView(c *ui.Context) {
 	act := tabAction{close: -1, from: -1}
 	ui.Column(c).Fill().Children(func() {
 		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Background(t.Surface)
+		a.connections.wash(bar, t.Surface, 90)
 		bar.Children(func() {
 			a.tabBar(c, &act)
 		})
@@ -340,6 +341,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	pane.Wash = func(bar ui.Element, base ui.Color) { a.connections.wash(bar, base, 90) }
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {

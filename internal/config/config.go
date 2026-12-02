@@ -178,6 +178,11 @@ const template = `# Connections of PixelRow.
 # [connections.production]
 # space = "Acme Shop"
 
+# A color for a space, which tints the sidebar and the bars while it shows, or several for a gradient through them.
+# [spaces."Acme Shop"]
+# color = "#2f9461"
+# colors = ["#2f9461", "#4a6fe3"]
+
 # Anything else the driver takes when it connects goes in options, under the driver's own names.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
 # MySQL and MariaDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
@@ -226,11 +231,20 @@ func Create(path string) error {
 	return errors.Join(err, f.Close())
 }
 
+// Space is one [spaces.<name>] table: how the space that connections name looks.
+type Space struct {
+	// Colors tint the app while the space shows, each as "#rgb" or "#rrggbb": one is a plain color, and more a gradient through them.
+	// None leaves the colors of the theme.
+	Colors []string
+}
+
 type File struct {
 	// Connections are in the order the file lists them.
 	Connections []Connection
 	// Tools maps the name of a program the app runs, such as "pg_dump", to its path.
 	Tools map[string]string
+	// Spaces maps the name of a space to how it looks. A space without a table of its own is not in it.
+	Spaces map[string]Space
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -265,6 +279,10 @@ func Load(path string) (File, error) {
 	var file struct {
 		Connections map[string]Connection `toml:"connections"`
 		Tools       map[string]string     `toml:"tools"`
+		Spaces      map[string]struct {
+			Color  string   `toml:"color"`
+			Colors []string `toml:"colors"`
+		} `toml:"spaces"`
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
@@ -283,6 +301,26 @@ func Load(path string) (File, error) {
 	}
 
 	out := File{Tools: file.Tools}
+	for name, space := range file.Spaces {
+		colors := space.Colors
+		switch {
+		case space.Color != "" && colors != nil:
+			return File{}, fmt.Errorf("space %q has both color and colors: write one color as color, or several as colors", name)
+		case len(colors) == 1:
+			return File{}, fmt.Errorf("space %q has one color in colors: write it as color, or add another for a gradient", name)
+		case space.Color != "":
+			colors = []string{space.Color}
+		}
+		for _, color := range colors {
+			if !hexColor.MatchString(color) {
+				return File{}, fmt.Errorf("space %q has an invalid color %q: write it as #rgb or #rrggbb", name, color)
+			}
+		}
+		if out.Spaces == nil {
+			out.Spaces = map[string]Space{}
+		}
+		out.Spaces[strings.TrimSpace(name)] = Space{Colors: colors}
+	}
 	for _, key := range md.Keys() {
 		if len(key) != 2 || key[0] != "connections" {
 			continue

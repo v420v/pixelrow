@@ -36,6 +36,8 @@ type QueryPane struct {
 	Color ui.Color
 	// ReadOnly says the connection takes no writes, so the rows shown are not offered for editing.
 	ReadOnly bool
+	// Wash, if not nil, paints over a bar of the pane, whose color is base, what the app's other panels are painted with.
+	Wash func(bar ui.Element, base ui.Color)
 	// Trailing builds what goes at the end of the toolbar, as the switch between the views of a table.
 	Trailing func(c *ui.Context)
 	// Complete offers completions for the caret at offset of text through show, which it can call later, on the UI thread.
@@ -263,6 +265,9 @@ func (p *QueryPane) unsaved() bool {
 func (p *QueryPane) statusView(c *ui.Context) {
 	t := c.Theme()
 	bar := ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(0.5), t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Background(t.Surface)
+	if p.Wash != nil {
+		p.Wash(bar, t.Surface)
+	}
 	bar.FontSize(smallText).Children(func() {
 		switch r := p.result; {
 		case p.running:

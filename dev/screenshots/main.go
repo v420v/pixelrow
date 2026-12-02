@@ -28,7 +28,7 @@ import (
 )
 
 // connections are servers of compose.yaml under the names a reader expects to see, with the passwords compose.yaml gives them.
-// They are one space of three, so that the pictures show the sidebar with spaces: those of the other two are never opened.
+// They are one space of three, with colors of its own, so that the pictures show the sidebar with spaces: those of the other two are never opened.
 const connections = `
 [connections.local]
 space = "Storefront"
@@ -69,6 +69,9 @@ host = "127.0.0.1"
 space = "Side Project"
 kind = "sqlite"
 path = "notes.db"
+
+[spaces.Storefront]
+colors = ["#4a6fe3", "#c026d3"]
 `
 
 // query is what the query tab holds. Its first statement is the one that runs.
