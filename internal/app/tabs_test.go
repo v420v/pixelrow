@@ -79,7 +79,7 @@ func TestTabsOfSpaces(t *testing.T) {
 		t.Errorf("a space without tabs shows %q with %d tabs kept", tt.Texts(), len(a.tabs))
 	}
 
-	// During a search the pager is not built, and a tab opened elsewhere still shows at once.
+	// A tab opened on a connection of another space takes the sidebar there during a search too.
 	a.connections.search = "plain"
 	tt.Frame()
 	a.newQuery("blog")

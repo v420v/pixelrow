@@ -111,8 +111,8 @@ host = "staging.example.com"
 
 - Swipe sideways on the sidebar to go to the next space, or press one of the dots under it. The heading names the space that shows.
 - The spaces come in the order the file first names them. Connections without a `space` share a page of their own, which comes first.
-- A search looks in every space at once.
-- Each space has its own tabs: the tab bar shows those of the connections of the space in view, and each space comes back to the tab it last showed. Opening a table of another space, as from a search, goes to that space.
+- A search looks in the space that shows.
+- Each space has its own tabs: the tab bar shows those of the connections of the space in view, and each space comes back to the tab it last showed. A tab opened on a connection of another space goes to that space.
 - The tabs and connections of the other spaces stay open, and their queries keep running.
 
 ### Redis
