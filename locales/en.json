@@ -76,6 +76,8 @@
   "@tabsCloseNamed": {"description": "What assistive technology calls the button that closes a tab.", "placeholders": {"connection": {"type": "String"}, "title": {"type": "String"}}},
   "tabsQuery": "Query {number}",
   "@tabsQuery": {"description": "The title of the tab of a new query, which are numbered from 1.", "placeholders": {"number": {"type": "int"}}},
+  "resultSet": "Result {number}",
+  "@resultSet": {"description": "The title of the tab of one result among those of a run of several statements, which are numbered from 1.", "placeholders": {"number": {"type": "int"}}},
   "tabsData": "Data",
   "@tabsData": {"description": "The view of a table's rows."},
   "tabsStructure": "Structure",

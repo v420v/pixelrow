@@ -77,7 +77,10 @@ type QueryPane struct {
 
 	running bool
 	cancel  context.CancelFunc
+	// result is the one of results that shows, and set its place among them.
 	result  *result
+	results []*result
+	set     int
 	runs    int
 	sorted  sorted
 
@@ -220,6 +223,24 @@ func (p *QueryPane) View(c *ui.Context) {
 }
 
 func (p *QueryPane) resultView(c *ui.Context) {
+	if len(p.results) < 2 {
+		p.setView(c)
+		return
+	}
+	// A run of several statements shows the result of each behind a tab, numbered as the statements came.
+	ui.Column(c).Fill().Children(func() {
+		labels := make([]string, len(p.results))
+		for i := range labels {
+			labels[i] = locales.ResultSet(i + 1)
+		}
+		ui.Tabs(c, &p.set, labels...).FontSize(smallText).Shrink(0)
+		p.result = p.results[p.set]
+		p.setView(c)
+	})
+}
+
+// setView builds the rows of the result that shows.
+func (p *QueryPane) setView(c *ui.Context) {
 	r := p.result
 	switch {
 	case r == nil || len(r.columns) == 0:
@@ -361,8 +382,6 @@ func (p *QueryPane) start(sql string, byHand bool) {
 	old, oldCancel := p.detachStream()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
-	p.runs++
-	id := p.runs
 	// Taken here, as the pane's fields belong to the UI thread.
 	editable := !p.ReadOnly
 	at := time.Now()
@@ -372,11 +391,16 @@ func (p *QueryPane) start(sql string, byHand bool) {
 			oldCancel()
 			old.Close()
 		}
-		r := p.execute(ctx, sql, editable)
+		rs := p.execute(ctx, sql, editable)
 		p.session.Unlock()
-		r.id = id
 		p.update(func() {
-			p.running, p.result = false, r
+			for _, r := range rs {
+				p.runs++
+				r.id = p.runs
+			}
+			// The last shows first: it is where the run ended, and so where what went wrong is said.
+			r := rs[len(rs)-1]
+			p.running, p.results, p.set, p.result = false, rs, len(rs)-1, r
 			if byHand {
 				p.record(sql, at, r)
 			}
@@ -505,15 +529,20 @@ func (p *QueryPane) cancelRun() {
 	}
 }
 
-func (p *QueryPane) execute(ctx context.Context, sql string, editable bool) *result {
+// execute returns the result of each statement of sql, and at least one.
+// The error of a run that failed is in the last, and the time of the whole run in each.
+func (p *QueryPane) execute(ctx context.Context, sql string, editable bool) []*result {
 	start := time.Now()
-	r := &result{sql: sql, row: -1}
-	r.err = p.read(ctx, sql, r, editable)
-	r.elapsed = time.Since(start)
-	if r.stream == nil {
-		p.dropDeadConn(r.err)
+	rs, err := p.read(ctx, sql, editable)
+	r := rs[len(rs)-1]
+	r.err = err
+	for _, r := range rs {
+		r.elapsed = time.Since(start)
 	}
-	return r
+	if r.stream == nil {
+		p.dropDeadConn(err)
+	}
+	return rs
 }
 
 // dropDeadConn closes the connection if err came from losing it, so that the next run connects again.
@@ -524,11 +553,12 @@ func (p *QueryPane) dropDeadConn(err error) {
 	}
 }
 
-func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bool) error {
+func (p *QueryPane) read(ctx context.Context, sql string, editable bool) ([]*result, error) {
+	r := &result{sql: sql, row: -1}
 	if p.conn == nil {
 		conn, err := p.open(ctx)
 		if err != nil {
-			return err
+			return []*result{r}, err
 		}
 		p.conn = conn
 	}
@@ -540,7 +570,7 @@ func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bo
 	}
 	res, err := p.conn.Query(ctx, sql)
 	if err != nil {
-		return err
+		return []*result{r}, err
 	}
 	if streamable(sql) {
 		err := readFirst(res, r)
@@ -550,11 +580,12 @@ func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bo
 				r.edits = newEdits(p.table, info, r.cols)
 			}
 		}
-		return err
+		return []*result{r}, err
 	}
+	var rs []*result
 	for res.NextResultSet() {
+		r := &result{sql: sql, row: -1}
 		r.setColumns(res.Columns())
-		r.rows, r.total = nil, 0
 		for res.Next() {
 			if r.total < maxRows {
 				r.rows = append(r.rows, res.Row())
@@ -562,8 +593,14 @@ func (p *QueryPane) read(ctx context.Context, sql string, r *result, editable bo
 			r.total++
 		}
 		r.command = res.Command()
+		rs = append(rs, r)
 	}
-	return res.Close()
+	err = res.Close()
+	// The statement that failed has a result of its own, to say so without taking the place of the last that ran.
+	if err != nil || len(rs) == 0 {
+		rs = append(rs, r)
+	}
+	return rs, err
 }
 
 // readFirst reads the first page of a streamable query, and leaves the result open in r.stream when rows remain.

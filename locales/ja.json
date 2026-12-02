@@ -38,6 +38,7 @@
   "tabsClose": "タブを閉じる",
   "tabsCloseNamed": "{connection} {title} を閉じる",
   "tabsQuery": "クエリ {number}",
+  "resultSet": "結果 {number}",
   "tabsData": "データ",
   "tabsStructure": "構造",
   "tabsRelations": "リレーション",
