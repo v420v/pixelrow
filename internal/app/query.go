@@ -37,6 +37,9 @@ type QueryPane struct {
 	Color ui.Color
 	// ReadOnly says the connection takes no writes, so the rows shown are not offered for editing.
 	ReadOnly bool
+	// history, if not nil, is where the queries run by hand are kept, shared by the tabs of the connection.
+	history     *history
+	historyOpen bool
 	// Wash, if not nil, paints over a bar of the pane, whose color is base, what the app's other panels are painted with.
 	Wash func(bar ui.Element, base ui.Color)
 	// Trailing builds what goes at the end of the toolbar, as the switch between the views of a table.
@@ -197,6 +200,7 @@ func (p *QueryPane) View(c *ui.Context) {
 				ui.Text(c, p.Address).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
 			}
 			ui.Spacer(c)
+			p.historyButton(c)
 			if p.Trailing != nil {
 				p.Trailing(c)
 			}
@@ -306,17 +310,17 @@ func (p *QueryPane) statusView(c *ui.Context) {
 // run executes the selected text, or the statement the caret is in when nothing is selected.
 func (p *QueryPane) run() {
 	if sel := p.editor.Selection(); sel.Start() != sel.End() {
-		p.Run(p.editor.Buffer.Slice(sel.Start(), sel.End()))
+		p.start(p.editor.Buffer.Slice(sel.Start(), sel.End()), true)
 		return
 	}
 	sql := p.editor.Buffer.String()
 	if at, ok := statementAt(sql, p.editor.Cursor()); ok {
-		p.Run(sql[at.start:at.end])
+		p.start(sql[at.start:at.end], true)
 	}
 }
 
 func (p *QueryPane) runAll() {
-	p.Run(p.editor.Buffer.String())
+	p.start(p.editor.Buffer.String(), true)
 }
 
 // markTarget tints the statement that run would execute, where the text holds several and it is not plain which.
@@ -336,7 +340,11 @@ func (p *QueryPane) markTarget(color ui.Color) {
 }
 
 // Run executes sql and shows its result, leaving the editor's text as it is.
-func (p *QueryPane) Run(sql string) {
+// It is for what the app runs itself, as the rows of a table opened from the tree, which the history leaves out.
+func (p *QueryPane) Run(sql string) { p.start(sql, false) }
+
+// start runs sql as Run does, and keeps it in the history when byHand, as what the user ran from the editor is.
+func (p *QueryPane) start(sql string, byHand bool) {
 	if p.busy() || p.unsaved() || strings.TrimSpace(sql) == "" {
 		return
 	}
@@ -349,6 +357,7 @@ func (p *QueryPane) Run(sql string) {
 	id := p.runs
 	// Taken here, as the pane's fields belong to the UI thread.
 	editable := !p.ReadOnly
+	at := time.Now()
 	go func() {
 		p.session.Lock()
 		if old != nil {
@@ -360,6 +369,9 @@ func (p *QueryPane) Run(sql string) {
 		r.id = id
 		p.update(func() {
 			p.running, p.result = false, r
+			if byHand {
+				p.record(sql, at, r)
+			}
 			p.settle(r)
 		})
 	}()

@@ -307,5 +307,11 @@
   "sqlFileProgress": "{done} of {total}",
   "@sqlFileProgress": {"description": "How much of a SQL file was read so far, as 1.2 MB of 3.4 MB.", "placeholders": {"done": {"type": "String"}, "total": {"type": "String"}}},
   "sqlFileDone": "Ran {file} on {connection}",
-  "@sqlFileDone": {"description": "At the foot of the sidebar.", "placeholders": {"file": {"type": "String"}, "connection": {"type": "String"}}}
+  "@sqlFileDone": {"description": "At the foot of the sidebar.", "placeholders": {"file": {"type": "String"}, "connection": {"type": "String"}}},
+  "historyTitle": "History",
+  "@historyTitle": {"description": "The button of a query's toolbar that shows the queries run before."},
+  "historyTip": "Queries run on this connection since the app started",
+  "@historyTip": {"description": "The tooltip of the history button."},
+  "historyEmpty": "No query has run on this connection yet. Those you run are kept here until the app quits, and written nowhere.",
+  "@historyEmpty": {"description": "In place of the history, while it has nothing."}
 }
