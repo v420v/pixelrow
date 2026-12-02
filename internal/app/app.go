@@ -26,6 +26,8 @@ type App struct {
 	jobs         *jobs
 	sidebarWidth float32
 
+	// histories holds the queries run by hand since the app started, by connection.
+	histories map[string]*history
 	// catalogs holds the tables known for completion, by connection.
 	catalogs map[string]*catalog
 
@@ -358,6 +360,13 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	if a.histories == nil {
+		a.histories = map[string]*history{}
+	}
+	if a.histories[conn] == nil {
+		a.histories[conn] = &history{}
+	}
+	pane.history = a.histories[conn]
 	pane.Wash = func(bar ui.Element, base ui.Color) { a.connections.wash(bar, base, 90) }
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)

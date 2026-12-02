@@ -2257,3 +2257,45 @@ func SqlFileDone(file string, connection string) string {
 func (msgs Messages) SqlFileDone(file string, connection string) string {
 	return Catalog.Format(msgs.locale, "sqlFileDone", map[string]any{"file": file, "connection": connection})
 }
+
+// HistoryTitle says "History"
+// in the language the app shows.
+//
+// The button of a query's toolbar that shows the queries run before.
+func HistoryTitle() string { return In(i18n.Locale()).HistoryTitle() }
+
+// HistoryTitle says "History"
+// in the language of msgs.
+//
+// The button of a query's toolbar that shows the queries run before.
+func (msgs Messages) HistoryTitle() string {
+	return Catalog.Format(msgs.locale, "historyTitle", nil)
+}
+
+// HistoryTip says "Queries run on this connection since the app started"
+// in the language the app shows.
+//
+// The tooltip of the history button.
+func HistoryTip() string { return In(i18n.Locale()).HistoryTip() }
+
+// HistoryTip says "Queries run on this connection since the app started"
+// in the language of msgs.
+//
+// The tooltip of the history button.
+func (msgs Messages) HistoryTip() string {
+	return Catalog.Format(msgs.locale, "historyTip", nil)
+}
+
+// HistoryEmpty says "No query has run on this connection yet. Those you run are kept here until the app quits, and written nowhere."
+// in the language the app shows.
+//
+// In place of the history, while it has nothing.
+func HistoryEmpty() string { return In(i18n.Locale()).HistoryEmpty() }
+
+// HistoryEmpty says "No query has run on this connection yet. Those you run are kept here until the app quits, and written nowhere."
+// in the language of msgs.
+//
+// In place of the history, while it has nothing.
+func (msgs Messages) HistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "historyEmpty", nil)
+}

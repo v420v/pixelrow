@@ -153,5 +153,8 @@
   "sqlFileCanceledUndone": "{file} の実行をキャンセルし、取り消しました。",
   "sqlFileRunning": "{file} を実行中",
   "sqlFileProgress": "{done} / {total}",
-  "sqlFileDone": "{file} を {connection} で実行しました"
+  "sqlFileDone": "{file} を {connection} で実行しました",
+  "historyTitle": "履歴",
+  "historyTip": "アプリの起動後にこの接続で実行したクエリ",
+  "historyEmpty": "この接続ではまだクエリを実行していません。実行したクエリは、アプリを終了するまでここに残り、どこにも保存されません。"
 }
