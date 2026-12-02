@@ -114,6 +114,7 @@ host = "staging.example.com"
 - A search looks in the space that shows.
 - Each space has its own tabs: the tab bar shows those of the connections of the space in view, and each space comes back to the tab it last showed. A tab opened on a connection of another space goes to that space.
 - The tabs and connections of the other spaces stay open, and their queries keep running.
+- The broom above the tree closes the tabs of the space that shows. A tab with edits not yet committed stays.
 
 A `[spaces.<name>]` table gives a space a color, or several for a gradient through them:
 

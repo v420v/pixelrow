@@ -144,6 +144,9 @@ func TestSpacesView(t *testing.T) {
 		loaded:  true,
 		drivers: map[string]driver.Driver{"postgres": testDriver{}},
 		footer:  func(*ui.Context) {},
+		// No tabs are behind this sidebar for its broom to close.
+		onSweep:  func() {},
+		canSweep: func() bool { return false },
 	}
 	// Enough connections without a space for their page to scroll.
 	specs := []string{"shop@Acme", "posts@Blog"}
