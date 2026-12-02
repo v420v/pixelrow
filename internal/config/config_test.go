@@ -123,6 +123,11 @@ func TestLoadErrors(t *testing.T) {
 		{"a mistake on a later line", "[connections.a]\nhost = \"h\"\nport = \n", "line 3: "},
 		{"an unknown key of a connection", "[connections.a]\nhost = \"h\"\nhots = \"x\"\n", `unknown key "connections.a.hots"`},
 		{"an unknown table", "[servers.a]\nhost = \"h\"\n", `unknown key "servers`},
+		{"a color of a space that is none", "[spaces.a]\ncolor = \"green\"\n", `space "a" has an invalid color "green"`},
+		{"a color among those of a space that is none", "[spaces.a]\ncolors = [\"#fff\", \"#12345\"]\n", `space "a" has an invalid color "#12345"`},
+		{"a color and colors", "[spaces.a]\ncolor = \"#fff\"\ncolors = [\"#fff\", \"#000\"]\n", `space "a" has both color and colors`},
+		{"one color as colors", "[spaces.a]\ncolors = [\"#fff\"]\n", `space "a" has one color in colors`},
+		{"an unknown key of a space", "[spaces.a]\ncolour = \"#fff\"\n", `unknown key "spaces.a.colour"`},
 		{"an unknown tool", "[tools]\npg_dumpall = \"/bin/x\"\n", `unknown tool "pg_dumpall"`},
 		{"a host and a path", "[connections.a]\nhost = \"h\"\npath = \"a.db\"\n", `connection "a" has both host and path`},
 		{"a path and an ssh server", "[connections.a]\npath = \"a.db\"\nssh = \"bastion\"\n", `connection "a" has both path and ssh`},
@@ -331,6 +336,19 @@ func TestPath(t *testing.T) {
 				t.Errorf("got %q, %v, want %q", got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestLoadSpaces(t *testing.T) {
+	path := write(t, "[spaces.Shop]\ncolor = \"#2f9461\"\n[spaces.\" Content \"]\ncolors = [\"#4a6fe3\", \"#7c3aed\", \"#F0a\"]\n[spaces.Plain]\n")
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A space is found by its name as the connections give it, without the blanks around it.
+	want := map[string]Space{"Shop": {Colors: []string{"#2f9461"}}, "Content": {Colors: []string{"#4a6fe3", "#7c3aed", "#F0a"}}, "Plain": {}}
+	if !reflect.DeepEqual(got.Spaces, want) {
+		t.Errorf("got  %v\nwant %v", got.Spaces, want)
 	}
 }
 

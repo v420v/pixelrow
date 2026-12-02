@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -50,6 +52,87 @@ func TestSpacesOf(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSidebarWithoutConfig(t *testing.T) {
+	// A file that anyone can read is refused, which leaves the sidebar nothing but the reason to show.
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[connections.a]\nhost = \"h\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := New(Options{Drivers: map[string]driver.Driver{"postgres": testDriver{}}, ConfigPath: path, Update: func(fn func()) { fn() }})
+	tt := ui.NewTester(a.View, 600, 300)
+	tt.Frame()
+	if !tt.HasText("The config file could not be read") || !tt.HasText("No query open") {
+		t.Errorf("the window shows %q", tt.Texts())
+	}
+}
+
+func TestTitleStrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[connections.a]\nhost = \"h\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := New(Options{Drivers: map[string]driver.Driver{"postgres": testDriver{}}, ConfigPath: path, Update: func(fn func()) { fn() }})
+	tt := ui.NewTester(a.View, 600, 300)
+	a.newQuery("a")
+	tt.Frame()
+	heading, _ := tt.Find("CONNECTIONS")
+	tab, _ := tt.Find("Query 1")
+	// In a window whose title bar the app draws, both panels start below the window's buttons.
+	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 78, Bottom: 20})
+	tt.Frame()
+	if below, _ := tt.Find("CONNECTIONS"); below.Y != heading.Y+28 {
+		t.Errorf("the heading of the sidebar is at %v, and without a title bar to draw at %v", below.Y, heading.Y)
+	}
+	if below, _ := tt.Find("Query 1"); below.Y != tab.Y+28 {
+		t.Errorf("the tab is at %v, and without a title bar to draw at %v", below.Y, tab.Y)
+	}
+}
+
+func TestTint(t *testing.T) {
+	// The panels of the light theme and of the dark, under colors from the lightest to the darkest.
+	for _, base := range []string{"#f1f1f2", "#25272c"} {
+		for _, color := range []string{"#facc15", "#f97316", "#4a6fe3", "#10b981", "#1e1b4b", "#ffffff", "#000000"} {
+			got := tint(ui.Hex(base), ui.Hex(color))
+			want, _, _ := oklch(ui.Hex(base))
+			lightness, chroma, _ := oklch(got)
+			// A hundredth of the way from black to white is less than the eye tells, and than the bytes of a color keep.
+			if d := lightness - want; d > 0.01 || d < -0.01 {
+				t.Errorf("%s tinted with %s is %v light, and the panel %v", base, color, lightness, want)
+			}
+			if _, c, _ := oklch(ui.Hex(color)); c > 0.05 && chroma < 0.015 {
+				t.Errorf("%s tinted with %s has no color to tell: chroma %v", base, color, chroma)
+			}
+		}
+	}
+	if got, base := tint(ui.Hex("#25272c"), ui.Hex("#808080")), ui.Hex("#25272c"); got != base {
+		t.Errorf("a gray tints the panel to %v", got)
+	}
+}
+
+func TestSpaceStops(t *testing.T) {
+	base, red, blue := ui.Hex("#f1f1f2"), ui.Hex("#ff0000"), ui.Hex("#0000ff")
+	tinted := func(c ui.Color) ui.Color { return tint(base, c) }
+	tests := []struct {
+		name   string
+		colors []ui.Color
+		// first, middle and last are the stops at the ends and halfway.
+		first, middle, last ui.Color
+	}{
+		{"a space without colors keeps the panel's", nil, base, base, base},
+		{"one color is the same all along", []ui.Color{red}, tinted(red), tinted(red), tinted(red)},
+		{"two colors go from one to the other", []ui.Color{red, blue}, tinted(red), tinted(red.MixOklab(blue, 0.5)), tinted(blue)},
+		{"three colors pass through the second halfway", []ui.Color{red, blue, red}, tinted(red), tinted(blue), tinted(red)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := space{colors: tt.colors}.stops(base)
+			if got[0] != tt.first || got[washStops/2] != tt.middle || got[washStops-1] != tt.last {
+				t.Errorf("got %v, %v, %v\nwant %v, %v, %v", got[0], got[washStops/2], got[washStops-1], tt.first, tt.middle, tt.last)
 			}
 		})
 	}

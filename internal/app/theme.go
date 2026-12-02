@@ -1,6 +1,10 @@
 package app
 
-import "github.com/egoist/mygo/ui"
+import (
+	"math"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // The look is quiet on purpose: neutral grays, hairline borders and small type, so that the data is what stands out.
 // Panels (the sidebar, the tab bar, the status bar) sit on Surface, a shade off the Background the editor and results use.
@@ -36,6 +40,25 @@ func themed(t *ui.Theme, p palette) *ui.Theme {
 	return t
 }
 
+// The panels a space colors use these in place of the themes: the same, but for what marks an item under the pointer or chosen.
+var lightGlass, darkGlass = glassOf(lightTheme), glassOf(darkTheme)
+
+// glassOf returns t with shades of its text for its hover and pressed colors, which show the color under them where the theme's own would cover it in gray.
+// They are as strong as makes them the theme's own colors on a panel without a color.
+func glassOf(t *ui.Theme) *ui.Theme {
+	g := *t
+	g.SurfaceHover, g.SurfacePressed = t.Text.Alpha(0.056), t.Text.Alpha(0.107)
+	return &g
+}
+
+// glass returns the theme for what is built on a panel that a space colors, light or dark as the frame's is.
+func glass(c *ui.Context) *ui.Theme {
+	if c.Theme().Dark {
+		return darkGlass
+	}
+	return lightGlass
+}
+
 func useTheme(c *ui.Context) {
 	if c.Theme().Dark {
 		c.SetTheme(darkTheme)
@@ -50,6 +73,8 @@ const (
 	rowHeight = 26
 	smallText = 12
 	tinyText  = 11
+	// itemRadius rounds what the sidebar fills: its search field, and the items of its tree under the pointer or chosen.
+	itemRadius = 7
 )
 
 // monospace is the font of data: the cells of a result, and names read as code.
@@ -61,4 +86,49 @@ func heading(c *ui.Context, text string) ui.Element {
 
 func hairline(c *ui.Context) ui.Element {
 	return ui.Column(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
+}
+
+const (
+	// tintShare is how much of a color's strength a tint keeps, and tintMost the most it may have (as the chroma of Oklch): enough to tell one tint from another, on a panel that stays quiet.
+	tintShare = 0.4
+	tintMost  = 0.06
+)
+
+// tint returns base in the hue of color: as light as base is, whatever color is, so that what is read on base reads as well on its tint, in the light theme and the dark.
+// A color without a hue, as a gray, leaves base as it is.
+func tint(base, color ui.Color) ui.Color {
+	lightness, _, _ := oklch(base)
+	_, chroma, hue := oklch(color)
+	if chroma < 0.01 {
+		return base
+	}
+	chroma = min(chroma*tintShare, tintMost)
+	for {
+		out := ui.Oklch(lightness, chroma, hue).SRGB()
+		// Near white and near black a screen has little room for color, and shows what it cannot as lighter or darker: less color it can.
+		if l, _, _ := oklch(out); chroma < 0.005 || l-lightness < 0.005 && lightness-l < 0.005 {
+			return out
+		}
+		chroma *= 0.8
+	}
+}
+
+// oklch returns the lightness, chroma and hue in degrees of an opaque color, as CSS's oklch() has them.
+func oklch(c ui.Color) (l, chroma, hue float32) {
+	// The channels as light adds up, which the bytes of sRGB do not.
+	linear := func(v uint8) float64 {
+		x := float64(v) / 255
+		if x <= 0.04045 {
+			return x / 12.92
+		}
+		return math.Pow((x+0.055)/1.055, 2.4)
+	}
+	r, g, b := linear(c.R), linear(c.G), linear(c.B)
+	// The matrices are those of Oklab's definition.
+	lc := math.Cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
+	mc := math.Cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
+	sc := math.Cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
+	okA := 1.9779984951*lc - 2.4285922050*mc + 0.4505937099*sc
+	okB := 0.0259040371*lc + 0.7827717662*mc - 0.8086757660*sc
+	return float32(0.2104542553*lc + 0.7936177850*mc - 0.0040720468*sc), float32(math.Hypot(okA, okB)), float32(math.Atan2(okB, okA) * 180 / math.Pi)
 }

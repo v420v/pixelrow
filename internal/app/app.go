@@ -113,9 +113,21 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
-	ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() { a.tabsView(c) }).Fill()
+	ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() {
+		ui.Column(c).Fill().Children(func() {
+			// The part of the title bar over the tabs, in the colors their bar has.
+			a.connections.wash(titleStrip(c).Background(c.Theme().Surface), c.Theme().Surface, 90)
+			ui.Column(c).Grow(1).FillWidth().Children(func() { a.tabsView(c) })
+		})
+	}).Fill()
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
+}
+
+// titleStrip builds the part of the title bar at the top of a panel, in a window whose title bar the app draws under the window's buttons.
+// It moves the window as a title bar does, and takes no room in a window with a title bar of its own, or in full screen.
+func titleStrip(c *ui.Context) ui.Element {
+	return ui.Row(c).FillWidth().Height(c.TitleBar().Height).Shrink(0).DragWindow()
 }
 
 func (a *App) tabsView(c *ui.Context) {
@@ -132,6 +144,7 @@ func (a *App) tabsView(c *ui.Context) {
 	act := tabAction{close: -1, from: -1}
 	ui.Column(c).Fill().Children(func() {
 		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Background(t.Surface)
+		a.connections.wash(bar, t.Surface, 90)
 		bar.Children(func() {
 			a.tabBar(c, &act)
 		})
@@ -197,7 +210,8 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 				name, title = t.Text, t.Text
 				item.Background(t.Background)
 			case item.Hovered():
-				item.Background(t.SurfaceHover)
+				// A shade that the color of the bar shows through.
+				item.Background(glass(c).SurfaceHover)
 			}
 			if i == a.active {
 				// A tab opened or chosen from elsewhere, as from the tree, can be out of view.
@@ -340,6 +354,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	pane.Wash = func(bar ui.Element, base ui.Color) { a.connections.wash(bar, base, 90) }
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {

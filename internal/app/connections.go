@@ -61,7 +61,8 @@ type connections struct {
 	selectedTable string
 	fileErr       error
 	// search is what the tree is narrowed down to, as typed.
-	search string
+	search    string
+	searchBox ui.Handle
 
 	// mu guards confs, tools and tunnels, which connections being opened read off the UI thread.
 	mu      sync.RWMutex
@@ -74,6 +75,46 @@ type space struct {
 	// name is "" for the connections that name no space.
 	name  string
 	nodes []*connNode
+	// colors are what the config file gives the space to tint the app with while it shows: none, one, or the several of a gradient.
+	colors []ui.Color
+}
+
+// washStops is how many colors a wash has, however many its space gives: any two washes then blend stop by stop as the pager goes from one space to the next.
+const washStops = 5
+
+// stops returns the colors of sp spread over washStops places, each as a tint of base, or base alone for a space without colors.
+func (sp space) stops(base ui.Color) (out [washStops]ui.Color) {
+	for k := range out {
+		out[k] = base
+		if n := len(sp.colors); n > 0 {
+			// Where the place falls among the colors, and how far past the one before it.
+			at := float32(k) / (washStops - 1) * float32(n-1)
+			i := min(int(at), n-1)
+			color := sp.colors[i].MixOklab(sp.colors[min(i+1, n-1)], at-float32(i))
+			out[k] = tint(base, color)
+		}
+	}
+	return out
+}
+
+// wash paints a panel whose color is base in the colors of the space that shows, along angle as a gradient goes.
+// On the way from one space to the next it is as far between their colors as the pager is between their pages.
+func (s *connections) wash(e ui.Element, base ui.Color, angle float32) {
+	// Without colors in the config file nothing is painted over what the panel has.
+	if !slices.ContainsFunc(s.spaces, func(sp space) bool { return len(sp.colors) > 0 }) {
+		return
+	}
+	var at float32
+	if s.pager.MaxX > 0 {
+		at = s.pager.X / s.pager.MaxX * float32(len(s.spaces)-1)
+	}
+	i := max(0, min(int(at), len(s.spaces)-1))
+	from, to := s.spaces[i].stops(base), s.spaces[min(i+1, len(s.spaces)-1)].stops(base)
+	stops := make([]ui.GradientStop, washStops)
+	for k := range stops {
+		stops[k] = ui.GradientStop{Color: from[k].MixOklab(to[k], at-float32(i)), At: float32(k) / (washStops - 1)}
+	}
+	e.LinearGradient(ui.LinearGradient{Angle: angle, Stops: stops})
 }
 
 // spacesOf groups nodes into their spaces: the one without a name first, then the others as nodes first name them.
@@ -224,17 +265,33 @@ func (s *connections) view(c *ui.Context) {
 		s.loaded = true
 		s.reload()
 	}
+	// A config file that could not be read yet leaves no spaces, and the sidebar still has a page to say so on.
+	if len(s.spaces) == 0 {
+		s.spaces = spacesOf(nil)
+	}
 
-	ui.Column(c).Fill().Background(t.Surface).Children(func() {
+	// What the tree and the buttons mark with a fill lets the panel's color through.
+	panel := ui.Themed(c, glass(c)).Fill().Background(t.Surface)
+	s.wash(panel, t.Surface, 180)
+	panel.Children(func() {
+		// The part of the title bar over the sidebar, which the panel's own colors run up into.
+		titleStrip(c)
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
 			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)
 			ui.Spacer(c)
 			iconButton(c, iconFile, "Open Config File").Tooltip("Open " + s.path).OnClick(s.openConfig)
 			iconButton(c, iconReload, "Reload").Tooltip("Read the config file again").OnClick(s.reload)
 		})
-		hairline(c)
-		ui.Row(c).FillWidth().Shrink(0).Padding(t.Space(1.5), t.Space(2)).Children(func() {
-			ui.SearchField(c, &s.search).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(24).Padding(0, t.Space(1.5)).FontSize(smallText)
+		// No room above: the heading's own bar already leaves as much as there is between the field and the tree.
+		ui.Row(c).FillWidth().Shrink(0).Padding(0, t.Space(2), t.Space(1.5), t.Space(2)).Children(func() {
+			// A shade of the text rather than the theme's field: the color of the space shows through it, where a field of its own color would sit on the sidebar as a slab.
+			// The toolkit borders a field in the accent while it is typed in, which no color given here replaces: without a border, a deeper shade tells it instead.
+			shade := float32(0.07)
+			if s.searchBox.FocusWithin(c) {
+				shade = 0.12
+			}
+			ui.SearchField(c, &s.search).Bind(&s.searchBox).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(28).Padding(0, t.Space(2)).
+				Background(t.Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
 		// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
@@ -271,7 +328,7 @@ func (s *connections) view(c *ui.Context) {
 // tree builds the connections of nodes that query finds, as wide as the sidebar and scrolling by itself.
 func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.Element {
 	t := c.Theme()
-	return ui.Scroll(c).FillWidth().Padding(0, 0, t.Space(1), 0).Children(func() {
+	return ui.Scroll(c).FillWidth().Padding(0, t.Space(2), t.Space(1), t.Space(2)).Children(func() {
 		found := false
 		for _, n := range nodes {
 			found = found || s.found(n, query)
@@ -303,7 +360,8 @@ func (s *connections) dots(c *ui.Context) {
 	shown := s.shown()
 	ui.Row(c).FillWidth().Shrink(0).Center().Padding(t.Space(1), t.Space(2)).Children(func() {
 		for i, sp := range s.spaces {
-			color := t.Border
+			// A shade of the text, which shows on whatever color the space gives the sidebar, as the border's would not.
+			color := t.Text.Alpha(0.25)
 			if i == shown {
 				color = t.Text
 			}
@@ -504,6 +562,11 @@ func (s *connections) reload() {
 	s.confs, s.tools = confs, file.Tools
 	s.mu.Unlock()
 	s.nodes, s.spaces = nodes, spacesOf(nodes)
+	for i, sp := range s.spaces {
+		for _, color := range file.Spaces[sp.name].Colors {
+			s.spaces[i].colors = append(s.spaces[i].colors, ui.Hex(color))
+		}
+	}
 	for _, n := range old {
 		if n.browser != nil {
 			n.browser.close()
@@ -716,6 +779,8 @@ func readOnlyNote(conn config.Connection) string {
 
 // chosenLook marks the item of the tree that is chosen with a quiet fill, where the theme's own would fill it with the accent.
 func chosenLook(c *ui.Context, item ui.Element, chosen bool) {
+	// Rounded as the search field above the tree is, whose sides the tree keeps to.
+	item.Radius(itemRadius)
 	if chosen {
 		item.Background(c.Theme().SurfacePressed)
 	}

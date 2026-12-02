@@ -28,7 +28,7 @@
 ## Features
 
 - **Connections**: PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite and Redis, several open at once, each in its own tabs, read from a TOML file.
-- **Spaces**: keep the connections of each project in a space of their own, with its own tabs, and swipe sideways to go from one to the next.
+- **Spaces**: keep the connections of each project in a space of their own, with its own tabs and colors, and swipe sideways to go from one to the next.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
@@ -114,6 +114,18 @@ host = "staging.example.com"
 - A search looks in the space that shows.
 - Each space has its own tabs: the tab bar shows those of the connections of the space in view, and each space comes back to the tab it last showed. A tab opened on a connection of another space goes to that space.
 - The tabs and connections of the other spaces stay open, and their queries keep running.
+
+A `[spaces.<name>]` table gives a space a color, or several for a gradient through them:
+
+```toml
+[spaces."Acme Shop"]
+color = "#2f9461"
+
+[spaces.Blog]
+colors = ["#4a6fe3", "#c026d3", "#f97316"]
+```
+
+The colors tint the sidebar, the tab bar and the status line under a result while the space shows, in their hue but as light or dark as the theme is, so that text reads on them as well as without, and blend into those of the next space as the sidebar slides there. A space without a table keeps the colors of the theme.
 
 ### Redis
 

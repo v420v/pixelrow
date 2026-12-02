@@ -158,6 +158,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 			}
 		}
 	}).Label(n.name)
+	chosenLook(c, schema, false)
 	schema.Children(func() {
 		treeIcon(c, iconDatabase, t.Warning)
 		ui.Text(c, n.name).SingleLine()
