@@ -19,6 +19,8 @@ var (
 	iconPanel  = stroked(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>`)
 	iconFollow = stroked(`<path d="M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/><path d="M14.5 3.5h6v6M20.5 3.5L11 13"/>`)
 	iconFit    = stroked(`<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>`)
+	// A broom: its handle, the band that holds the bristles, and the bristles fanning out below it.
+	iconSweep = stroked(`<path d="M20 4l-6.5 6.5"/><path d="M10.5 8l5.5 5.5"/><path d="M10.5 8C7 8.5 4.5 11.5 4 16l4 4c4.5-.5 7.5-3 8-6.5"/><path d="M7.5 14.5l2 2"/>`)
 
 	iconDatabase = stroked(`<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>`)
 	iconTable    = stroked(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10"/>`)

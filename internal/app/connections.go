@@ -39,6 +39,9 @@ type connections struct {
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
 	onRunFile func(conn, database string)
 	footer    func(c *ui.Context)
+	// onSweep is called to close the tabs of the space that shows, and canSweep tells whether it has any to close.
+	onSweep  func()
+	canSweep func() bool
 
 	loaded bool
 	nodes  []*connNode
@@ -279,6 +282,7 @@ func (s *connections) view(c *ui.Context) {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
 			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)
 			ui.Spacer(c)
+			iconButton(c, iconSweep, "Close Tabs").Tooltip("Close the tabs of this space").Disabled(!s.canSweep()).OnClick(s.onSweep)
 			iconButton(c, iconFile, "Open Config File").Tooltip("Open " + s.path).OnClick(s.openConfig)
 			iconButton(c, iconReload, "Reload").Tooltip("Read the config file again").OnClick(s.reload)
 		})

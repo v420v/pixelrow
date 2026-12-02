@@ -98,4 +98,22 @@ func TestTabsOfSpaces(t *testing.T) {
 	shows("Shop", "Query 3", "Query 3", "Query 4")
 	a.connections.showSpace("")
 	shows("", "Query 1", "Query 1", "Query 4")
+
+	// The broom closes the tabs the space in view shows, and leaves those of the others.
+	a.connections.showSpace("Shop")
+	shows("Shop", "Query 3", "Query 3", "Query 4")
+	// But for a tab with edits not yet committed.
+	a.tabs[a.active].pane.result = &result{edits: &edits{deleted: map[int]bool{0: true}}}
+	if err := tt.Click("Close Tabs"); err != nil {
+		t.Fatal(err)
+	}
+	shows("Shop", "Query 3", "Query 3")
+	a.tabs[a.active].pane.result = nil
+	if err := tt.Click("Close Tabs"); err != nil {
+		t.Fatal(err)
+	}
+	settle()
+	if !tt.HasText("No query open") || len(a.tabs) != 1 || a.tabs[0].title != "Query 1" {
+		t.Errorf("sweeping Shop leaves %d tabs: %q", len(a.tabs), tt.Texts())
+	}
 }

@@ -98,6 +98,7 @@ func New(o Options) *App {
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
+	a.connections.onSweep, a.connections.canSweep = a.sweep, func() bool { return slices.ContainsFunc(a.bar, a.sweeps) }
 	return a
 }
 
@@ -467,6 +468,18 @@ func (a *App) closeTab(i int) {
 	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
 	if a.active > i || a.active >= len(a.tabs) {
 		a.active = max(a.active-1, 0)
+	}
+}
+
+// sweeps reports whether sweep closes tb: a tab with edits not yet committed stays, as closing it would lose them without a word.
+func (a *App) sweeps(tb *tab) bool { return !tb.pane.unsaved() }
+
+// sweep closes the tabs of the space in view, which are those the bar shows.
+func (a *App) sweep() {
+	for _, tb := range slices.Clone(a.bar) {
+		if i := slices.Index(a.tabs, tb); i >= 0 && a.sweeps(tb) {
+			a.closeTab(i)
+		}
 	}
 }
 
