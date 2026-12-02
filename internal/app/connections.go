@@ -51,7 +51,7 @@ type connections struct {
 	// goal is the space the pager is on its way to, while it is.
 	goal  int
 	swipe swipe
-	// paged is whether the frame before built the pager, and so laid it out.
+	// paged is whether a frame built the pager already, and so laid it out.
 	paged   bool
 	loadErr error
 	// tools maps the programs the config file places to their paths.
@@ -183,13 +183,7 @@ func (s *connections) show(i int) {
 		return
 	}
 	s.goal = max(0, min(i, last))
-	x := s.pager.MaxX * float32(s.goal) / float32(last)
-	if !s.paged {
-		// A pager that is not built, as during a search, would only set off once it is: it is put there instead.
-		s.pager = ui.ScrollState{Handle: s.pager.Handle, X: x, MaxX: s.pager.MaxX}
-		return
-	}
-	s.pager.ScrollTo(x, 0, slide)
+	s.pager.ScrollTo(s.pager.MaxX*float32(s.goal)/float32(last), 0, slide)
 }
 
 // space is the name of the space that shows, which is "" before the config file is read.
@@ -243,34 +237,29 @@ func (s *connections) view(c *ui.Context) {
 			ui.SearchField(c, &s.search).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(24).Padding(0, t.Space(1.5)).FontSize(smallText)
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
-		if query != "" {
-			// A search is for finding something wherever it is, so it looks in every space at once.
-			s.tree(c, s.nodes, query).Grow(1)
-			s.paged = false
-		} else {
-			// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
-			if b := s.pager.Bounds(c); b.W != s.page.W || b.H != s.page.H || !s.paged {
-				s.page, s.paged = b, true
-				c.Invalidate()
-			}
-			// Fingers that leave slowly are carried on by nothing, so that only their rest tells that they left.
-			if s.swipe.on {
-				if rest := c.Now().Sub(s.swipe.last); rest >= swipeGap {
-					s.letGo()
-				} else {
-					c.After(swipeGap - rest)
-				}
-			}
-			// The snapping is for a wheel's notches, and for the pager to rest on a page whatever moves it: a touchpad goes through swiped.
-			ui.ScrollHorizontal(c).Grow(1).FillWidth().ScrollSnap(ui.SnapMandatory).Scrollbars(false).TrackScroll(&s.pager).HandleInput(s.swiped).Children(func() {
-				for _, sp := range s.spaces {
-					// A space keeps how far down its page is scrolled while others come and go.
-					c.Key(sp.name)
-					s.tree(c, sp.nodes, "").Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
-				}
-			})
-			s.dots(c)
+		// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
+		if b := s.pager.Bounds(c); b.W != s.page.W || b.H != s.page.H || !s.paged {
+			s.page, s.paged = b, true
+			c.Invalidate()
 		}
+		// Fingers that leave slowly are carried on by nothing, so that only their rest tells that they left.
+		if s.swipe.on {
+			if rest := c.Now().Sub(s.swipe.last); rest >= swipeGap {
+				s.letGo()
+			} else {
+				c.After(swipeGap - rest)
+			}
+		}
+		// The snapping is for a wheel's notches, and for the pager to rest on a page whatever moves it: a touchpad goes through swiped.
+		ui.ScrollHorizontal(c).Grow(1).FillWidth().ScrollSnap(ui.SnapMandatory).Scrollbars(false).TrackScroll(&s.pager).HandleInput(s.swiped).Children(func() {
+			for _, sp := range s.spaces {
+				// A space keeps how far down its page is scrolled while others come and go.
+				c.Key(sp.name)
+				// A search looks in the space that shows: each page holds what it finds among its own connections.
+				s.tree(c, sp.nodes, query).Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
+			}
+		})
+		s.dots(c)
 		s.footer(c)
 		if s.fileErr != nil {
 			ui.Divider(c)

@@ -78,9 +78,10 @@ func TestSpacesView(t *testing.T) {
 		}
 	}
 	// inView reports whether the text shows within the window, rather than on a page beside it.
+	// What is out of view is placed without a size.
 	inView := func(text string) bool {
 		r, ok := tt.Find(text)
-		return ok && r.X >= 0 && r.X < width
+		return ok && r.W > 0 && r.X >= 0 && r.X < width
 	}
 
 	if !inView("CONNECTIONS") || !inView("plain-a") || inView("shop") {
@@ -143,10 +144,14 @@ func TestSpacesView(t *testing.T) {
 		t.Errorf("scrolling down moved the pager to %v of %v", s.pager.X, s.pager.MaxX)
 	}
 
+	// A search looks in the space that shows, and not in the others.
 	s.search = "p"
 	settle()
-	if !inView("shop") || !inView("posts") {
-		t.Errorf("a search does not show every space: %q", tt.Texts())
+	if s.shown() != 1 || !inView("shop") || inView("posts") || inView("plain-a") {
+		t.Errorf("a search in page %d does not show what it found there alone: %q", s.shown(), tt.Texts())
+	}
+	if _, other := tt.Find("posts"); !other {
+		t.Errorf("a search leaves the next space without what it found there: %q", tt.Texts())
 	}
 	s.search = ""
 
