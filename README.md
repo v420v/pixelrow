@@ -32,6 +32,7 @@
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
+- **Several results**: a run of several statements shows the result of each behind a tab of its own.
 - **History**: the queries you ran on a connection since the app started, with what came of each, to put back in the editor. It is kept in memory alone, and gone when the app quits.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
 - **Sorting**: a click on the header of a column sorts the rows by it, and another the other way. A table with more rows than were read is sorted by its database, with an `ORDER BY` put to the query; any other result is sorted as it was read.

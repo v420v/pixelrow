@@ -592,6 +592,22 @@ func (msgs Messages) TabsQuery(number int) string {
 	return Catalog.Format(msgs.locale, "tabsQuery", map[string]any{"number": number})
 }
 
+// ResultSet says "Result {number}"
+// in the language the app shows.
+//
+// The title of the tab of one result among those of a run of several
+// statements, which are numbered from 1.
+func ResultSet(number int) string { return In(i18n.Locale()).ResultSet(number) }
+
+// ResultSet says "Result {number}"
+// in the language of msgs.
+//
+// The title of the tab of one result among those of a run of several
+// statements, which are numbered from 1.
+func (msgs Messages) ResultSet(number int) string {
+	return Catalog.Format(msgs.locale, "resultSet", map[string]any{"number": number})
+}
+
 // TabsData says "Data"
 // in the language the app shows.
 //
