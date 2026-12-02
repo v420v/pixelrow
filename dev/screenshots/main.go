@@ -71,8 +71,14 @@ kind = "sqlite"
 path = "notes.db"
 
 [spaces.Storefront]
-colors = ["#4a6fe3", "#c026d3"]
+colors = [` + queryColors + `]
 `
+
+// The space has other colors in each picture, as each picture has a background of its own.
+const (
+	queryColors   = `"#4a6fe3", "#c026d3"`
+	diagramColors = `"#f97316", "#db2777"`
+)
 
 // query is what the query tab holds. Its first statement is the one that runs.
 const query = `SELECT c.country,
@@ -187,6 +193,12 @@ func main() {
 		log.Fatal("the tab of the diagram is gone")
 	}
 	s.tt.ClickAt(closeTab.X-20, closeTab.Y+closeTab.H/2)
+	// The config file is read again with the colors of this picture, which leaves the tabs and what is connected as they are.
+	if err := os.WriteFile(config, []byte(strings.Replace(connections, queryColors, diagramColors, 1)), 0o600); err != nil {
+		log.Fatal(err)
+	}
+	s.click("Reload")
+	s.settle()
 	s.until("the diagram to show", s.contains("relations"))
 	s.save(filepath.Join(*out, "diagram.png"), color.NRGBA{0xf9, 0x73, 0x16, 0xff}, color.NRGBA{0xdb, 0x27, 0x77, 0xff}, nil)
 }
