@@ -40,6 +40,25 @@ func themed(t *ui.Theme, p palette) *ui.Theme {
 	return t
 }
 
+// The panels a space colors use these in place of the themes: the same, but for what marks an item under the pointer or chosen.
+var lightGlass, darkGlass = glassOf(lightTheme), glassOf(darkTheme)
+
+// glassOf returns t with shades of its text for its hover and pressed colors, which show the color under them where the theme's own would cover it in gray.
+// They are as strong as makes them the theme's own colors on a panel without a color.
+func glassOf(t *ui.Theme) *ui.Theme {
+	g := *t
+	g.SurfaceHover, g.SurfacePressed = t.Text.Alpha(0.056), t.Text.Alpha(0.107)
+	return &g
+}
+
+// glass returns the theme for what is built on a panel that a space colors, light or dark as the frame's is.
+func glass(c *ui.Context) *ui.Theme {
+	if c.Theme().Dark {
+		return darkGlass
+	}
+	return lightGlass
+}
+
 func useTheme(c *ui.Context) {
 	if c.Theme().Dark {
 		c.SetTheme(darkTheme)
@@ -54,6 +73,8 @@ const (
 	rowHeight = 26
 	smallText = 12
 	tinyText  = 11
+	// itemRadius rounds what the sidebar fills: its search field, and the items of its tree under the pointer or chosen.
+	itemRadius = 7
 )
 
 // monospace is the font of data: the cells of a result, and names read as code.

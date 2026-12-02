@@ -210,7 +210,8 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 				name, title = t.Text, t.Text
 				item.Background(t.Background)
 			case item.Hovered():
-				item.Background(t.SurfaceHover)
+				// A shade that the color of the bar shows through.
+				item.Background(glass(c).SurfaceHover)
 			}
 			if i == a.active {
 				// A tab opened or chosen from elsewhere, as from the tree, can be out of view.

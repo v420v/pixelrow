@@ -53,9 +53,9 @@ func ghost(c *ui.Context, icon *ui.SVG, label string, accent bool) ui.Element {
 	}
 	switch {
 	case b.Pressed():
-		b.Background(t.SurfacePressed)
+		b.Background(glass(c).SurfacePressed)
 	case b.Hovered():
-		b.Background(t.SurfaceHover)
+		b.Background(glass(c).SurfaceHover)
 	}
 	return b.TextColor(color).Children(func() {
 		ui.Icon(c, icon).Size(14, 14)
@@ -67,7 +67,7 @@ func toggleButton(c *ui.Context, icon *ui.SVG, label string, on bool) ui.Element
 	t := c.Theme()
 	b := ghost(c, icon, label, false)
 	if on {
-		b.Background(t.SurfacePressed).TextColor(t.Text)
+		b.Background(glass(c).SurfacePressed).TextColor(t.Text)
 	}
 	return b
 }

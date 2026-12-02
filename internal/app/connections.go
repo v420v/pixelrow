@@ -270,7 +270,8 @@ func (s *connections) view(c *ui.Context) {
 		s.spaces = spacesOf(nil)
 	}
 
-	panel := ui.Column(c).Fill().Background(t.Surface)
+	// What the tree and the buttons mark with a fill lets the panel's color through.
+	panel := ui.Themed(c, glass(c)).Fill().Background(t.Surface)
 	s.wash(panel, t.Surface, 180)
 	panel.Children(func() {
 		// The part of the title bar over the sidebar, which the panel's own colors run up into.
@@ -290,7 +291,7 @@ func (s *connections) view(c *ui.Context) {
 				shade = 0.12
 			}
 			ui.SearchField(c, &s.search).Bind(&s.searchBox).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(28).Padding(0, t.Space(2)).
-				Background(t.Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(7)
+				Background(t.Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
 		// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
@@ -327,7 +328,7 @@ func (s *connections) view(c *ui.Context) {
 // tree builds the connections of nodes that query finds, as wide as the sidebar and scrolling by itself.
 func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.Element {
 	t := c.Theme()
-	return ui.Scroll(c).FillWidth().Padding(0, 0, t.Space(1), 0).Children(func() {
+	return ui.Scroll(c).FillWidth().Padding(0, t.Space(2), t.Space(1), t.Space(2)).Children(func() {
 		found := false
 		for _, n := range nodes {
 			found = found || s.found(n, query)
@@ -778,6 +779,8 @@ func readOnlyNote(conn config.Connection) string {
 
 // chosenLook marks the item of the tree that is chosen with a quiet fill, where the theme's own would fill it with the accent.
 func chosenLook(c *ui.Context, item ui.Element, chosen bool) {
+	// Rounded as the search field above the tree is, whose sides the tree keeps to.
+	item.Radius(itemRadius)
 	if chosen {
 		item.Background(c.Theme().SurfacePressed)
 	}
