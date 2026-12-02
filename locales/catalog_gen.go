@@ -664,6 +664,34 @@ func (msgs Messages) QueryRun() string {
 	return Catalog.Format(msgs.locale, "queryRun", nil)
 }
 
+// QueryRunAll says "Run All"
+// in the language the app shows.
+//
+// The button that runs every statement of the editor, one after the other.
+func QueryRunAll() string { return In(i18n.Locale()).QueryRunAll() }
+
+// QueryRunAll says "Run All"
+// in the language of msgs.
+//
+// The button that runs every statement of the editor, one after the other.
+func (msgs Messages) QueryRunAll() string {
+	return Catalog.Format(msgs.locale, "queryRunAll", nil)
+}
+
+// QueryRunAllTip says "Run every statement of the editor"
+// in the language the app shows.
+//
+// The tooltip of the button that runs every statement of the editor.
+func QueryRunAllTip() string { return In(i18n.Locale()).QueryRunAllTip() }
+
+// QueryRunAllTip says "Run every statement of the editor"
+// in the language of msgs.
+//
+// The tooltip of the button that runs every statement of the editor.
+func (msgs Messages) QueryRunAllTip() string {
+	return Catalog.Format(msgs.locale, "queryRunAllTip", nil)
+}
+
 // QueryRunTip says "Run the selection, or the statement at the caret"
 // in the language the app shows.
 //

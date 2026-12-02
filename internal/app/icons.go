@@ -5,6 +5,7 @@ import "github.com/egoist/mygo/ui"
 // The icons are drawn on a 24 by 24 grid and take the color of the text around them.
 var (
 	iconRun     = filled(`<path d="M7 4.5v15l12-7.5z"/>`)
+	iconRunAll  = filled(`<path d="M3 5v14l9.5-7z"/><path d="M12.5 5v14L22 12z"/>`)
 	iconStop    = filled(`<rect x="6" y="6" width="12" height="12" rx="1.5"/>`)
 	iconReload  = stroked(`<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>`)
 	iconClose   = stroked(`<path d="M6 6l12 12M18 6L6 18"/>`)

@@ -31,7 +31,7 @@
 - **Spaces**: keep the connections of each project in a space of their own, with its own tabs and colors, and swipe sideways to go from one to the next.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
-- **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>. Rows load as you scroll, and a running query can be cancelled.
+- **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>, each with a button above the editor too. Rows load as you scroll, and a running query can be cancelled.
 - **Several results**: a run of several statements shows the result of each behind a tab of its own.
 - **History**: the queries you ran on a connection since the app started, with what came of each, to put back in the editor. It is kept in memory alone, and gone when the app quits.
 - **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.

@@ -43,6 +43,8 @@
   "tabsStructure": "構造",
   "tabsRelations": "リレーション",
   "queryRun": "実行",
+  "queryRunAll": "すべて実行",
+  "queryRunAllTip": "エディタのすべての文を実行",
   "queryRunTip": "選択範囲、またはカーソル位置の文を実行",
   "queryReadOnly": "読み取り専用",
   "queryRunning": "実行中…",

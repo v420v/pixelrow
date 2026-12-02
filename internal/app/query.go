@@ -188,6 +188,7 @@ func (p *QueryPane) View(c *ui.Context) {
 		}
 		bar.Children(func() {
 			primaryIconButton(c, iconRun, locales.QueryRun()).Tooltip(locales.QueryRunTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.run)
+			iconButton(c, iconRunAll, locales.QueryRunAll()).Tooltip(locales.QueryRunAllTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.runAll)
 			if p.busy() {
 				iconButton(c, iconStop, locales.CommonCancel()).OnClick(p.cancelRun)
 			}
