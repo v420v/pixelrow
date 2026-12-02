@@ -109,7 +109,7 @@ func (p *QueryPane) linkedCell(c *ui.Context, r *result, at cell, value func() u
 				return
 			}
 			label := locales.FollowOpen(to.table, to.cond)
-			b := ui.ButtonBase(c).Label(label).Tooltip(label).Size(followSize, followSize).Radius(t.Radius).TextColor(t.Accent)
+			b := ui.ButtonBase(c).Label(label).Tooltip(label).Size(followSize, followSize).Radius(itemRadius).TextColor(t.Accent)
 			switch {
 			case b.Pressed():
 				b.Background(t.SurfacePressed)

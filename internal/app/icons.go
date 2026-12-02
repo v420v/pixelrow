@@ -47,7 +47,7 @@ func primaryIconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
 
 func ghost(c *ui.Context, icon *ui.SVG, label string, accent bool) ui.Element {
 	t := c.Theme()
-	b := ui.ButtonBase(c).Label(label).Tooltip(label).Size(24, 24).Radius(t.Radius).Shrink(0)
+	b := ui.ButtonBase(c).Label(label).Tooltip(label).Size(24, 24).Radius(itemRadius).Shrink(0)
 	color := t.TextMuted
 	switch {
 	case accent:
