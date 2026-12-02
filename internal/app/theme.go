@@ -69,11 +69,13 @@ func useTheme(c *ui.Context) {
 
 // Sizes shared by the panels, so their edges line up across the window.
 const (
-	barHeight = 34
+	barHeight = 36
 	rowHeight = 26
+	// tabHeight leaves the bar a little around a tab.
+	tabHeight = 30
 	smallText = 12
 	tinyText  = 11
-	// itemRadius rounds what the sidebar fills: its search field, and the items of its tree under the pointer or chosen.
+	// itemRadius rounds what a panel fills: the search field, the items of the tree and the buttons under the pointer or chosen, and the tabs.
 	itemRadius = 7
 )
 

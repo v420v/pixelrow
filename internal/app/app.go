@@ -149,7 +149,8 @@ func (a *App) tabsView(c *ui.Context) {
 
 	act := tabAction{close: -1, from: -1}
 	ui.Column(c).Fill().Children(func() {
-		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Background(t.Surface)
+		// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
+		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false).Background(t.Surface)
 		a.connections.wash(bar, t.Surface, 90)
 		bar.Children(func() {
 			a.tabBar(c, &act)
@@ -201,20 +202,21 @@ type draggedTab int
 func (a *App) tabBar(c *ui.Context, act *tabAction) {
 	t := c.Theme()
 	tabs := ui.TabsBase(c, &a.chosen, len(a.bar))
-	tabs.List.Children(func() {
+	// The tabs lie on the bar as the items of the tree lie on the sidebar: rounded, and apart.
+	tabs.List.Height(barHeight).AlignItems(ui.Center).Gap(2).Padding(0, t.Space(2)).Children(func() {
 		for at, tb := range a.bar {
 			// The index among all the tabs, which is what closing and moving go by.
 			i := slices.Index(a.tabs, tb)
 			c.Key(tb.id)
 			// The tabs keep their width and the bar scrolls, rather than squeeze them until none can be read.
-			item := tabs.Tab(at).Row().Shrink(0).Height(barHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(2), 0, t.Space(3)).
-				BorderWidth(0, 1, 0, 0).BorderColor(t.Border)
-			// The tab shown is cut out of the bar, on the background of what it shows, and the others stay back.
+			item := tabs.Tab(at).Row().Shrink(0).Height(tabHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(1.5), 0, t.Space(3)).
+				BorderWidth(0, 0, 0, 0).Radius(itemRadius)
+			// The tab shown is marked as the item chosen in the tree is, and the others stay back.
 			name, title := t.TextMuted, t.TextMuted
 			switch {
 			case i == a.active:
 				name, title = t.Text, t.Text
-				item.Background(t.Background)
+				item.Background(glass(c).SurfacePressed)
 			case item.Hovered():
 				// A shade that the color of the bar shows through.
 				item.Background(glass(c).SurfaceHover)
@@ -246,15 +248,15 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 			if id, ok := ui.Drop[draggedTab](item); ok {
 				act.from, act.to = a.tabIndex(int(id)), i
 			}
-			// The connection's color lines the top edge of its tabs, in full on the one shown.
-			if conf, _ := a.connections.conf(tb.conn); conf.Color != "" {
-				line := ui.Hex(conf.Color)
-				if i != a.active {
-					line = line.Alpha(0.45)
-				}
-				item.InsetShadow(0, 2, 0, 0, line)
-			}
 			item.Children(func() {
+				// The connection's color marks its tabs, in full on the one shown.
+				if conf, _ := a.connections.conf(tb.conn); conf.Color != "" {
+					dot := ui.Hex(conf.Color)
+					if i != a.active {
+						dot = dot.Alpha(0.45)
+					}
+					colorDot(c, dot)
+				}
 				ui.Text(c, tb.conn).FontSize(smallText).FontWeight(600).TextColor(name).SingleLine()
 				ui.Text(c, tb.title).FontSize(smallText).TextColor(title).SingleLine()
 				if iconButton(c, iconClose, locales.TabsCloseNamed(tb.conn, tb.title)).Size(18, 18).Clicked() {
