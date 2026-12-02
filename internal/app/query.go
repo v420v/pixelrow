@@ -79,6 +79,7 @@ type QueryPane struct {
 	cancel  context.CancelFunc
 	result  *result
 	runs    int
+	sorted  sorted
 
 	// session is held by the goroutine using conn or a result's stream.
 	session sync.Mutex
@@ -116,6 +117,8 @@ type result struct {
 	edits *edits
 	// links holds the foreign key of each column that has one, for a result of the pane's table.
 	links map[int]*link
+	// sort is the order the header shows, and sortWas the one the rows are in.
+	sort, sortWas ui.SortOrder
 	// id keys the table so that each result starts with fresh scroll and column state.
 	id int
 }
@@ -230,6 +233,7 @@ func (p *QueryPane) resultView(c *ui.Context) {
 
 // rowsView builds the table of the rows of r.
 func (p *QueryPane) rowsView(c *ui.Context, r *result) {
+	p.inherit(r)
 	c.Key(r.id)
 	r.table.Selection, r.table.Selected, r.table.CellSelect = &r.chosen, &r.row, true
 	// A wash of the accent rather than a solid block: the cells keep their own text colors,
@@ -241,6 +245,7 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 		Row:      t.Accent.Alpha(0.05),
 	}
 	r.table.RowHeight = rowHeight
+	r.table.Sort = &r.sort
 	// The rows stay as they are while a commit runs, which ends by reading them again.
 	editing := r.edits != nil && !p.running
 	r.table.CellMenu = p.cellMenu(c, r, editing)
@@ -255,6 +260,9 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 		if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
 			c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
 		}
+	}
+	if r.sort != r.sortWas {
+		p.sortBy(c, r)
 	}
 	// A double click or Enter edits the cell the keys are on.
 	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() {
@@ -595,7 +603,7 @@ func (r *result) setColumns(cols []driver.Column) {
 	r.cols = cols
 	r.columns = make([]ui.TableColumn, len(cols))
 	for i, col := range cols {
-		r.columns[i] = ui.TableColumn{Title: col.Name, ID: strconv.Itoa(i), Width: 160, MinWidth: 40}
+		r.columns[i] = ui.TableColumn{Title: col.Name, ID: strconv.Itoa(i), Width: 160, MinWidth: 40, Sortable: true}
 		if col.Kind == driver.KindNumber {
 			r.columns[i].Align = ui.End
 		}
