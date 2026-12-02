@@ -11,6 +11,7 @@ import (
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/tools"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // fileRunner asks which SQL file to run on a connection and runs it with the database's own client.
@@ -63,7 +64,7 @@ func (r *fileRunner) ask(conn, database string) {
 	if f.program == "" {
 		program, err := tools.Find(client.Name, r.connections.tools[client.Name])
 		if err != nil {
-			f.err = err.Error() + ". Enter its path."
+			f.err = locales.ToolEnterPath(err.Error())
 		}
 		f.program = program
 	}
@@ -78,30 +79,30 @@ func (r *fileRunner) dialog(c *ui.Context) {
 	t := c.Theme()
 	ui.Modal(c, &r.asking, func() {
 		ui.Column(c).Width(480).Gap(t.Space(3)).Children(func() {
-			ui.Text(c, "Run SQL File").FontSize(16).Bold()
+			ui.Text(c, locales.SqlFileTitle()).FontSize(16).Bold()
 			ui.Column(c).Gap(t.Space(1)).Children(func() {
 				ui.Row(c).Gap(t.Space(3)).Children(func() {
-					ui.Text(c, "File").TextColor(t.TextMuted).Width(70)
+					ui.Text(c, locales.SqlFileFile()).TextColor(t.TextMuted).Width(70)
 					ui.Text(c, filepath.Base(f.path)+" · "+formatBytes(f.size)).Tooltip(f.path).Selectable()
 				})
 				ui.Row(c).Gap(t.Space(3)).Children(func() {
-					ui.Text(c, "Runs on").TextColor(t.TextMuted).Width(70)
+					ui.Text(c, locales.SqlFileRunsOn()).TextColor(t.TextMuted).Width(70)
 					if f.conf.Color != "" {
 						colorDot(c, ui.Hex(f.conf.Color))
 					}
 					ui.Text(c, f.target()).Bold().Selectable()
 				})
 			})
-			ui.Text(c, "The statements of the file change this database. What they did is not undone by canceling.").TextColor(t.TextMuted)
+			ui.Text(c, locales.SqlFileWarning()).TextColor(t.TextMuted)
 
 			ui.Field(c, f.client.Name, func() {
 				ui.TextInput(c, &f.program).Placeholder("/path/to/" + f.client.Name)
-			}).Description("Set " + f.client.Name + " under [tools] in the config file to keep a path.")
+			}).Description(locales.ToolSetHint(f.client.Name))
 
 			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				ui.Checkbox(c, &f.keepGoing, "Keep going after a statement fails")
+				ui.Checkbox(c, &f.keepGoing, locales.SqlFileKeepGoing())
 				if f.client.SingleTransaction {
-					ui.Checkbox(c, &f.single, "Run in one transaction, undone as a whole if it fails")
+					ui.Checkbox(c, &f.single, locales.SqlFileSingle())
 				}
 			})
 
@@ -109,8 +110,8 @@ func (r *fileRunner) dialog(c *ui.Context) {
 				ui.Text(c, f.err).TextColor(t.Danger).Selectable()
 			}
 			ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
-				ui.Button(c, "Cancel").OnClick(func() { r.asking = false })
-				ui.PrimaryButton(c, "Run").OnClick(r.start)
+				ui.Button(c, locales.CommonCancel()).OnClick(func() { r.asking = false })
+				ui.PrimaryButton(c, locales.QueryRun()).OnClick(r.start)
 			})
 		})
 	})
@@ -126,7 +127,7 @@ func (r *fileRunner) start() {
 	f := r.form
 	f.program = strings.TrimSpace(f.program)
 	if _, err := tools.Find(f.client.Name, f.program); err != nil || f.program == "" {
-		f.err = "Enter the path of " + f.client.Name + "."
+		f.err = locales.ToolEnterPathOf(f.client.Name)
 		if err != nil && f.program != "" {
 			f.err = err.Error() + "."
 		}
@@ -138,18 +139,18 @@ func (r *fileRunner) start() {
 		SingleTransaction: f.single && f.client.SingleTransaction,
 	}
 	name := filepath.Base(f.path)
-	canceled := "Run of " + name + " canceled. What already ran is not undone."
+	canceled := locales.SqlFileCanceled(name)
 	if o.SingleTransaction {
-		canceled = "Run of " + name + " canceled and undone."
+		canceled = locales.SqlFileCanceledUndone(name)
 	}
 	var read atomic.Int64
-	started := r.jobs.start("Running "+name,
+	started := r.jobs.start(locales.SqlFileRunning(name),
 		func() (string, float64) {
 			n := read.Load()
 			if f.size == 0 {
 				return formatBytes(n), -1
 			}
-			return formatBytes(n) + " of " + formatBytes(f.size), float64(n) / float64(f.size)
+			return locales.SqlFileProgress(formatBytes(n), formatBytes(f.size)), float64(n) / float64(f.size)
 		},
 		canceled,
 		func(ctx context.Context) (string, string, error) {
@@ -158,12 +159,12 @@ func (r *fileRunner) start() {
 				return "", "", err
 			}
 			err = f.client.Run(ctx, f.program, f.path, o, &read)
-			return "Ran " + name + " on " + f.conf.Name, f.path, err
+			return locales.SqlFileDone(name, f.conf.Name), f.path, err
 		},
 		// Whatever the outcome, the file may have created or dropped tables.
 		func(error) { r.connections.refresh(f.conf.Name) })
 	if !started {
-		f.err = "Another dump or SQL file is still running."
+		f.err = locales.JobBusy()
 		return
 	}
 	if r.programs == nil {

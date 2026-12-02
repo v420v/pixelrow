@@ -13,6 +13,7 @@ import (
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/internal/tools"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // dumper asks what to dump, runs one dump at a time with the database's own tool, and shows how it goes at the foot of the sidebar.
@@ -64,7 +65,7 @@ func (d *dumper) ask(conn, schema, table string) {
 	if f.program == "" {
 		program, err := tools.Find(tool.Name, d.connections.tools[tool.Name])
 		if err != nil {
-			f.err = err.Error() + ". Enter its path."
+			f.err = locales.ToolEnterPath(err.Error())
 		}
 		f.program = program
 	}
@@ -79,7 +80,7 @@ func (d *dumper) ask(conn, schema, table string) {
 		d.update(func() {
 			f.loading = false
 			if err != nil {
-				f.err = "Could not list the tables: " + errorText(err)
+				f.err = locales.DumpListFailed(errorText(err))
 				return
 			}
 			f.tables, f.checked = tables, make([]bool, len(tables))
@@ -110,23 +111,23 @@ func (d *dumper) dialog(c *ui.Context) {
 	ui.Modal(c, &d.asking, func() {
 		ui.Column(c).Width(480).Gap(t.Space(3)).Children(func() {
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, "Dump "+f.target()).FontSize(16).Bold()
+				ui.Text(c, locales.DumpTitle(f.target())).FontSize(16).Bold()
 				ui.Text(c, f.conf.Name+" · "+address(f.conf)).TextColor(t.TextMuted).FontSize(12)
 			})
 
 			ui.Field(c, f.tool.Name, func() {
 				ui.TextInput(c, &f.program).Placeholder("/path/to/" + f.tool.Name)
-			}).Description("Set " + f.tool.Name + " under [tools] in the config file to keep a path.")
+			}).Description(locales.ToolSetHint(f.tool.Name))
 
 			ui.RadioGroup(c, func() {
-				ui.Radio(c, &f.content, tools.StructureAndData, "Structure and data")
-				ui.Radio(c, &f.content, tools.StructureOnly, "Structure only")
-				ui.Radio(c, &f.content, tools.DataOnly, "Data only")
-			}).Label("Content")
+				ui.Radio(c, &f.content, tools.StructureAndData, locales.DumpStructureAndData())
+				ui.Radio(c, &f.content, tools.StructureOnly, locales.DumpStructureOnly())
+				ui.Radio(c, &f.content, tools.DataOnly, locales.DumpDataOnly())
+			}).Label(locales.DumpContent())
 
 			ui.Column(c).Gap(t.Space(1)).Children(func() {
 				if !f.tool.NoDrop {
-					ui.Checkbox(c, &f.drop, "Drop each object before creating it")
+					ui.Checkbox(c, &f.drop, locales.DumpDrop())
 				}
 				for i, extra := range f.tool.Extras {
 					if extra.WholeSchema && f.table != "" {
@@ -143,8 +144,8 @@ func (d *dumper) dialog(c *ui.Context) {
 				ui.Text(c, f.err).TextColor(t.Danger).Selectable()
 			}
 			ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
-				ui.Button(c, "Cancel").OnClick(func() { d.asking = false })
-				ui.PrimaryButton(c, "Dump…").Disabled(f.loading).OnClick(d.start)
+				ui.Button(c, locales.CommonCancel()).OnClick(func() { d.asking = false })
+				ui.PrimaryButton(c, locales.DumpStart()).Disabled(f.loading).OnClick(d.start)
 			})
 		})
 	})
@@ -154,13 +155,13 @@ func (f *dumpForm) tablesView(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Gap(t.Space(1)).Children(func() {
 		ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "Tables").Bold()
+			ui.Text(c, locales.DumpTables()).Bold()
 			ui.Spacer(c)
-			ui.Button(c, "All").OnClick(func() { f.checkAll(true) })
-			ui.Button(c, "None").OnClick(func() { f.checkAll(false) })
+			ui.Button(c, locales.DumpAll()).OnClick(func() { f.checkAll(true) })
+			ui.Button(c, locales.DumpNone()).OnClick(func() { f.checkAll(false) })
 		})
 		if f.loading {
-			ui.Text(c, "Loading…").TextColor(t.TextMuted)
+			ui.Text(c, locales.CommonLoading()).TextColor(t.TextMuted)
 			return
 		}
 		ui.Scroll(c).FillWidth().Height(160).Children(func() {
@@ -222,12 +223,12 @@ func (f *dumpForm) options() (tools.DumpOptions, bool) {
 func (d *dumper) start() {
 	f := d.form
 	if d.jobs.running != nil {
-		f.err = "Another dump or SQL file is still running."
+		f.err = locales.JobBusy()
 		return
 	}
 	f.program = strings.TrimSpace(f.program)
 	if _, err := tools.Find(f.tool.Name, f.program); err != nil || f.program == "" {
-		f.err = "Enter the path of " + f.tool.Name + "."
+		f.err = locales.ToolEnterPathOf(f.tool.Name)
 		if err != nil && f.program != "" {
 			f.err = err.Error() + "."
 		}
@@ -235,7 +236,7 @@ func (d *dumper) start() {
 	}
 	o, ok := f.options()
 	if !ok {
-		f.err = "Choose at least one table."
+		f.err = locales.DumpChooseTable()
 		return
 	}
 	path, err := d.saveFile(fileName(f.conf.Name+"-"+f.target()) + ".sql")
@@ -254,16 +255,16 @@ func (d *dumper) start() {
 	d.asking = false
 	label := f.target()
 	var written atomic.Int64
-	d.jobs.start("Dumping "+label,
+	d.jobs.start(locales.DumpRunning(label),
 		func() (string, float64) { return formatBytes(written.Load()), -1 },
-		"Dump of "+label+" canceled.",
+		locales.DumpCanceled(label),
 		func(ctx context.Context) (string, string, error) {
 			var err error
 			if o.Host, o.Port, err = d.connections.endpoint(ctx, f.conf); err != nil {
 				return "", "", err
 			}
 			n, err := f.tool.Run(ctx, f.program, path, o, &written)
-			return fmt.Sprintf("Dumped %s to %s · %s", label, filepath.Base(path), formatBytes(n)), path, err
+			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
 		}, nil)
 }
 

@@ -133,6 +133,10 @@ const template = `# Connections of PixelRow.
 # Each [connections.<name>] table is one connection. Quote names with spaces: [connections."My DB"].
 # This file holds passwords in plain text, so keep it readable by you alone.
 
+# The language of the app: "en" or "ja". Without it, the app follows the language of the system.
+# It goes here, above the first table.
+# language = "ja"
+
 # [connections.local]
 # kind = "postgres"        # or "mysql", "mariadb", "cockroach", "redis" or "sqlite"
 # host = "127.0.0.1"
@@ -245,6 +249,9 @@ type File struct {
 	Tools map[string]string
 	// Spaces maps the name of a space to how it looks. A space without a table of its own is not in it.
 	Spaces map[string]Space
+	// Language is the language the app shows, as a BCP 47 tag such as "ja", or "" to follow the system's.
+	// Whether the app speaks it is for the app to check: this package does not know its languages.
+	Language string
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -277,6 +284,7 @@ func Load(path string) (File, error) {
 		return File{}, err
 	}
 	var file struct {
+		Language    string                `toml:"language"`
 		Connections map[string]Connection `toml:"connections"`
 		Tools       map[string]string     `toml:"tools"`
 		Spaces      map[string]struct {
@@ -300,7 +308,7 @@ func Load(path string) (File, error) {
 		}
 	}
 
-	out := File{Tools: file.Tools}
+	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language)}
 	for name, space := range file.Spaces {
 		colors := space.Colors
 		switch {

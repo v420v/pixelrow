@@ -54,6 +54,8 @@ func main() {
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,
 			Askpass:    executable,
+			// The config file is where the language is chosen, so what the toolkit keeps from the last run is replaced at every start.
+			SetLanguage: mygo.App.SetLocale,
 			SaveFile: func(name string) (string, error) {
 				return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: win, DefaultPath: name})
 			},

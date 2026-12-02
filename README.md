@@ -40,6 +40,7 @@
 - **Dump and SQL files**: dump with `pg_dump`, `mysqldump`, `mariadb-dump` or `sqlite3`, and run a SQL file with `psql`, `mysql`, `mariadb` or `sqlite3`.
 - **SSH tunnels**: reach a database behind a bastion through your own `ssh`.
 - **Color and read-only**: mark a connection with a color, and keep the app from writing to it.
+- **Languages**: English and Japanese.
 
 <p align="center">
   <img src="docs/diagram.png" alt="Entity-relationship diagram of a schema" width="900">
@@ -94,6 +95,16 @@ The file must be there already: PixelRow does not make a database of a path that
 
 > [!WARNING]
 > Passwords are stored in this file as plain text. PixelRow creates it readable by you alone (`0600`), and refuses to read it with any other permissions.
+
+### Language
+
+PixelRow follows the language of the system where it speaks it, and shows English elsewhere. To choose one, name it at the top of the file, above the first table:
+
+```toml
+language = "ja"   # or "en"
+```
+
+What the screens say is translated. The words of the database itself stay as it says them, as do the mistakes the config file is told of and what the programs that dump and run SQL files print, which are in English.
 
 ### Spaces
 

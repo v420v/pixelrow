@@ -10,6 +10,7 @@ PixelRow is a desktop database client written in Go on [MyGo](https://github.com
 go tool mygo dev            # run the app, reloading as the code changes
 go tool mygo build          # package the app into build/
 go build ./... && go vet ./...
+go tool mygo generate       # write locales/catalog_gen.go again, after a change to a catalog
 gofmt -l .                  # must print nothing
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
 go run ./dev/screenshots    # draw the pictures of the README again, from those databases
@@ -27,7 +28,8 @@ The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `
 - **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
-- **Text the user reads is English**, in the app, the README and error messages. An error says what is wrong and what to do about it.
+- **Text the user reads is written in English**, in the app, the README and error messages. An error says what is wrong and what to do about it.
+- **What a screen says comes from the catalogs**, not from a string in the code: add the message to `locales/en.json` with a description for translators, its translation to every other catalog there, run `go tool mygo generate`, and say it with the function that writes (`locales.SidebarReload()`). Commit `catalog_gen.go` with the catalogs. A count is a plural of the catalog (`{count, plural, one {# row} other {# rows}}`), not a word with an s put to it in the code. The errors made with `fmt.Errorf` and `errors.New`, in `internal/app` as in `internal/config`, `internal/driver` and `internal/tools`, stay in English, as do the words of SQL the screens show (`NULL`, `DEFAULT`, `DDL`).
 - **Update the README** when a change adds or alters something its users see. Its pictures, `docs/query.png` and `docs/diagram.png`, are drawn by `dev/screenshots`, never by hand: run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`.
 
 ## Architecture
@@ -38,6 +40,7 @@ internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
+locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```
 
 `internal/app` knows a database only as `driver.Driver` and `driver.Conn`. What differs between one database and another belongs in the driver, behind that interface, not in a `switch` on the kind in the screens. A new kind of database is a new package under `internal/driver`, an entry in the map in `main.go`, and where they apply a logo in `internal/app/logos` and its tools in `internal/tools`.

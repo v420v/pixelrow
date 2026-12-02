@@ -339,6 +339,26 @@ func TestPath(t *testing.T) {
 	}
 }
 
+func TestLoadLanguage(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want string
+	}{
+		{"none follows the system", "[connections.a]\nhost = \"h\"\n", ""},
+		{"a language", "language = \"ja\"\n[connections.a]\nhost = \"h\"\n", "ja"},
+		{"without the blanks around it", "language = \" ja \"\n", "ja"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Load(write(t, tt.text))
+			if err != nil || got.Language != tt.want {
+				t.Errorf("got %q, %v, want %q", got.Language, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadSpaces(t *testing.T) {
 	path := write(t, "[spaces.Shop]\ncolor = \"#2f9461\"\n[spaces.\" Content \"]\ncolors = [\"#4a6fe3\", \"#7c3aed\", \"#F0a\"]\n[spaces.Plain]\n")
 	got, err := Load(path)
