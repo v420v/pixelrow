@@ -273,6 +273,8 @@ func (s *connections) view(c *ui.Context) {
 	panel := ui.Column(c).Fill().Background(t.Surface)
 	s.wash(panel, t.Surface, 180)
 	panel.Children(func() {
+		// The part of the title bar over the sidebar, which the panel's own colors run up into.
+		titleStrip(c)
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
 			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)
 			ui.Spacer(c)

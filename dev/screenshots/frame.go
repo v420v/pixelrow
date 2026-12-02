@@ -10,7 +10,7 @@ import (
 const (
 	// margin is the room around the window, which stands lift above the middle of it so that its shadow has room below.
 	margin, lift = 77, 30
-	// titleBar is the bar the system would draw above the content, with its three buttons.
+	// titleBar is how tall the content draws its title bar, at its top, which the three buttons go over.
 	titleBar = 94
 	radius   = 34
 
@@ -59,12 +59,10 @@ var lights = []color.NRGBA{{0xff, 0x5f, 0x57, 0xff}, {0xfe, 0xbc, 0x2e, 0xff}, {
 // icon, if not nil, is drawn in a Dock below the window, as the app that was started from it, and the picture is as much taller as the Dock needs.
 func frame(content image.Image, from, to color.NRGBA, icon image.Image) image.Image {
 	size := content.Bounds().Size()
-	w, h := size.X+2*margin, size.Y+titleBar+2*margin
+	w, h := size.X+2*margin, size.Y+2*margin
 	// The window, in the picture.
 	x0, y0 := float64(margin), float64(margin-lift)
-	x1, y1 := x0+float64(size.X), y0+float64(titleBar+size.Y)
-	// The bar continues what the content has at its top left corner, so that it follows the theme.
-	bar := color.NRGBAModel.Convert(content.At(content.Bounds().Min.X+2, content.Bounds().Min.Y+2)).(color.NRGBA)
+	x1, y1 := x0+float64(size.X), y0+float64(size.Y)
 
 	// The shape of the icon, in the picture, and its picture around it. All icons of the Dock stand on ground.
 	middle := (x0 + x1) / 2
@@ -105,10 +103,9 @@ func frame(content image.Image, from, to color.NRGBA, icon image.Image) image.Im
 			}
 
 			if inside := roundedRect(px, py, x0, y0, x1, y1, radius); inside > 0 {
-				window := bar
-				if cy := y - int(y0) - titleBar; cy >= 0 && cy < size.Y && x >= margin && x < margin+size.X {
-					window = color.NRGBAModel.Convert(content.At(content.Bounds().Min.X+x-margin, content.Bounds().Min.Y+cy)).(color.NRGBA)
-				}
+				// The edges of the picture clamp what the rounding of the window's place leaves outside the content.
+				at := image.Pt(min(max(x-margin, 0), size.X-1), min(max(y-int(y0), 0), size.Y-1)).Add(content.Bounds().Min)
+				window := color.NRGBAModel.Convert(content.At(at.X, at.Y)).(color.NRGBA)
 				for i, light := range lights {
 					cx, cy := x0+lightX+float64(i)*lightSpacing, y0+lightY
 					window = mix(window, light, coverage(lightRadius-math.Hypot(px-cx, py-cy)))

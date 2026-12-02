@@ -92,6 +92,8 @@ SELECT * FROM customers WHERE is_active;
 const (
 	// The window is as wide as the tree and four tabs need, and as tall as the tree of the shop.
 	width, height = 1100, 720
+	// barHeight is the title bar of frame.go in the sizes of the window, which the window is taller by.
+	barHeight = titleBar * width / pixels
 	// pixels is how wide the window is drawn, which is what the sizes of frame.go are measured against.
 	pixels = 2600
 	// patience is how long a database may take to answer before the run is given up.
@@ -127,8 +129,10 @@ func main() {
 		SaveFile: func(string) (string, error) { return "", nil },
 	})
 	defer a.Close()
-	s.tt = ui.NewTesterWith(a.View, width, height, ui.TesterOptions{Dark: true})
+	s.tt = ui.NewTesterWith(a.View, width, height+barHeight, ui.TesterOptions{Dark: true})
 	s.tt.SetScale(float32(pixels) / width)
+	// The app draws its title bar itself, as in its own window, where the system tells it the room its buttons take: here the frame does.
+	s.tt.SetTitleBar(ui.TitleBar{Height: barHeight, Left: (lightX + 2*lightSpacing + 2*lightRadius) * width / pixels, Bottom: (lightY + lightRadius) * width / pixels})
 
 	// A table, a diagram and a table of a read-only connection, one of each kind of database, to fill the tab bar.
 	s.click("local")

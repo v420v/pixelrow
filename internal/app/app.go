@@ -113,9 +113,21 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
-	ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() { a.tabsView(c) }).Fill()
+	ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() {
+		ui.Column(c).Fill().Children(func() {
+			// The part of the title bar over the tabs, in the colors their bar has.
+			a.connections.wash(titleStrip(c).Background(c.Theme().Surface), c.Theme().Surface, 90)
+			ui.Column(c).Grow(1).FillWidth().Children(func() { a.tabsView(c) })
+		})
+	}).Fill()
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
+}
+
+// titleStrip builds the part of the title bar at the top of a panel, in a window whose title bar the app draws under the window's buttons.
+// It moves the window as a title bar does, and takes no room in a window with a title bar of its own, or in full screen.
+func titleStrip(c *ui.Context) ui.Element {
+	return ui.Row(c).FillWidth().Height(c.TitleBar().Height).Shrink(0).DragWindow()
 }
 
 func (a *App) tabsView(c *ui.Context) {

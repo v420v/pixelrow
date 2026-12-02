@@ -71,6 +71,28 @@ func TestSidebarWithoutConfig(t *testing.T) {
 	}
 }
 
+func TestTitleStrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("[connections.a]\nhost = \"h\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := New(Options{Drivers: map[string]driver.Driver{"postgres": testDriver{}}, ConfigPath: path, Update: func(fn func()) { fn() }})
+	tt := ui.NewTester(a.View, 600, 300)
+	a.newQuery("a")
+	tt.Frame()
+	heading, _ := tt.Find("CONNECTIONS")
+	tab, _ := tt.Find("Query 1")
+	// In a window whose title bar the app draws, both panels start below the window's buttons.
+	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 78, Bottom: 20})
+	tt.Frame()
+	if below, _ := tt.Find("CONNECTIONS"); below.Y != heading.Y+28 {
+		t.Errorf("the heading of the sidebar is at %v, and without a title bar to draw at %v", below.Y, heading.Y)
+	}
+	if below, _ := tt.Find("Query 1"); below.Y != tab.Y+28 {
+		t.Errorf("the tab is at %v, and without a title bar to draw at %v", below.Y, tab.Y)
+	}
+}
+
 func TestTint(t *testing.T) {
 	// The panels of the light theme and of the dark, under colors from the lightest to the darkest.
 	for _, base := range []string{"#f1f1f2", "#25272c"} {

@@ -67,10 +67,12 @@ func main() {
 		})
 		mygo.App.OnQuit(a.Close)
 		win = mygo.NewWindow(mygo.WindowOptions{
-			Title:   "PixelRow",
-			Width:   1280,
-			Height:  800,
-			Content: ui.View(a.View),
+			Title: "PixelRow",
+			// The app draws the title bar itself, under the window's buttons, so that it has the color of the space in view.
+			TitleBarStyle: mygo.TitleBarHidden,
+			Width:         1280,
+			Height:        800,
+			Content:       ui.View(a.View),
 		})
 	})
 	if err := mygo.App.Run(); err != nil {
