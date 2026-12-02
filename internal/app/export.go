@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // format is how rows are written, to a file or to the clipboard.
@@ -283,13 +283,14 @@ func (r *result) copyItems(c *ui.Context, m *ui.Menu, at cell) {
 		format  format
 		headers bool
 	}{
-		{"Copy", formatTSV, false},
-		{"Copy with Headers", formatTSV, true},
-		{"Copy as CSV", formatCSV, true},
-		{"Copy as JSON", formatJSON, true},
+		{locales.CopyCopy(), formatTSV, false},
+		{locales.CopyWithHeaders(), formatTSV, true},
+		{locales.CopyAsCSV(), formatCSV, true},
+		{locales.CopyAsJSON(), formatJSON, true},
 	} {
 		it := m.Item(item.label)
-		if item.label == "Copy" {
+		// The plain copy is the one the keys do.
+		if item.format == formatTSV && !item.headers {
 			it.Shortcut(ui.Cmd, ui.KeyC)
 		}
 		if it.Chosen() {
@@ -300,16 +301,16 @@ func (r *result) copyItems(c *ui.Context, m *ui.Menu, at cell) {
 
 // exportButton builds the button that writes every row of the result to a file.
 func (p *QueryPane) exportButton(c *ui.Context) {
-	b := iconButton(c, iconExport, "Export")
+	b := iconButton(c, iconExport, locales.ExportExport())
 	if p.jobs.running != nil {
-		b.Disabled(true).Tooltip("Wait for the running dump, SQL file or export to end")
+		b.Disabled(true).Tooltip(locales.ExportBusyTip())
 		return
 	}
 	b.Menu(func(m *ui.Menu) {
 		for _, item := range []struct {
 			label  string
 			format format
-		}{{"Export as CSV…", formatCSV}, {"Export as JSON…", formatJSON}} {
+		}{{locales.ExportAsCSV(), formatCSV}, {locales.ExportAsJSON(), formatJSON}} {
 			if m.Item(item.label).Chosen() {
 				// The dialog that asks for the file holds the UI thread, so it opens after this frame is built.
 				p.update(func() { p.export(item.format) })
@@ -330,7 +331,7 @@ func (p *QueryPane) export(f format) {
 	}
 	path, err := p.saveFile(fileName(name) + "." + f.extension())
 	if err != nil {
-		p.jobs.last = &jobOutcome{text: "Could not export: " + err.Error(), failed: true}
+		p.jobs.last = &jobOutcome{text: locales.ExportFailed(err.Error()), failed: true}
 		return
 	}
 	if path == "" {
@@ -339,16 +340,16 @@ func (p *QueryPane) export(f format) {
 	read, kept, total := p.exportRows(r)
 	file := filepath.Base(path)
 	var written atomic.Int64
-	p.jobs.start("Exporting to "+file,
-		func() (string, float64) { return count(int(written.Load()), "row"), -1 },
-		"Export to "+file+" canceled.",
+	p.jobs.start(locales.ExportRunning(file),
+		func() (string, float64) { return locales.ResultRows(int(written.Load())), -1 },
+		locales.ExportCanceled(file),
 		func(ctx context.Context) (string, string, error) {
 			err := writeFile(path, func(w io.Writer) error {
 				return read(ctx, newRowWriter(w, f, true), &written)
 			})
-			text := fmt.Sprintf("Exported %s to %s", count(int(written.Load()), "row"), file)
+			text := locales.ExportDone(int(written.Load()), file)
 			if total > kept {
-				text = fmt.Sprintf("Exported the first %s of %s rows to %s", group(kept), group(total), file)
+				text = locales.ExportDoneFirst(kept, total, file)
 			}
 			return text, path, err
 		}, nil)

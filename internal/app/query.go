@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // maxRows is how many rows are kept of a result that is read to its end.
@@ -177,9 +178,9 @@ func (p *QueryPane) View(c *ui.Context) {
 			bar.Background(p.Color.Alpha(0.08))
 		}
 		bar.Children(func() {
-			primaryIconButton(c, iconRun, "Run").Tooltip("Run the selection, or the statement at the caret").Disabled(p.busy() || p.unsaved()).OnClick(p.run)
+			primaryIconButton(c, iconRun, locales.QueryRun()).Tooltip(locales.QueryRunTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.run)
 			if p.busy() {
-				iconButton(c, iconStop, "Cancel").OnClick(p.cancelRun)
+				iconButton(c, iconStop, locales.CommonCancel()).OnClick(p.cancelRun)
 			}
 			if p.Connection != "" {
 				ui.Row(c).Gap(t.Space(1.5)).AlignItems(ui.Center).Shrink(0).Children(func() {
@@ -190,7 +191,7 @@ func (p *QueryPane) View(c *ui.Context) {
 				})
 				if p.ReadOnly {
 					ui.Row(c).Padding(1, t.Space(2)).Radius(999).Shrink(0).Border(1, t.Border).Children(func() {
-						ui.Text(c, "Read-only").FontSize(tinyText).TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, locales.QueryReadOnly()).FontSize(tinyText).TextColor(t.TextMuted).SingleLine()
 					})
 				}
 				ui.Text(c, p.Address).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
@@ -272,9 +273,9 @@ func (p *QueryPane) statusView(c *ui.Context) {
 		switch r := p.result; {
 		case p.running:
 			ui.Spinner(c)
-			ui.Text(c, "Running…").TextColor(t.TextMuted)
+			ui.Text(c, locales.QueryRunning()).TextColor(t.TextMuted)
 		case r == nil:
-			ui.Text(c, "Ready").TextColor(t.TextMuted)
+			ui.Text(c, locales.QueryReady()).TextColor(t.TextMuted)
 		case r.err != nil:
 			ui.Text(c, errorText(r.err)).TextColor(t.Danger).Selectable()
 		default:
@@ -285,12 +286,12 @@ func (p *QueryPane) statusView(c *ui.Context) {
 			case r.edits != nil && r.edits.err != nil:
 				ui.Text(c, errorText(r.edits.err)).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
 			case p.table != nil && r.edits == nil && len(r.columns) > 0:
-				ui.Text(c, r.summary()+" · Read-only").TextColor(t.TextMuted).Grow(1)
+				ui.Text(c, r.summary()+" · "+locales.QueryReadOnly()).TextColor(t.TextMuted).Grow(1)
 			default:
 				ui.Text(c, r.summary()).TextColor(t.TextMuted).Grow(1)
 			}
 			if len(r.columns) > 0 {
-				toggleButton(c, iconPanel, "Value", p.inspector.open).Tooltip("Show the whole value of a cell").OnClick(func() { p.inspector.open = !p.inspector.open })
+				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() { p.inspector.open = !p.inspector.open })
 			}
 			if len(r.columns) > 0 && p.saveFile != nil {
 				p.exportButton(c)
@@ -601,36 +602,34 @@ func (r *result) summary() string {
 	case len(r.columns) == 0:
 		s = r.command
 		if s == "" {
-			s = "Done"
+			s = locales.ResultDone()
 		}
 	case r.total > len(r.rows):
-		s = fmt.Sprintf("Showing first %s of %s rows", group(len(r.rows)), group(r.total))
+		s = locales.ResultShowingFirst(len(r.rows), r.total)
 	case r.stream != nil:
-		s = group(len(r.rows)) + "+ rows"
+		s = locales.ResultRowsOrMore(len(r.rows))
 	case r.stopped:
-		s = fmt.Sprintf("First %s rows, reading stopped", group(len(r.rows)))
-	case len(r.rows) == 1:
-		s = "1 row"
+		s = locales.ResultStopped(len(r.rows))
 	default:
-		s = group(len(r.rows)) + " rows"
+		s = locales.ResultRows(len(r.rows))
 	}
 	return s + " · " + formatElapsed(r.elapsed)
 }
 
 func errorText(err error) string {
 	if errors.Is(err, context.Canceled) {
-		return "Canceled"
+		return locales.QueryCanceled()
 	}
 	var de *driver.Error
 	if !errors.As(err, &de) {
 		return err.Error()
 	}
-	s := "ERROR: " + de.Message
+	s := locales.QueryError(de.Message)
 	if de.Detail != "" {
 		s += " · " + de.Detail
 	}
 	if de.Hint != "" {
-		s += " · Hint: " + de.Hint
+		s += " · " + locales.QueryHint(de.Hint)
 	}
 	return s
 }

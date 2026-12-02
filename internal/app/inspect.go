@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // inspector is the panel beside a result that shows the whole value of the cell the keys are on, which the grid cuts to one line.
@@ -59,7 +60,7 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 	ui.Column(c).Fill().Background(t.Surface).Children(func() {
 		if !ok {
 			ui.Column(c).Fill().Center().Padding(t.Space(4)).Children(func() {
-				ui.Text(c, "Choose a cell to see its value.").FontSize(smallText).TextColor(t.TextMuted)
+				ui.Text(c, locales.ValueChoose()).FontSize(smallText).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -70,7 +71,7 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 			if formatted || col.Kind == driver.KindJSON {
 				buf.SetLanguage(editor.LanguageNamed("JSON"))
 			}
-			in.text = &editor.State{Buffer: buf, Label: "Value", ReadOnly: true, SoftWrap: true, LineNumbers: editor.LineNumbersOff, NoFolding: true, NoScrollPastEnd: true}
+			in.text = &editor.State{Buffer: buf, Label: locales.ResultValue(), ReadOnly: true, SoftWrap: true, LineNumbers: editor.LineNumbersOff, NoFolding: true, NoScrollPastEnd: true}
 			in.of.value, in.of.kind, in.formatted = v, col.Kind, formatted
 		}
 
@@ -78,8 +79,8 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 			ui.Text(c, col.Name).FontSize(smallText).FontWeight(600).Font(monospace).SingleLine().Shrink(1).MinWidth(0)
 			ui.Text(c, col.Type).FontSize(tinyText).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0)
 			ui.Spacer(c)
-			iconButton(c, iconCopy, "Copy Value").Disabled(v.Null).OnClick(func() { c.WriteClipboard(v.Text) })
-			iconButton(c, iconClose, "Close Value").OnClick(func() { in.open = false })
+			iconButton(c, iconCopy, locales.ValueCopy()).Disabled(v.Null).OnClick(func() { c.WriteClipboard(v.Text) })
+			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() { in.open = false })
 		})
 		hairline(c)
 		if v.Null {
@@ -101,14 +102,14 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 // size says how much v holds, and that it is shown laid out when it is.
 func size(v driver.Value, formatted bool) string {
 	if v.Null {
-		return "No value"
+		return locales.ValueNone()
 	}
-	s := count(utf8.RuneCountInString(v.Text), "character")
+	s := locales.ValueCharacters(utf8.RuneCountInString(v.Text))
 	if lines := strings.Count(v.Text, "\n") + 1; lines > 1 {
-		s += " · " + count(lines, "line")
+		s += " · " + locales.ValueLines(lines)
 	}
 	if formatted {
-		s += " · Formatted"
+		s += " · " + locales.ValueFormatted()
 	}
 	return s
 }

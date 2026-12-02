@@ -4,13 +4,13 @@ package app
 import (
 	"context"
 	"slices"
-	"strconv"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // App is the main window: the tree of connections beside the tabs of queries.
@@ -139,8 +139,8 @@ func (a *App) tabsView(c *ui.Context) {
 	a.arrange()
 	if len(a.bar) == 0 {
 		ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
-			ui.Text(c, "No query open").FontSize(15).FontWeight(600)
-			ui.Text(c, "Choose a table on the left, or right-click a connection and choose New Query.").FontSize(smallText).TextColor(t.TextMuted)
+			ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
+			ui.Text(c, locales.TabsEmptyHint()).FontSize(smallText).TextColor(t.TextMuted)
 		})
 		return
 	}
@@ -225,7 +225,7 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 				}
 			}
 			item.ContextMenu(func(m *ui.Menu) {
-				if m.Item("Close Tab").Chosen() {
+				if m.Item(locales.TabsClose()).Chosen() {
 					act.close = i
 				}
 			})
@@ -255,7 +255,7 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 			item.Children(func() {
 				ui.Text(c, tb.conn).FontSize(smallText).FontWeight(600).TextColor(name).SingleLine()
 				ui.Text(c, tb.title).FontSize(smallText).TextColor(title).SingleLine()
-				if iconButton(c, iconClose, "Close "+tb.conn+" "+tb.title).Size(18, 18).Clicked() {
+				if iconButton(c, iconClose, locales.TabsCloseNamed(tb.conn, tb.title)).Size(18, 18).Clicked() {
 					act.close = i
 				}
 			})
@@ -265,7 +265,7 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 
 func (a *App) newQuery(conn string) {
 	a.queries++
-	a.addTab(conn, "", "Query "+strconv.Itoa(a.queries))
+	a.addTab(conn, "", locales.TabsQuery(a.queries))
 }
 
 func (a *App) openTable(conn, schema, table string) {
@@ -324,7 +324,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 		for view, button := range []struct {
 			icon  *ui.SVG
 			label string
-		}{{iconRows, "Data"}, {iconFields, "Structure"}, {iconLinks, "Relations"}} {
+		}{{iconRows, locales.TabsData()}, {iconFields, locales.TabsStructure()}, {iconLinks, locales.TabsRelations()}} {
 			toggleButton(c, button.icon, button.label, tb.view == view).OnClick(func() { tb.view = view })
 		}
 	}

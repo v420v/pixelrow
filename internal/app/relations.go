@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // relations draws one table between the tables that refer to it, on its left, and those it refers to, on its right.
@@ -106,7 +107,7 @@ func (r *relations) view(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, r.schema+"."+r.table).FontSize(smallText).FontWeight(600).Font(monospace).SingleLine()
-			iconButton(c, iconReload, "Reload Relations").Disabled(r.loading).OnClick(r.load)
+			iconButton(c, iconReload, locales.RelationsReload()).Disabled(r.loading).OnClick(r.load)
 			if r.loading {
 				ui.Spinner(c)
 			}
@@ -164,7 +165,7 @@ func (r *relations) boxView(c *ui.Context, b *box) {
 	frame.Children(func() {
 		header := ui.Row(c).FillWidth().Height(boxHeader).Padding(0, t.Space(2.5)).Gap(t.Space(1.5)).AlignItems(ui.Center).Background(t.Surface).Radius(5, 5, 0, 0)
 		if !b.center {
-			header.Tooltip("Open " + b.schema + "." + b.table)
+			header.Tooltip(locales.RelationsOpen(b.schema + "." + b.table))
 			switch {
 			case header.Clicked():
 				r.open(b.schema, b.table)
@@ -196,28 +197,21 @@ func (r *relations) boxView(c *ui.Context, b *box) {
 		}
 		if b.more > 0 {
 			ui.Row(c).FillWidth().Height(rowSpan).Padding(0, t.Space(2.5)).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, count(b.more, "more column")).FontSize(tinyText).TextColor(t.TextMuted).SingleLine()
+				ui.Text(c, locales.RelationsMoreColumns(b.more)).FontSize(tinyText).TextColor(t.TextMuted).SingleLine()
 			})
 		}
 	})
 }
 
 func (d *diagram) summary() string {
-	parts := []string{count(d.in+d.left, "table") + " refer to it", "it refers to " + count(d.out+d.right, "table")}
+	parts := []string{locales.RelationsReferTo(d.in + d.left), locales.RelationsRefersTo(d.out + d.right)}
 	if d.left+d.right > 0 {
-		parts = append(parts, count(d.left+d.right, "table")+" not drawn")
+		parts = append(parts, locales.RelationsNotDrawn(d.left+d.right))
 	}
 	if d.selfRefs > 0 {
-		parts = append(parts, "refers to itself")
+		parts = append(parts, locales.RelationsSelf())
 	}
 	return strings.Join(parts, " · ")
-}
-
-func count(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return group(n) + " " + noun + "s"
 }
 
 func (r *relations) load() {

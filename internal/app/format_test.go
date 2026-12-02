@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 func TestGroup(t *testing.T) {
@@ -28,18 +29,32 @@ func TestGroup(t *testing.T) {
 	}
 }
 
-func TestCount(t *testing.T) {
+// The catalogs count in the words of each language, with the thousands set apart.
+func TestCounts(t *testing.T) {
 	tests := []struct {
-		n    int
-		noun string
+		got  string
 		want string
 	}{
-		{0, "row", "0 rows"}, {1, "row", "1 row"}, {2, "row", "2 rows"}, {1500, "row", "1,500 rows"}, {1, "more column", "1 more column"}, {3, "more column", "3 more columns"},
+		{locales.ResultRows(0), "0 rows"},
+		{locales.ResultRows(1), "1 row"},
+		{locales.ResultRows(2), "2 rows"},
+		{locales.ResultRows(1500), "1,500 rows"},
+		{locales.RelationsMoreColumns(1), "1 more column"},
+		{locales.RelationsMoreColumns(3), "3 more columns"},
+		{locales.In("ja").ResultRows(1), "1 行"},
+		{locales.In("ja").ResultRows(1500), "1,500 行"},
+		{locales.In("ja").RelationsMoreColumns(3), "他 3 カラム"},
+		{locales.ResultShowingFirst(1000, 25000), "Showing first 1,000 of 25,000 rows"},
+		{locales.In("ja").ResultShowingFirst(1000, 25000), "25,000 行のうち最初の 1,000 行を表示"},
+		{locales.ExportDone(1, "a.csv"), "Exported 1 row to a.csv"},
+		{locales.In("ja").ExportDone(1200, "a.csv"), "1,200 行を a.csv にエクスポートしました"},
+		{locales.RelationsReferTo(1), "1 table refers to it"},
+		{locales.RelationsReferTo(2), "2 tables refer to it"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.want, func(t *testing.T) {
-			if got := count(tt.n, tt.noun); got != tt.want {
-				t.Errorf("count(%d, %q) = %s, want %s", tt.n, tt.noun, got, tt.want)
+			if tt.got != tt.want {
+				t.Errorf("got %q, want %q", tt.got, tt.want)
 			}
 		})
 	}

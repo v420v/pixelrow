@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // structure shows the columns, indexes and foreign keys of one table.
@@ -41,7 +43,7 @@ func (s *structure) view(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, s.schema+"."+s.table).FontSize(smallText).FontWeight(600).Font(monospace).SingleLine()
-			iconButton(c, iconReload, "Reload Structure").Disabled(s.loading).OnClick(s.load)
+			iconButton(c, iconReload, locales.StructureReload()).Disabled(s.loading).OnClick(s.load)
 			if s.loading {
 				ui.Spinner(c)
 			}
@@ -77,7 +79,7 @@ func (s *structure) infoView(c *ui.Context) {
 		}
 		first = false
 		if n == 0 {
-			ui.Text(c, "None").FontSize(smallText).TextColor(t.TextMuted)
+			ui.Text(c, locales.StructureNone()).FontSize(smallText).TextColor(t.TextMuted)
 		}
 		return n > 0
 	}
@@ -85,8 +87,8 @@ func (s *structure) infoView(c *ui.Context) {
 		state.RowHeight = rowHeight
 	}
 
-	if section("COLUMNS", len(info.Columns)) {
-		cols := []ui.TableColumn{{Title: "Name", Width: 220}, {Title: "Type", Width: 200}, {Title: "Nullable", Width: 90}, {Title: "Default", Width: 280}, {Title: "Key", Width: 80}}
+	if section(strings.ToUpper(locales.StructureColumns()), len(info.Columns)) {
+		cols := []ui.TableColumn{{Title: locales.StructureName(), Width: 220}, {Title: locales.StructureType(), Width: 200}, {Title: locales.StructureNullable(), Width: 90}, {Title: locales.StructureDefault(), Width: 280}, {Title: locales.StructureKey(), Width: 80}}
 		ui.Table(c, &s.columns, cols, len(info.Columns), func(row, col int) {
 			column := info.Columns[row]
 			switch col {
@@ -102,14 +104,14 @@ func (s *structure) infoView(c *ui.Context) {
 				}
 			case 4:
 				if column.PrimaryKey {
-					text("Primary")
+					text(locales.StructurePrimary())
 				}
 			}
 		}).FillWidth()
 	}
 
-	if section("INDEXES", len(info.Indexes)) {
-		cols := []ui.TableColumn{{Title: "Name", Width: 280}, {Title: "Columns", Width: 320}, {Title: "Kind", Width: 100}}
+	if section(strings.ToUpper(locales.StructureIndexes()), len(info.Indexes)) {
+		cols := []ui.TableColumn{{Title: locales.StructureName(), Width: 280}, {Title: locales.StructureColumns(), Width: 320}, {Title: locales.StructureKind(), Width: 100}}
 		ui.Table(c, &s.indexes, cols, len(info.Indexes), func(row, col int) {
 			index := info.Indexes[row]
 			switch col {
@@ -120,16 +122,16 @@ func (s *structure) infoView(c *ui.Context) {
 			case 2:
 				switch {
 				case index.Primary:
-					text("Primary")
+					text(locales.StructurePrimary())
 				case index.Unique:
-					text("Unique")
+					text(locales.StructureUnique())
 				}
 			}
 		}).FillWidth()
 	}
 
-	if section("FOREIGN KEYS", len(info.ForeignKeys)) {
-		cols := []ui.TableColumn{{Title: "Name", Width: 280}, {Title: "Columns", Width: 220}, {Title: "References", Width: 360}}
+	if section(strings.ToUpper(locales.StructureForeignKeys()), len(info.ForeignKeys)) {
+		cols := []ui.TableColumn{{Title: locales.StructureName(), Width: 280}, {Title: locales.StructureColumns(), Width: 220}, {Title: locales.StructureReferences(), Width: 360}}
 		ui.Table(c, &s.keys, cols, len(info.ForeignKeys), func(row, col int) {
 			key := info.ForeignKeys[row]
 			switch col {
@@ -184,7 +186,7 @@ func (s *structure) describe() (*driver.TableInfo, error) {
 
 func yesNo(b bool) string {
 	if b {
-		return "Yes"
+		return locales.StructureYes()
 	}
-	return "No"
+	return locales.StructureNo()
 }

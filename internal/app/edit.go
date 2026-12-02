@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // tableRef is the table a pane was opened for.
@@ -349,32 +350,32 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 		at := cell{row, col}
 		r.copyItems(c, m, at)
 		// The click that opened the menu put the keys on its cell, which is the one the panel shows.
-		if m.Item("View Value").Chosen() {
+		if m.Item(locales.EditViewValue()).Chosen() {
 			p.inspector.open = true
 		}
-		if to, ok := p.target(r, at); ok && m.Item("Open Referenced Row").Chosen() {
+		if to, ok := p.target(r, at); ok && m.Item(locales.EditOpenReferenced()).Chosen() {
 			p.follow(to.schema, to.table, to.cond)
 		}
 		if !editing {
 			return
 		}
 		m.Separator()
-		if m.Item("Edit").Disabled(!r.editable(at)).Chosen() {
+		if m.Item(locales.EditEdit()).Disabled(!r.editable(at)).Chosen() {
 			r.beginEdit(at)
 		}
-		if m.Item("Set NULL").Disabled(!r.editable(at)).Chosen() {
+		if m.Item(locales.EditSetNull()).Disabled(!r.editable(at)).Chosen() {
 			r.endEdit(false)
 			r.setCell(at, driver.Value{Null: true})
 		}
 		m.Separator()
-		if m.Item("Add Row").Chosen() {
+		if m.Item(locales.EditAddRow()).Chosen() {
 			r.addRow()
 		}
 		if e.deleted[row-len(e.inserted)] {
-			if m.Item("Restore Row").Chosen() {
+			if m.Item(locales.EditRestoreRow()).Chosen() {
 				r.deleteRows(row)
 			}
-		} else if m.Item("Delete Row").Danger().Chosen() {
+		} else if m.Item(locales.EditDeleteRow()).Danger().Chosen() {
 			r.deleteRows(row)
 		}
 	}
@@ -384,18 +385,14 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 func (p *QueryPane) editBar(c *ui.Context, r *result) {
 	t := c.Theme()
 	e := r.edits
-	iconButton(c, iconPlus, "Add Row").OnClick(r.addRow)
+	iconButton(c, iconPlus, locales.EditAddRow()).OnClick(r.addRow)
 	n := e.count()
 	if n == 0 {
 		return
 	}
-	label := "1 change"
-	if n > 1 {
-		label = group(n) + " changes"
-	}
-	ui.Text(c, label).TextColor(t.Warning).SingleLine()
-	ui.Button(c, "Discard").Height(24).OnClick(e.reset)
-	ui.PrimaryButton(c, "Commit").Height(24).Tooltip("Commit the changes to the table").OnClick(p.commit)
+	ui.Text(c, locales.EditChanges(n)).TextColor(t.Warning).SingleLine()
+	ui.Button(c, locales.EditDiscard()).Height(24).OnClick(e.reset)
+	ui.PrimaryButton(c, locales.EditCommit()).Height(24).Tooltip(locales.EditCommitTip()).OnClick(p.commit)
 }
 
 // commit writes the edits of the result shown to its table in one transaction, and reads the table again.

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/v420v/pixelrow/locales"
 )
 
 // jobs runs one long task at a time, a dump or a SQL file, and shows how it goes at the foot of the sidebar.
@@ -67,7 +69,7 @@ func (j *jobs) start(label string, progress func() (string, float64), canceled s
 				// A tool can print many lines, of which the first says what went wrong.
 				msg := errorText(err)
 				first, _, _ := strings.Cut(msg, "\n")
-				j.last = &jobOutcome{text: label + " failed: " + first, detail: msg, failed: true}
+				j.last = &jobOutcome{text: locales.JobFailed(label, first), detail: msg, failed: true}
 			default:
 				j.last = &jobOutcome{text: text, detail: detail}
 			}
@@ -93,7 +95,7 @@ func (j *jobs) view(c *ui.Context) {
 					ui.Spinner(c)
 				}
 				ui.Text(c, run.label+" · "+text).FontSize(12).TextColor(t.TextMuted).Grow(1)
-				iconButton(c, iconStop, "Cancel").OnClick(run.cancel)
+				iconButton(c, iconStop, locales.CommonCancel()).OnClick(run.cancel)
 			})
 			if fraction >= 0 {
 				ui.Progress(c, fraction).FillWidth().Label(run.label)
@@ -106,7 +108,7 @@ func (j *jobs) view(c *ui.Context) {
 				color = t.Danger
 			}
 			ui.Text(c, j.last.text).FontSize(12).TextColor(color).Grow(1).Tooltip(j.last.detail).Selectable()
-			iconButton(c, iconClose, "Dismiss").OnClick(func() { j.last = nil })
+			iconButton(c, iconClose, locales.JobDismiss()).OnClick(func() { j.last = nil })
 		})
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // erDiagram shows the tables of a schema and their foreign keys on a plane the user pans and zooms.
@@ -75,7 +76,7 @@ func (e *erDiagram) view(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, e.schema).FontSize(smallText).FontWeight(600).Font(monospace).SingleLine()
-			iconButton(c, iconReload, "Reload Diagram").Disabled(e.loading).OnClick(e.load)
+			iconButton(c, iconReload, locales.DiagramReload()).Disabled(e.loading).OnClick(e.load)
 			if e.loading {
 				ui.Spinner(c)
 			}
@@ -83,30 +84,30 @@ func (e *erDiagram) view(c *ui.Context) {
 				ui.Text(c, m.summary()).FontSize(smallText).TextColor(t.TextMuted).SingleLine().Shrink(1).MinWidth(0)
 			}
 			ui.Spacer(c)
-			if ui.TextInput(c, &e.find).Placeholder("Find table").Label("Find table").Width(170).Height(24).FontSize(smallText).Changed() {
+			if ui.TextInput(c, &e.find).Placeholder(locales.DiagramFind()).Label(locales.DiagramFind()).Width(170).Height(24).FontSize(smallText).Changed() {
 				e.search()
 			}
-			toggleButton(c, iconFields, "All Columns", e.allColumns).OnClick(e.toggleColumns)
-			iconButton(c, iconMinus, "Zoom Out").OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1/1.3) })
-			iconButton(c, iconPlus, "Zoom In").OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1.3) })
-			iconButton(c, iconFit, "Fit Diagram").OnClick(func() { e.fit = true })
+			toggleButton(c, iconFields, locales.DiagramAllColumns(), e.allColumns).OnClick(e.toggleColumns)
+			iconButton(c, iconMinus, locales.DiagramZoomOut()).OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1/1.3) })
+			iconButton(c, iconPlus, locales.DiagramZoomIn()).OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1.3) })
+			iconButton(c, iconFit, locales.DiagramFit()).OnClick(func() { e.fit = true })
 		})
 		hairline(c)
 		switch {
 		case e.err != nil:
 			ui.Text(c, errorText(e.err)).TextColor(t.Danger).Padding(t.Space(4), t.Space(3)).Selectable()
 		case e.model != nil && len(e.model.tables) == 0:
-			ui.Text(c, "This schema has no tables.").FontSize(smallText).TextColor(t.TextMuted).Padding(t.Space(4), t.Space(3))
+			ui.Text(c, locales.DiagramEmpty()).FontSize(smallText).TextColor(t.TextMuted).Padding(t.Space(4), t.Space(3))
 		case e.model != nil:
-			ui.Box(c).Grow(1).FillWidth().Label("Diagram of " + e.schema).Draw(e.paint).HandleInput(e.input)
+			ui.Box(c).Grow(1).FillWidth().Label(locales.DiagramLabel(e.schema)).Draw(e.paint).HandleInput(e.input)
 		}
 	})
 }
 
 func (m *erModel) summary() string {
-	parts := []string{count(len(m.tables), "table"), count(len(m.edges), "relation")}
+	parts := []string{locales.DiagramTables(len(m.tables)), locales.DiagramRelations(len(m.edges))}
 	if m.external > 0 {
-		parts = append(parts, group(m.external)+" to other schemas")
+		parts = append(parts, locales.DiagramExternal(m.external))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -392,6 +393,6 @@ func (e *erDiagram) paintTable(p *ui.Painter, t *ui.Theme, table *erTable, x, y 
 	}
 	if hidden := table.hidden(); hidden > 0 {
 		ty := y + (erHeader+float32(len(table.shown))*erRow)*z + (erRow*z-size*lineSpan)/2
-		text(count(hidden, "more column"), x+pad, ty, size, 400, t.TextMuted, box.W-2*pad)
+		text(locales.RelationsMoreColumns(hidden), x+pad, ty, size, 400, t.TextMuted, box.W-2*pad)
 	}
 }
