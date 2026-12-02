@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // browser loads the schemas and tables of one connection and builds their tree items.
@@ -59,9 +60,9 @@ func (b *browser) items(c *ui.Context, selected *string, prefix, query string, a
 	case len(b.schemas) > 0:
 		// Keep displaying known schemas while refreshing.
 	case !b.loaded:
-		ui.TreeItem(c, "Connecting…", nil, nil).Disabled(true)
+		ui.TreeItem(c, locales.SidebarConnectingItem(), nil, nil).Disabled(true)
 	default:
-		ui.TreeItem(c, "No schemas", nil, nil).Disabled(true)
+		ui.TreeItem(c, locales.SidebarNoSchemas(), nil, nil).Disabled(true)
 	}
 	for _, n := range b.schemas {
 		if n.found(query) {
@@ -119,9 +120,9 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		case len(n.tables) > 0:
 			// Keep displaying known tables while refreshing.
 		case !n.loaded:
-			ui.TreeItem(c, "Loading…", nil, nil).Disabled(true)
+			ui.TreeItem(c, locales.SidebarLoading(), nil, nil).Disabled(true)
 		default:
-			ui.TreeItem(c, "No tables", nil, nil).Disabled(true)
+			ui.TreeItem(c, locales.SidebarNoTables(), nil, nil).Disabled(true)
 		}
 		for _, table := range n.tables {
 			if !hasText(table.Name, query) {
@@ -133,10 +134,10 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 			color := t.Accent
 			switch table.Kind {
 			case driver.KindView:
-				item.Tooltip("View")
+				item.Tooltip(locales.SidebarView())
 				color = t.Success
 			case driver.KindMaterializedView:
-				item.Tooltip("Materialized view")
+				item.Tooltip(locales.SidebarMaterializedView())
 				color = t.Success
 			}
 			item.Children(func() {
@@ -145,10 +146,10 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 			})
 			open := item.Clicked()
 			item.ContextMenu(func(m *ui.Menu) {
-				if m.Item("Open").Chosen() {
+				if m.Item(locales.SidebarOpen()).Chosen() {
 					open = true
 				}
-				if m.Item("Dump Table…").Disabled(actions.dump == nil).Chosen() {
+				if m.Item(locales.SidebarDumpTable()).Disabled(actions.dump == nil).Chosen() {
 					actions.dump(n.name, table.Name)
 				}
 			})
@@ -164,13 +165,13 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		ui.Text(c, n.name).SingleLine()
 	})
 	schema.ContextMenu(func(m *ui.Menu) {
-		if m.Item("ER Diagram").Chosen() {
+		if m.Item(locales.SidebarDiagram()).Chosen() {
 			actions.diagram(n.name)
 		}
-		if m.Item("Dump Schema…").Disabled(actions.dump == nil).Chosen() {
+		if m.Item(locales.SidebarDumpSchema()).Disabled(actions.dump == nil).Chosen() {
 			actions.dump(n.name, "")
 		}
-		if actions.runFile != nil && m.Item("Run SQL File…").Chosen() {
+		if actions.runFile != nil && m.Item(locales.SidebarRunFile()).Chosen() {
 			actions.runFile(n.name)
 		}
 	})

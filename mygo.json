@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "main": "./cmd/pixelrow",
   "out": "build",
+  "i18n": { "dir": "locales", "source": "en" },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }

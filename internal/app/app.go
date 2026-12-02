@@ -74,6 +74,8 @@ type Options struct {
 	SaveFile func(name string) (string, error)
 	// ChooseFile asks for a file to open, and returns "" when the user cancels.
 	ChooseFile func() (string, error)
+	// SetLanguage, if not nil, makes the app show the language tag, one of its catalogs', or the system's for "", as App.SetLocale does.
+	SetLanguage func(tag string)
 	// Askpass is the path of a program that calls tools.Askpass, for ssh to get passphrases from: the app's own executable.
 	Askpass string
 }
@@ -89,6 +91,7 @@ func New(o Options) *App {
 		onQuery:      a.newQuery,
 		onTable:      a.openTable,
 		onDisconnect: a.disconnected,
+		onLanguage:   o.SetLanguage,
 	}
 	a.jobs = &jobs{update: o.Update}
 	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile}

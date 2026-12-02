@@ -12,11 +12,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/internal/tools"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // connections is the tree of the config file's connections, each holding its schemas and tables once opened.
@@ -39,6 +41,11 @@ type connections struct {
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
 	onRunFile func(conn, database string)
 	footer    func(c *ui.Context)
+	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
+	onLanguage func(tag string)
+	// language is what onLanguage was last called with, once languageSet.
+	language    string
+	languageSet bool
 	// onSweep is called to close the tabs of the space that shows, and canSweep tells whether it has any to close.
 	onSweep  func()
 	canSweep func() bool
@@ -250,7 +257,7 @@ func (s *connections) showSpace(name string) {
 // title is what the sidebar calls a space: the connections that name none are simply the connections.
 func (sp space) title() string {
 	if sp.name == "" {
-		return "Connections"
+		return locales.SidebarConnections()
 	}
 	return sp.name
 }
@@ -282,9 +289,9 @@ func (s *connections) view(c *ui.Context) {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
 			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)
 			ui.Spacer(c)
-			iconButton(c, iconSweep, "Close Tabs").Tooltip("Close the tabs of this space").Disabled(!s.canSweep()).OnClick(s.onSweep)
-			iconButton(c, iconFile, "Open Config File").Tooltip("Open " + s.path).OnClick(s.openConfig)
-			iconButton(c, iconReload, "Reload").Tooltip("Read the config file again").OnClick(s.reload)
+			iconButton(c, iconSweep, locales.SidebarCloseTabs()).Tooltip(locales.SidebarCloseTabsTip()).Disabled(!s.canSweep()).OnClick(s.onSweep)
+			iconButton(c, iconFile, locales.SidebarOpenConfig()).Tooltip(locales.SidebarOpenConfigTip(s.path)).OnClick(s.openConfig)
+			iconButton(c, iconReload, locales.SidebarReload()).Tooltip(locales.SidebarReloadTip()).OnClick(s.reload)
 		})
 		// No room above: the heading's own bar already leaves as much as there is between the field and the tree.
 		ui.Row(c).FillWidth().Shrink(0).Padding(0, t.Space(2), t.Space(1.5), t.Space(2)).Children(func() {
@@ -294,7 +301,7 @@ func (s *connections) view(c *ui.Context) {
 			if s.searchBox.FocusWithin(c) {
 				shade = 0.12
 			}
-			ui.SearchField(c, &s.search).Bind(&s.searchBox).Label("Search connections, databases and tables").Grow(1).MinWidth(0).Height(28).Padding(0, t.Space(2)).
+			ui.SearchField(c, &s.search).Bind(&s.searchBox).Label(locales.SidebarSearch()).Grow(1).MinWidth(0).Height(28).Padding(0, t.Space(2)).
 				Background(t.Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
@@ -324,7 +331,7 @@ func (s *connections) view(c *ui.Context) {
 		s.footer(c)
 		if s.fileErr != nil {
 			ui.Divider(c)
-			ui.Text(c, "Could not open the config file: "+s.fileErr.Error()).TextColor(t.Danger).FontSize(11).Padding(t.Space(2))
+			ui.Text(c, locales.SidebarConfigOpenFailed(s.fileErr.Error())).TextColor(t.Danger).FontSize(11).Padding(t.Space(2))
 		}
 	})
 }
@@ -339,11 +346,11 @@ func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.El
 		}
 		switch {
 		case s.loadErr != nil:
-			ui.Text(c, "The config file could not be read: "+s.loadErr.Error()).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
+			ui.Text(c, locales.SidebarConfigReadFailed(s.loadErr.Error())).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
 		case len(s.nodes) == 0:
-			ui.Text(c, "No connections yet. Add a [connections.<name>] table to the config file, then reload.").TextColor(t.TextMuted).Padding(t.Space(2))
+			ui.Text(c, locales.SidebarNoConnections()).TextColor(t.TextMuted).Padding(t.Space(2))
 		case !found:
-			ui.Text(c, "Nothing matches. Tables are searched in the connections that are open.").TextColor(t.TextMuted).Padding(t.Space(2))
+			ui.Text(c, locales.SidebarNothingMatches()).TextColor(t.TextMuted).Padding(t.Space(2))
 		}
 		ui.Tree(c, func() {
 			for _, n := range nodes {
@@ -428,14 +435,14 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 	}).Label(name).Tooltip(n.conf.Kind + " · " + address(n.conf) + readOnlyNote(n.conf))
 	chosenLook(c, item, chosen)
 	t := c.Theme()
-	dot, state := t.Border, "Not connected"
+	dot, state := t.Border, locales.SidebarNotConnected()
 	switch {
 	case n.connected():
-		dot, state = t.Success, "Connected"
+		dot, state = t.Success, locales.SidebarConnected()
 	case n.browser != nil && n.browser.err != nil:
-		dot, state = t.Danger, "Could not connect"
+		dot, state = t.Danger, locales.SidebarConnectFailed()
 	case n.browser != nil:
-		dot, state = t.Warning, "Connecting"
+		dot, state = t.Warning, locales.SidebarConnecting()
 	}
 	item.Children(func() {
 		logo(c, n.conf.Kind)
@@ -454,18 +461,18 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 
 	var disconnect, refresh bool
 	item.ContextMenu(func(m *ui.Menu) {
-		if m.Item("New Query").Chosen() {
+		if m.Item(locales.SidebarNewQuery()).Chosen() {
 			s.selected, s.selectedTable = name, ""
 			s.onQuery(name)
 		}
-		if m.Item("Run SQL File…").Disabled(n.conf.ReadOnly || tools.Clients[n.conf.Kind] == nil).Chosen() {
+		if m.Item(locales.SidebarRunFile()).Disabled(n.conf.ReadOnly || tools.Clients[n.conf.Kind] == nil).Chosen() {
 			s.onRunFile(name, "")
 		}
 		m.Separator()
-		if m.Item("Refresh").Disabled(n.browser == nil).Chosen() {
+		if m.Item(locales.SidebarRefresh()).Disabled(n.browser == nil).Chosen() {
 			refresh = true
 		}
-		if m.Item("Disconnect").Disabled(n.browser == nil).Chosen() {
+		if m.Item(locales.SidebarDisconnect()).Disabled(n.browser == nil).Chosen() {
 			disconnect = true
 		}
 	})
@@ -546,6 +553,17 @@ func (s *connections) reload() {
 		return
 	}
 
+	// A language the app does not speak is a mistake of the file as any other, rather than English without a word.
+	lang, err := language(file.Language)
+	if err != nil {
+		s.loadErr = err
+		return
+	}
+	if s.onLanguage != nil && (lang != s.language || !s.languageSet) {
+		s.language, s.languageSet = lang, true
+		s.onLanguage(lang)
+	}
+
 	old := map[string]*connNode{}
 	for _, n := range s.nodes {
 		old[n.conf.Name] = n
@@ -581,6 +599,19 @@ func (s *connections) reload() {
 	if _, ok := confs[s.selected]; !ok {
 		s.selected, s.selectedTable = "", ""
 	}
+}
+
+// language returns the language of the catalogs for the one the config file names, as "ja" for "ja-JP", and "" for none named.
+func language(tag string) (string, error) {
+	if tag == "" {
+		return "", nil
+	}
+	spoken := locales.Catalog.Languages()
+	// A tag that names no language at all matches nothing either.
+	if match := i18n.Match([]string{i18n.Normalize(tag)}, spoken); match != "" {
+		return match, nil
+	}
+	return "", fmt.Errorf("unknown language %q: write one of %s, or leave it out to follow the language of the system", tag, strings.Join(spoken, ", "))
 }
 
 func (s *connections) openConfig() {
@@ -776,7 +807,7 @@ func colorDot(c *ui.Context, color ui.Color) {
 
 func readOnlyNote(conn config.Connection) string {
 	if conn.ReadOnly {
-		return " · read-only"
+		return " · " + locales.SidebarReadOnly()
 	}
 	return ""
 }
