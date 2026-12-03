@@ -275,6 +275,28 @@ func (r *result) deleteRows(clicked int) {
 	}
 }
 
+// drawn returns the start of the value a cell of column col draws: more runes than the column shows at its width, and no more.
+// Laying out the whole of each long value took seconds when a tab came to the front. The inspector shows the whole value.
+func (r *result) drawn(s string, col int) string {
+	width := r.columns[col].Width
+	if set, ok := r.table.Columns.Widths[r.columns[col].ID]; ok {
+		width = set
+	}
+	// No glyph of the cells' font is this narrow, so what is cut is out of sight.
+	runes := int(width) / 4
+	if len(s) <= runes {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if n == runes {
+			return s[:i] + "…"
+		}
+		n++
+	}
+	return s
+}
+
 // cellView builds the cell at, of the rows shown.
 func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 	t := c.Theme()
@@ -324,7 +346,7 @@ func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 		at.row += created
 	}
 	value := func() ui.Element {
-		text := ui.Text(c, v.Text)
+		text := ui.Text(c, r.drawn(v.Text, at.col))
 		if v.Null {
 			text = ui.Text(c, "NULL").Italic()
 			if color == t.Text {
