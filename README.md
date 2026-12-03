@@ -242,3 +242,11 @@ A MariaDB server also answers a connection of kind `mysql`, but is dumped with M
 Issues and pull requests are welcome.
 
 The PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite and Redis logos are trademarks of their owners and are used only to tell connections apart. See [internal/app/logos](internal/app/logos/README.md).
+
+## License
+
+PixelRow is released under the [MIT License](LICENSE).
+
+---
+
+Co-authored by [Claude Code](https://claude.com/claude-code), with Claude Fable doing the work.
