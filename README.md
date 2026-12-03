@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <b>English</b> | <a href="README.ja.md">日本語</a>
+</p>
+
+<p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/postgres-dark.svg"><img src="docs/logos/postgres.svg" alt="PostgreSQL" title="PostgreSQL" width="28" height="28"></picture>
   &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mysql-dark.svg"><img src="docs/logos/mysql.svg" alt="MySQL" title="MySQL" width="28" height="28"></picture>
