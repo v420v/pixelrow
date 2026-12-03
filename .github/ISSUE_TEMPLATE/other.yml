@@ -1,0 +1,9 @@
+name: Other
+description: A question, an idea to talk over, or anything that is neither a bug nor a feature
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is it about
+    validations:
+      required: true

@@ -1,0 +1,59 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest steps that show it, with the SQL if a query is part of them.
+      placeholder: |
+        1. Open a table of …
+        2. Click …
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      multiple: true
+      options:
+        - PostgreSQL
+        - MySQL
+        - MariaDB
+        - CockroachDB
+        - SQLite
+        - Redis
+        - Not about a database
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Version of the database server
+      placeholder: PostgreSQL 17.2
+  - type: input
+    id: commit
+    attributes:
+      label: Git commit hash
+      description: The commit of PixelRow you built when it happened, if you have it. `git rev-parse --short HEAD` prints it.
+      placeholder: 3009af1
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: macOS 26.2, Apple silicon
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: How you connect (an SSH tunnel, TLS, a pooler), error messages, and whatever else may matter. Leave out passwords and host names.
