@@ -24,7 +24,9 @@ The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `
 
 ## Rules of this repository
 
-- **No test files.** The repository keeps no `_test.go` files. Check a change with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
+How the code itself is written, its names, comments, errors, goroutines and tests, is in the coding conventions. Read them before writing code: @docs/coding-conventions.md
+
+- **Tests need no database.** The `_test.go` files of the repository run on what they build themselves: `go test ./...`. Check a change against the databases of `compose.yaml` with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
 - **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
