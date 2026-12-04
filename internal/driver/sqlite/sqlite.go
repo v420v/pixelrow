@@ -111,9 +111,9 @@ func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + tabl
 
 func (Driver) Placeholder(int) string { return "?" }
 
-func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+func (Driver) Statements(text string) []driver.Span { return sqltext.SQLite.Statements(text) }
 
-func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+func (Driver) Reads(text string) bool { return sqltext.SQLite.Reads(text) }
 
 // OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // SQLite sorts NULL the other way unless told.

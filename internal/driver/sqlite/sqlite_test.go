@@ -113,6 +113,58 @@ func TestStatements(t *testing.T) {
 	}
 }
 
+func TestReadingAQuery(t *testing.T) {
+	d := Driver{}
+	t.Run("in statements", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			want []string
+		}{
+			{
+				name: "keeps a quote in a name in brackets from hiding the statement after it",
+				sql:  "SELECT 1 AS [a'b]; DELETE FROM t; --'",
+				want: []string{"SELECT 1 AS [a'b]", "DELETE FROM t"},
+			},
+			{
+				name: "keeps a semicolon in a name in brackets in its statement",
+				sql:  "SELECT 1 AS [a;b]",
+				want: []string{"SELECT 1 AS [a;b]"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				var got []string
+				for _, s := range d.Statements(tt.sql) {
+					got = append(got, tt.sql[s.Start:s.End])
+				}
+				if !slices.Equal(got, tt.want) {
+					t.Errorf("got %q want %q", got, tt.want)
+				}
+			})
+		}
+	})
+	t.Run("a page at a time", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			// want is set for a query whose rows are read a page at a time.
+			want bool
+		}{
+			{name: "takes a SELECT with a name in brackets", sql: "SELECT 1 AS [a;b]", want: true},
+			{name: "refuses a statement after a name in brackets that holds a quote", sql: "SELECT 1 AS [a'b]; DELETE FROM t; --'"},
+			{name: "refuses a parameter with parentheses, which may hide a statement", sql: "SELECT $a([); DELETE FROM t; --]"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := d.Reads(tt.sql); got != tt.want {
+					t.Errorf("got %v want %v", got, tt.want)
+				}
+			})
+		}
+	})
+}
+
 func TestDollars(t *testing.T) {
 	t.Run("quote nothing, so a semicolon between two of them ends a statement", func(t *testing.T) {
 		const sql = "SELECT $$ a; b $$"
