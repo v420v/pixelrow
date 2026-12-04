@@ -94,6 +94,8 @@ func New(o Options) *App {
 		onTable:      a.openTable,
 		onDisconnect: a.disconnected,
 		onLanguage:   o.SetLanguage,
+		// A config file that cannot be read leaves no spaces, and the sidebar still has a page to say so on.
+		spaces: spacesOf(nil),
 	}
 	a.jobs = &jobs{update: o.Update}
 	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile}
@@ -104,6 +106,8 @@ func New(o Options) *App {
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
 	a.connections.onSweep, a.connections.canSweep = a.sweep, func() bool { return slices.ContainsFunc(a.bar, a.sweeps) }
+	// Read here and not by the sidebar as it is drawn: a view reads no file, and the first frame is already in the language the file names.
+	a.connections.reload()
 	return a
 }
 

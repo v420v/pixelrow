@@ -144,7 +144,6 @@ func TestSpaces(t *testing.T) {
 	t.Run("in the sidebar", func(t *testing.T) {
 		const width, height = 260, 400
 		s := &connections{
-			loaded:  true,
 			drivers: map[string]driver.Driver{"postgres": testDriver{}},
 			footer:  func(*ui.Context) {},
 			// No tabs are behind this sidebar for its broom to close.
