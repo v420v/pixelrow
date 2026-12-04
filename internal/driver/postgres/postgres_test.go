@@ -108,6 +108,21 @@ func TestStatements(t *testing.T) {
 	}
 }
 
+func TestDollarQuotedStrings(t *testing.T) {
+	d := Driver{}
+	t.Run("are read a page at a time as any other string", func(t *testing.T) {
+		if !d.Reads("SELECT $$a;b$$") {
+			t.Error("a query with a dollar quoted string is not read a page at a time")
+		}
+	})
+	t.Run("keep the semicolons they hold", func(t *testing.T) {
+		const sql = "DO $$ BEGIN a; b; END $$; SELECT 2"
+		if got := d.Statements(sql); len(got) != 2 {
+			t.Errorf("got %d statements in %q, want 2", len(got), sql)
+		}
+	})
+}
+
 func TestPort(t *testing.T) {
 	tests := []struct {
 		name string

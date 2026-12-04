@@ -30,7 +30,8 @@ func TestEditing(t *testing.T) {
 			{name: "refuses an intersect", sql: `SELECT * FROM "public"."users" INTERSECT SELECT * FROM "public"."admins"`},
 			{name: "refuses an except", sql: `SELECT * FROM "public"."users" EXCEPT SELECT * FROM "public"."admins"`},
 			{name: "refuses a query followed by a second statement", sql: `SELECT * FROM "public"."users"; DELETE FROM "public"."users"`},
-			{name: "refuses a query with a dollar quoted string", sql: `SELECT * FROM "public"."users" WHERE name = $$a$$`},
+			{name: "takes a query with a dollar quoted string in its condition", sql: `SELECT * FROM "public"."users" WHERE name = $$a$$`, want: true},
+			{name: "refuses a query with a dollar quoted string left open", sql: `SELECT * FROM "public"."users" WHERE name = $$a`},
 			{name: "refuses an empty query"},
 		}
 		for _, tt := range tests {
