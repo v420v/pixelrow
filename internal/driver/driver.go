@@ -39,6 +39,7 @@ type Driver interface {
 	Reads(text string) bool
 	// OrderBy returns what a query made of SelectAll and tail takes at its end to read its rows in the order of column.
 	// It reports false where tail leaves no room for an order, or the database has none to ask for.
+	// NULL comes after every value, and before them all when descending, wherever the database would put it by itself: it is where the rows read are sorted to.
 	OrderBy(tail, column string, descending bool) (string, bool)
 	// DefaultSchema is the schema a table named without one is looked up in, on a connection to database. It is "" when there is none.
 	DefaultSchema(database string) string
