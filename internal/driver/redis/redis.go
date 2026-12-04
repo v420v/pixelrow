@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
 type Driver struct{}
@@ -86,6 +87,15 @@ func (Driver) SelectAll(schema, table string) string {
 func (Driver) InsertDefaults(string) string { return "" }
 
 func (Driver) Placeholder(int) string { return "" }
+
+// ponytail: commands are told apart as the statements of SQL are, by the semicolon that may end each, which is all parse asks of the editor.
+func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+
+// SHOW KEYS is what reads, as far as the reading of SQL knows the commands of Redis.
+func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+
+// The keys of SHOW KEYS come in the order the server scans them, and no other can be asked for.
+func (Driver) OrderBy(string, string, bool) (string, bool) { return "", false }
 
 type conn struct {
 	ep       endpoint

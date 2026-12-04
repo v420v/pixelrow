@@ -48,6 +48,7 @@ func usersPane(t *testing.T, readOnly bool) *QueryPane {
 	const all = `SELECT * FROM "public"."users"`
 	ran := make(chan struct{}, 1)
 	p := NewQueryPane(
+		testDriver{},
 		func(context.Context) (driver.Conn, error) { return usersConn{}, nil },
 		func(fn func()) { fn(); ran <- struct{}{} },
 	)

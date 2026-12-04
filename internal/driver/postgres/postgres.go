@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
 type Driver struct {
@@ -102,6 +103,14 @@ func (d Driver) SelectAll(schema, table string) string {
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " DEFAULT VALUES" }
 
 func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
+
+func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+
+func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+
+func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
+	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+}
 
 type conn struct {
 	pg *pgconn.PgConn

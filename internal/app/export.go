@@ -376,7 +376,7 @@ func (p *QueryPane) exportRows(r *result) (read func(ctx context.Context, out ro
 		return out.end()
 	}
 	whole := r.stream == nil && !r.stopped && r.total <= len(rows)
-	if whole || !streamable(r.sql) {
+	if whole || !p.reads(r.sql) {
 		return fromMemory, len(rows), r.total
 	}
 	open, sql := p.open, r.sql

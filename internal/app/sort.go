@@ -54,20 +54,12 @@ func (p *QueryPane) ordered(r *result, col int) (sorted, bool) {
 	if p.sorted.suffix != "" {
 		base = strings.TrimSuffix(base, p.sorted.suffix)
 	}
-	// Only a SELECT takes an ORDER BY, which the commands of a database that is not SQL's are not.
-	if !p.table.selects(base) || !strings.HasPrefix(strings.ToUpper(base), "SELECT ") {
+	if !p.table.selects(base) {
 		return sorted{}, false
 	}
-	// A word that only looks like one of these sorts the rows read instead, which breaks nothing.
-	rest := strings.ToLower(strings.TrimPrefix(base, p.table.sql))
-	for _, word := range []string{"order by", "limit", "offset", "fetch", "for ", "--", "/*"} {
-		if strings.Contains(rest, word) {
-			return sorted{}, false
-		}
-	}
-	suffix := " ORDER BY " + p.table.drv.QuoteIdent(r.cols[col].Name)
-	if r.sort.Descending {
-		suffix += " DESC"
+	suffix, ok := p.table.drv.OrderBy(strings.TrimPrefix(base, p.table.sql), r.cols[col].Name, r.sort.Descending)
+	if !ok {
+		return sorted{}, false
 	}
 	return sorted{sql: base + suffix, suffix: suffix, order: r.sort}, true
 }

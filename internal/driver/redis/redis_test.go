@@ -863,3 +863,11 @@ func TestReplies(t *testing.T) {
 		}
 	})
 }
+
+func TestOrdering(t *testing.T) {
+	t.Run("is never asked of the server, which hands out keys in the order it scans them", func(t *testing.T) {
+		if got, ok := (Driver{}).OrderBy("", "key", false); ok || got != "" {
+			t.Errorf("got %q, %v", got, ok)
+		}
+	})
+}

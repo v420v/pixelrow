@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
 // testDriver writes SQL as PostgreSQL does, and opens nothing.
@@ -25,6 +26,17 @@ func (testDriver) InsertDefaults(table string) string {
 }
 func (testDriver) DefaultPort() int            { return 0 }
 func (testDriver) DefaultSchema(string) string { return "public" }
+
+func (testDriver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+func (testDriver) Reads(text string) bool               { return sqltext.Reads(text) }
+func (d testDriver) OrderBy(tail, column string, descending bool) (string, bool) {
+	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+}
+
+// keysDriver is the driver of a database that is not one of SQL, whose rows come in no order that can be asked for.
+type keysDriver struct{ testDriver }
+
+func (keysDriver) OrderBy(string, string, bool) (string, bool) { return "", false }
 
 // text and null are the values of the tables of cases.
 func text(s string) driver.Value { return driver.Value{Text: s} }

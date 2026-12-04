@@ -176,7 +176,7 @@ func TestSorting(t *testing.T) {
 			},
 			{
 				name:  "sorts the rows read when the command is not one of SQL",
-				table: &tableRef{sql: "SHOW KEYS users IN 0", drv: testDriver{}},
+				table: &tableRef{sql: "SHOW KEYS users IN 0", drv: keysDriver{}},
 				sql:   "SHOW KEYS users IN 0",
 			},
 		}
@@ -200,7 +200,7 @@ func TestSorting(t *testing.T) {
 	})
 
 	t.Run("by a click on a header", func(t *testing.T) {
-		p := NewQueryPane(nil, func(fn func()) { fn() })
+		p := NewQueryPane(testDriver{}, nil, func(fn func()) { fn() })
 		r := &result{row: -1, rows: [][]driver.Value{{{Text: "2"}, {Text: "bob"}}, {{Text: "1"}, {Text: "carol"}}, {{Text: "3"}, {Text: "alice"}}}}
 		r.setColumns([]driver.Column{{Name: "id", Kind: driver.KindNumber}, {Name: "name"}})
 		p.result = r

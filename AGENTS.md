@@ -42,7 +42,7 @@ How the code itself is written, its names, comments, errors, goroutines and test
 cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
 internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
-internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it
+internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```

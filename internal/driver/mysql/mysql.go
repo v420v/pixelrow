@@ -21,6 +21,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
 type Driver struct{}
@@ -145,6 +146,14 @@ func (d Driver) SelectAll(schema, table string) string {
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " () VALUES ()" }
 
 func (Driver) Placeholder(int) string { return "?" }
+
+func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+
+func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+
+func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
+	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+}
 
 type conn struct {
 	db *sql.DB
