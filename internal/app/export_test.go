@@ -299,7 +299,7 @@ func TestExporting(t *testing.T) {
 				if tt.open {
 					r.stream = openStream{}
 				}
-				p := &QueryPane{}
+				p := &QueryPane{drv: testDriver{}}
 				read, kept, total := p.exportRows(r)
 				if kept != tt.wantKept || total != tt.wantTotal {
 					t.Errorf("kept %d of %d, want %d of %d", kept, total, tt.wantKept, tt.wantTotal)
@@ -319,7 +319,7 @@ func TestExporting(t *testing.T) {
 		}
 
 		t.Run("stops when it is canceled", func(t *testing.T) {
-			p := &QueryPane{}
+			p := &QueryPane{drv: testDriver{}}
 			read, _, _ := p.exportRows(&result{sql: "SELECT 1", cols: columns("id"), rows: [][]driver.Value{{text("1")}}})
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()

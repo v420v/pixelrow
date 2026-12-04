@@ -26,7 +26,7 @@ type tableRef struct {
 // selects reports whether sql reads rows of the table and of nothing else, so that a row of its result is a row of the table.
 func (t *tableRef) selects(sql string) bool {
 	rest, ok := strings.CutPrefix(strings.TrimSpace(sql), t.sql)
-	if !ok || !streamable(sql) || rest != "" && !isSpace(rest[0]) && rest[0] != ';' {
+	if !ok || !t.drv.Reads(sql) || rest != "" && !isSpace(rest[0]) && rest[0] != ';' {
 		return false
 	}
 	// A word that only looks like one of these makes the result read-only, which loses nothing.

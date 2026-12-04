@@ -33,9 +33,19 @@ type Driver interface {
 	InsertDefaults(table string) string
 	// DefaultPort is the port Open connects to when Config names none.
 	DefaultPort() int
+	// Statements returns where each statement of text is, without what ends it or the space around it.
+	Statements(text string) []Span
+	// Reads reports whether text is a single statement that only reads, so that its rows can be read a page at a time.
+	Reads(text string) bool
+	// OrderBy returns what a query made of SelectAll and tail takes at its end to read its rows in the order of column.
+	// It reports false where tail leaves no room for an order, or the database has none to ask for.
+	OrderBy(tail, column string, descending bool) (string, bool)
 	// DefaultSchema is the schema a table named without one is looked up in, on a connection to database. It is "" when there is none.
 	DefaultSchema(database string) string
 }
+
+// Span is a range of bytes of a text.
+type Span struct{ Start, End int }
 
 // Conn is a single database session.
 // To read the schema while a query is running, open another Conn.

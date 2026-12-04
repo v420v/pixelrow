@@ -363,7 +363,7 @@ func (a *App) openDiagram(conn, schema string) {
 func (a *App) addTab(conn, table, title string) *tab {
 	a.ids++
 	conf, _ := a.connections.conf(conn)
-	pane := NewQueryPane(func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
+	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
 	if a.histories == nil {

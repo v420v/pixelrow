@@ -31,6 +31,8 @@ const (
 
 // QueryPane is a SQL editor with the result of its last run below it.
 type QueryPane struct {
+	// drv reads the text of a query as the pane's database does. It is nil for a connection of a kind the app has no driver for, whose queries fail as they connect.
+	drv driver.Driver
 	// Connection and Address name the database the pane runs on, shown beside the Run button.
 	Connection, Address string
 	// Color marks the pane as its connection's, when it is not the zero color.
@@ -126,10 +128,11 @@ type result struct {
 	id int
 }
 
-func NewQueryPane(open func(ctx context.Context) (driver.Conn, error), update func(fn func())) *QueryPane {
+func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn, error), update func(fn func())) *QueryPane {
 	buf := editor.NewBuffer("")
 	buf.SetLanguage(editor.LanguageNamed("SQL"))
 	p := &QueryPane{
+		drv:       drv,
 		open:      open,
 		update:    update,
 		split:     40,
@@ -344,9 +347,23 @@ func (p *QueryPane) run() {
 		return
 	}
 	sql := p.editor.Buffer.String()
-	if at, ok := statementAt(sql, p.editor.Cursor()); ok {
-		p.start(sql[at.start:at.end], true)
+	if at, ok := statementAt(p.statements(sql), sql, p.editor.Cursor()); ok {
+		p.start(sql[at.Start:at.End], true)
 	}
+}
+
+// statements returns where each statement of sql is.
+// Without a driver to tell, the whole text is one, so that running it says what is wrong with the connection.
+func (p *QueryPane) statements(sql string) []driver.Span {
+	if p.drv == nil {
+		return []driver.Span{{Start: 0, End: len(sql)}}
+	}
+	return p.drv.Statements(sql)
+}
+
+// reads reports whether the rows of sql can be read a page at a time. It is safe from any goroutine.
+func (p *QueryPane) reads(sql string) bool {
+	return p.drv != nil && p.drv.Reads(sql)
 }
 
 func (p *QueryPane) runAll() {
@@ -364,8 +381,9 @@ func (p *QueryPane) markTarget(color ui.Color) {
 	p.marked.version, p.marked.caret, p.marked.selected, p.marked.color = version, caret, selected, color
 	p.editor.TextBackgrounds = nil
 	sql := p.editor.Buffer.String()
-	if at, ok := statementAt(sql, caret); ok && !selected && len(statements(sql)) > 1 {
-		p.editor.TextBackgrounds = []editor.TextBackground{{Start: at.start, End: at.end, Color: color}}
+	all := p.statements(sql)
+	if at, ok := statementAt(all, sql, caret); ok && !selected && len(all) > 1 {
+		p.editor.TextBackgrounds = []editor.TextBackground{{Start: at.Start, End: at.End, Color: color}}
 	}
 }
 
@@ -573,7 +591,7 @@ func (p *QueryPane) read(ctx context.Context, sql string, editable bool) ([]*res
 	if err != nil {
 		return []*result{r}, err
 	}
-	if streamable(sql) {
+	if p.reads(sql) {
 		err := readFirst(res, r)
 		if err == nil && info != nil {
 			r.links = newLinks(info, r.cols)

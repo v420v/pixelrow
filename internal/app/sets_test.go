@@ -9,7 +9,7 @@ import (
 )
 
 func TestResultTabs(t *testing.T) {
-	p := NewQueryPane(nil, func(fn func()) { fn() })
+	p := NewQueryPane(testDriver{}, nil, func(fn func()) { fn() })
 	set := func(column, value string) *result {
 		r := &result{row: -1, rows: [][]driver.Value{{{Text: value}}}}
 		r.setColumns(columns(column))

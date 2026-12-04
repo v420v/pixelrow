@@ -1,0 +1,256 @@
+package sqltext
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestReadingAPageAtATime(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		// want is set for a query whose rows are read a page at a time, and not for one that is refused.
+		want bool
+	}{
+		{name: "takes a SELECT", sql: "SELECT 1", want: true},
+		{name: "takes a statement in lower case that ends in a semicolon", sql: "select 1;", want: true},
+		{name: "takes a statement with space around it", sql: " \n SELECT 1 ; \n", want: true},
+		{name: "takes a TABLE statement", sql: "TABLE customers", want: true},
+		{name: "takes a VALUES statement", sql: "VALUES (1), (2)", want: true},
+		{name: "takes a SHOW command", sql: "SHOW KEYS user:*", want: true},
+		{name: "takes a WITH that only reads", sql: "WITH x AS (SELECT 1) SELECT * FROM x", want: true},
+		{name: "refuses a WITH that deletes", sql: "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d"},
+		{name: "refuses a WITH that inserts", sql: "WITH i AS (INSERT INTO t VALUES (1) RETURNING *) SELECT * FROM i"},
+		{name: "refuses a WITH that updates", sql: "with u as (update t set a = 1 returning *) select * from u"},
+		{name: "refuses a WITH that merges", sql: "WITH m AS (MERGE INTO t USING s ON true WHEN MATCHED THEN DO NOTHING) SELECT 1"},
+		{name: "takes a WITH whose name only starts as a writing word", sql: "WITH updates AS (SELECT 1) SELECT * FROM updates", want: true},
+		{name: "takes a WITH that has a writing word in a string", sql: "WITH x AS (SELECT 'delete') SELECT * FROM x", want: true},
+		{name: "refuses an INSERT", sql: "INSERT INTO t VALUES (1)"},
+		{name: "refuses an UPDATE", sql: "UPDATE t SET a = 1"},
+		{name: "refuses a DELETE", sql: "DELETE FROM t"},
+		{name: "refuses an EXPLAIN", sql: "EXPLAIN SELECT 1"},
+		{name: "refuses two statements", sql: "SELECT 1; SELECT 2"},
+		{name: "refuses a write after a read", sql: "SELECT 1; DELETE FROM t"},
+		{name: "takes a statement with a semicolon in a string", sql: "SELECT 'a;b'", want: true},
+		{name: "takes a statement with a semicolon in a quoted name", sql: `SELECT "a;b" FROM t`, want: true},
+		{name: "takes a statement with a semicolon in a backquoted name", sql: "SELECT `a;b` FROM t", want: true},
+		{name: "refuses a string after the end of the statement", sql: "SELECT 1; 'x'"},
+		{name: "takes a statement with a line comment before it", sql: "-- first\nSELECT 1", want: true},
+		{name: "takes a statement with a line comment after its end", sql: "SELECT 1; -- done", want: true},
+		{name: "takes a statement whose line comment hides another", sql: "SELECT 1 -- ; DELETE FROM t", want: true},
+		{name: "takes a statement with a block comment before it", sql: "/* note */ SELECT 1", want: true},
+		{name: "takes a statement whose block comment hides another", sql: "SELECT 1 /* ; DELETE FROM t */", want: true},
+		{name: "refuses a block comment left open", sql: "SELECT 1 /* open"},
+		{name: "refuses a comment that MySQL runs", sql: "/*! INSERT INTO t VALUES (1) */ SELECT 1"},
+		{name: "refuses a hint that MySQL reads", sql: "/*+ MAX_EXECUTION_TIME(1) */ SELECT 1"},
+		{name: "refuses a string left open", sql: "SELECT 'open"},
+		{name: "refuses a dollar quoted string", sql: "SELECT $$a$$"},
+		{name: "refuses a tagged dollar quoted string", sql: "SELECT $body$a$body$"},
+		{name: "takes a statement with a numbered parameter", sql: "SELECT $1", want: true},
+		{name: "refuses an empty query"},
+		{name: "refuses a query of only space", sql: " \n\t"},
+		{name: "refuses a query of only a comment", sql: "-- nothing"},
+		{name: "refuses a query of only a semicolon", sql: ";"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Reads(tt.sql); got != tt.want {
+				t.Errorf("Reads(%q) = %v, want %v", tt.sql, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStatements(t *testing.T) {
+	t.Run("of a query", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			want []string
+		}{
+			{
+				name: "are none in an empty query",
+			},
+			{
+				name: "are none in a query of only space",
+				sql:  " \n ",
+			},
+			{
+				name: "are none in a query of only semicolons",
+				sql:  ";;",
+			},
+			{
+				name: "are none in a query of only a comment",
+				sql:  "-- nothing",
+			},
+			{
+				name: "are one for a query without a semicolon",
+				sql:  "SELECT 1",
+				want: []string{"SELECT 1"},
+			},
+			{
+				name: "leave out the semicolon that ends one",
+				sql:  "SELECT 1;",
+				want: []string{"SELECT 1"},
+			},
+			{
+				name: "are split at a semicolon",
+				sql:  "SELECT 1; SELECT 2",
+				want: []string{"SELECT 1", "SELECT 2"},
+			},
+			{
+				name: "leave out the space around them",
+				sql:  "  SELECT 1  ;\n\n  SELECT 2  ;  ",
+				want: []string{"SELECT 1", "SELECT 2"},
+			},
+			{
+				name: "keep the lines of one of several lines",
+				sql:  "SELECT 1\nFROM t;\nSELECT 2",
+				want: []string{"SELECT 1\nFROM t", "SELECT 2"},
+			},
+			{
+				name: "are not split at a semicolon in a string",
+				sql:  "SELECT ';'; SELECT 2",
+				want: []string{"SELECT ';'", "SELECT 2"},
+			},
+			{
+				name: "are not split at a semicolon in a quoted name",
+				sql:  `SELECT ";"; SELECT 2`,
+				want: []string{`SELECT ";"`, "SELECT 2"},
+			},
+			{
+				name: "are not split at a semicolon in a backquoted name",
+				sql:  "SELECT `;`; SELECT 2",
+				want: []string{"SELECT `;`", "SELECT 2"},
+			},
+			{
+				name: "are not split at a semicolon in a line comment",
+				sql:  "SELECT 1 -- a; b\n; SELECT 2",
+				want: []string{"SELECT 1 -- a; b", "SELECT 2"},
+			},
+			{
+				name: "are not split at a semicolon in a block comment",
+				sql:  "SELECT /* a; b */ 1; SELECT 2",
+				want: []string{"SELECT /* a; b */ 1", "SELECT 2"},
+			},
+			{
+				name: "keep the comment before them",
+				sql:  "-- first\nSELECT 1",
+				want: []string{"-- first\nSELECT 1"},
+			},
+			{
+				name: "leave out a comment that stands alone between two",
+				sql:  "SELECT 1;\n-- next\n;SELECT 2",
+				want: []string{"SELECT 1", "SELECT 2"},
+			},
+			{
+				name: "are not split inside a dollar quoted body",
+				sql:  "DO $$ BEGIN a; b; END $$; SELECT 2",
+				want: []string{"DO $$ BEGIN a; b; END $$", "SELECT 2"},
+			},
+			{
+				name: "are not split inside a tagged dollar quoted body",
+				sql:  "DO $f$ a; $$ b; $f$; SELECT 2",
+				want: []string{"DO $f$ a; $$ b; $f$", "SELECT 2"},
+			},
+			{
+				name: "are split after a numbered parameter",
+				sql:  "SELECT $1; SELECT $2",
+				want: []string{"SELECT $1", "SELECT $2"},
+			},
+			{
+				name: "are not split after a string left open",
+				sql:  "SELECT 'a; SELECT 2",
+				want: []string{"SELECT 'a; SELECT 2"},
+			},
+			{
+				name: "are not split after a block comment left open",
+				sql:  "SELECT 1 /* a; SELECT 2",
+				want: []string{"SELECT 1 /* a; SELECT 2"},
+			},
+			{
+				name: "are not split after a dollar quoted body left open",
+				sql:  "DO $$ a; b",
+				want: []string{"DO $$ a; b"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				var got []string
+				for _, s := range Statements(tt.sql) {
+					got = append(got, tt.sql[s.Start:s.End])
+				}
+				if !slices.Equal(got, tt.want) {
+					t.Errorf("Statements(%q) = %q, want %q", tt.sql, got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("a dollar quoted string", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			// want is set where the query may hold a dollar quoted string.
+			want bool
+		}{
+			{name: "is not seen in a plain query", sql: "SELECT 1"},
+			{name: "is seen with an empty tag", sql: "SELECT $$a$$", want: true},
+			{name: "is seen with a tag", sql: "DO $body$ BEGIN END $body$", want: true},
+			{name: "is seen with a tag that has an underscore", sql: "SELECT $a_b$x$a_b$", want: true},
+			{name: "is not seen in numbered parameters", sql: "SELECT $1, $2"},
+			{name: "is not seen in a dollar alone", sql: "SELECT '$'"},
+			{name: "is not seen in a dollar at the end", sql: "SELECT $"},
+			{name: "is not seen in an empty query"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := hasDollarQuote(tt.sql); got != tt.want {
+					t.Errorf("hasDollarQuote(%q) = %v, want %v", tt.sql, got, tt.want)
+				}
+			})
+		}
+	})
+}
+
+func TestOrdering(t *testing.T) {
+	tests := []struct {
+		name string
+		// tail is what the query has after the part that reads every row of its table.
+		tail       string
+		descending bool
+		// want is "" where the query takes no order at its end.
+		want string
+	}{
+		{
+			name: "is asked for at the end of a query of the whole table",
+			want: ` ORDER BY "name"`,
+		},
+		{
+			name:       "is asked for from the largest value when descending",
+			descending: true,
+			want:       ` ORDER BY "name" DESC`,
+		},
+		{
+			name: "is asked for after a condition",
+			tail: " WHERE id > 1",
+			want: ` ORDER BY "name"`,
+		},
+		{name: "is not asked for after an order of the user's", tail: " ORDER BY id"},
+		{name: "is not asked for after an order written in lower case", tail: " order by id"},
+		{name: "is not asked for after a limit", tail: " LIMIT 5000"},
+		{name: "is not asked for after an offset", tail: " OFFSET 10"},
+		{name: "is not asked for after a FETCH FIRST", tail: " FETCH FIRST 5 ROWS ONLY"},
+		{name: "is not asked for after a lock on the rows", tail: " FOR UPDATE"},
+		{name: "is not asked for after a comment to the end of the line", tail: " -- every user"},
+		{name: "is not asked for after a comment in a block", tail: " /* every user */"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := OrderBy(tt.tail, `"name"`, tt.descending)
+			if got != tt.want || ok != (tt.want != "") {
+				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			}
+		})
+	}
+}
