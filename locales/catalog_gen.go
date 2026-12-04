@@ -750,13 +750,13 @@ func (msgs Messages) TableQuery() string {
 	return Catalog.Format(msgs.locale, "tableQuery", nil)
 }
 
-// TableQueryTip says "The query these rows were read with"
+// TableQueryTip says "The query that reads these rows"
 // in the language the app shows.
 //
 // The tooltip of the button that shows the query of a table's rows.
 func TableQueryTip() string { return In(i18n.Locale()).TableQueryTip() }
 
-// TableQueryTip says "The query these rows were read with"
+// TableQueryTip says "The query that reads these rows"
 // in the language of msgs.
 //
 // The tooltip of the button that shows the query of a table's rows.
@@ -959,15 +959,15 @@ func (msgs Messages) ResultRowsOrMore(count int) string {
 // ResultStopped says "First {count} rows, reading stopped"
 // in the language the app shows.
 //
-// The status line, when rows of a table were left unread: more than are
-// kept, or after a page that failed.
+// The status line, when rows were left unread: more than are kept, or after
+// a page that failed.
 func ResultStopped(count int) string { return In(i18n.Locale()).ResultStopped(count) }
 
 // ResultStopped says "First {count} rows, reading stopped"
 // in the language of msgs.
 //
-// The status line, when rows of a table were left unread: more than are
-// kept, or after a page that failed.
+// The status line, when rows were left unread: more than are kept, or after
+// a page that failed.
 func (msgs Messages) ResultStopped(count int) string {
 	return Catalog.Format(msgs.locale, "resultStopped", map[string]any{"count": count})
 }
