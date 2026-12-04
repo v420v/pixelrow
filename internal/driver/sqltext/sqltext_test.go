@@ -217,19 +217,13 @@ func TestOrdering(t *testing.T) {
 	tests := []struct {
 		name string
 		// tail is what the query has after the part that reads every row of its table.
-		tail       string
-		descending bool
+		tail string
 		// want is "" where the query takes no order at its end.
 		want string
 	}{
 		{
 			name: "is asked for at the end of a query of the whole table",
 			want: ` ORDER BY "name"`,
-		},
-		{
-			name:       "is asked for from the largest value when descending",
-			descending: true,
-			want:       ` ORDER BY "name" DESC`,
 		},
 		{
 			name: "is asked for after a condition",
@@ -247,7 +241,7 @@ func TestOrdering(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := OrderBy(tt.tail, `"name"`, tt.descending)
+			got, ok := OrderBy(tt.tail, `"name"`)
 			if got != tt.want || ok != (tt.want != "") {
 				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
 			}

@@ -184,9 +184,9 @@ func isNameByte(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
 
-// OrderBy returns what a query takes at its end to read its rows in the order of column, which is written as the query names it.
+// OrderBy returns what a query takes at its end to read its rows in the order of key, which is what follows ORDER BY as the database writes it.
 // tail is what the query has after the part that reads every row of its table, and false is reported where it leaves no room for an order.
-func OrderBy(tail, column string, descending bool) (string, bool) {
+func OrderBy(tail, key string) (string, bool) {
 	// A word that only looks like one of these sorts the rows read instead, which breaks nothing.
 	tail = strings.ToLower(tail)
 	for _, word := range []string{"order by", "limit", "offset", "fetch", "for ", "--", "/*"} {
@@ -194,9 +194,5 @@ func OrderBy(tail, column string, descending bool) (string, bool) {
 			return "", false
 		}
 	}
-	suffix := " ORDER BY " + column
-	if descending {
-		suffix += " DESC"
-	}
-	return suffix, true
+	return " ORDER BY " + key, true
 }

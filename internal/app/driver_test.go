@@ -30,7 +30,11 @@ func (testDriver) DefaultSchema(string) string { return "public" }
 func (testDriver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
 func (testDriver) Reads(text string) bool               { return sqltext.Reads(text) }
 func (d testDriver) OrderBy(tail, column string, descending bool) (string, bool) {
-	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+	key := d.QuoteIdent(column)
+	if descending {
+		key += " DESC"
+	}
+	return sqltext.OrderBy(tail, key)
 }
 
 // keysDriver is the driver of a database that is not one of SQL, whose rows come in no order that can be asked for.

@@ -217,3 +217,29 @@ func TestErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestOrdering(t *testing.T) {
+	tests := []struct {
+		name       string
+		descending bool
+		want       string
+	}{
+		{
+			name: "puts NULL after every value, which MySQL sorts before them",
+			want: " ORDER BY `na``me` IS NULL, `na``me`",
+		},
+		{
+			name:       "puts NULL before every value when descending",
+			descending: true,
+			want:       " ORDER BY `na``me` IS NOT NULL, `na``me` DESC",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := Driver{}.OrderBy("", "na`me", tt.descending)
+			if !ok || got != tt.want {
+				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			}
+		})
+	}
+}

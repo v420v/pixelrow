@@ -288,3 +288,42 @@ func TestErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestOrdering(t *testing.T) {
+	tests := []struct {
+		name string
+		// nullsFirst is set for a database that sorts NULL before every value, as CockroachDB does.
+		nullsFirst bool
+		descending bool
+		want       string
+	}{
+		{
+			name: "leaves NULL where PostgreSQL sorts it, after every value",
+			want: ` ORDER BY "na""me"`,
+		},
+		{
+			name:       "leaves NULL where PostgreSQL sorts it when descending, before every value",
+			descending: true,
+			want:       ` ORDER BY "na""me" DESC`,
+		},
+		{
+			name:       "puts NULL after every value on a database that sorts it before them",
+			nullsFirst: true,
+			want:       ` ORDER BY "na""me" NULLS LAST`,
+		},
+		{
+			name:       "puts NULL before every value when descending on such a database",
+			nullsFirst: true,
+			descending: true,
+			want:       ` ORDER BY "na""me" DESC NULLS FIRST`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := Driver{NullsFirst: tt.nullsFirst}.OrderBy("", `na"me`, tt.descending)
+			if !ok || got != tt.want {
+				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			}
+		})
+	}
+}

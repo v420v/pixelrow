@@ -151,8 +151,15 @@ func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(
 
 func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
 
+// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// MySQL sorts NULL the other way and has no NULLS LAST, so whether the value is NULL is sorted by first.
 func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+	name := d.QuoteIdent(column)
+	key := name + " IS NULL, " + name
+	if descending {
+		key = name + " IS NOT NULL, " + name + " DESC"
+	}
+	return sqltext.OrderBy(tail, key)
 }
 
 type conn struct {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -346,4 +347,63 @@ func TestOpening(t *testing.T) {
 			t.Errorf("the database holds %v, %v", tables, err)
 		}
 	})
+}
+
+// A database of SQLite is a file, so these cases sort the rows of one in a folder of the test.
+func TestOrdering(t *testing.T) {
+	database := filepath.Join(t.TempDir(), "notes.db")
+	db, err := sqlite3.Open(database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(db.Exec("CREATE TABLE notes (stars); INSERT INTO notes VALUES (2), (NULL), (1)"), db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name       string
+		descending bool
+		want       []string
+	}{
+		{
+			name: "puts NULL after every value, which SQLite sorts before them",
+			want: []string{"1", "2", "NULL"},
+		},
+		{
+			name:       "puts NULL before every value when descending",
+			descending: true,
+			want:       []string{"NULL", "2", "1"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			d := Driver{}
+			conn, err := d.Open(ctx, driver.Config{Path: database})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			order, ok := d.OrderBy("", "stars", tt.descending)
+			if !ok {
+				t.Fatal("the query takes no order")
+			}
+			res, err := conn.Query(ctx, d.SelectAll("main", "notes")+order)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for res.NextResultSet() {
+				for res.Next() {
+					if v := res.Row()[0]; v.Null {
+						got = append(got, "NULL")
+					} else {
+						got = append(got, v.Text)
+					}
+				}
+			}
+			if err := res.Close(); err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("got %q, %v\nwant %q", got, err, tt.want)
+			}
+		})
+	}
 }

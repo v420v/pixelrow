@@ -42,7 +42,7 @@ func main() {
 		drivers := map[string]driver.Driver{
 			"postgres": postgres.Driver{},
 			// CockroachDB speaks PostgreSQL's protocol, on a port of its own.
-			"cockroach": postgres.Driver{Port: 26257},
+			"cockroach": postgres.Driver{Port: 26257, NullsFirst: true},
 			"mysql":     mysql.Driver{},
 			"mariadb":   mysql.Driver{},
 			"redis":     redis.Driver{},
