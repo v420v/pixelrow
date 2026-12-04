@@ -28,13 +28,15 @@ type Dialect struct {
 	ExecutableComments bool
 	// BracketNames is set for a database that takes [name] as a quoted name, as SQLite does.
 	BracketNames bool
+	// ParenParameters is set for a database whose parameters may end in parentheses that hold anything but a space, as $name(…) does in SQLite.
+	ParenParameters bool
 }
 
 // PostgreSQL, MySQL and SQLite are the dialects of those databases, and of the ones that write SQL as they do.
 var (
 	PostgreSQL = Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
 	MySQL      = Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true, ExecutableComments: true}
-	SQLite     = Dialect{BracketNames: true}
+	SQLite     = Dialect{BracketNames: true, ParenParameters: true}
 )
 
 // quote returns the character that closes the string or quoted name c opens, and false when c opens none.
@@ -116,6 +118,9 @@ func (d Dialect) Reads(sql string) bool {
 			i = next
 			code.WriteByte(' ')
 			continue
+		// What such parentheses hold is not followed, and leaves the scan unsure.
+		case d.ParenParameters && parenParameter(sql, i) > 0:
+			return false
 		case quoted:
 			end := strings.IndexByte(sql[i+1:], closer)
 			if end < 0 || ended {
@@ -149,10 +154,15 @@ func (d Dialect) Reads(sql string) bool {
 		return true
 	case "with":
 		// A WITH query can hold statements that write.
-		for _, w := range words {
+		for i, w := range words {
 			switch w {
 			case "insert", "update", "delete", "merge":
 				return false
+			// REPLACE writes as INSERT does, and without INTO is the function of that name.
+			case "replace":
+				if i+1 < len(words) && words[i+1] == "into" {
+					return false
+				}
 			}
 		}
 		return true
@@ -224,6 +234,9 @@ func (d Dialect) Statements(sql string) []driver.Span {
 				break
 			}
 			i += n + 4
+		case d.ParenParameters && parenParameter(sql, i) > 0:
+			code = true
+			i = parenParameter(sql, i)
 		case quoted:
 			code = true
 			n := d.closing(sql, i, closer)
@@ -267,6 +280,40 @@ func trim(sql string, s driver.Span) driver.Span {
 }
 
 // isNameByte reports whether c can be part of a name written without quotes. Bytes of other scripts count, as names in them need no quotes.
+// parenParameter returns where the parameter at i ends when it is one with parentheses, and 0 when it is not.
+// The parentheses run to the first ) or space, quotes, brackets and semicolons included.
+func parenParameter(sql string, i int) int {
+	switch sql[i] {
+	case '$':
+		// A dollar inside a name starts no parameter.
+		if i > 0 && isNameByte(sql[i-1]) {
+			return 0
+		}
+	case '@', ':', '#':
+	default:
+		return 0
+	}
+	named := false
+	for j := i + 1; j < len(sql); j++ {
+		switch {
+		case isNameByte(sql[j]):
+			named = true
+		case sql[j] == ':' && strings.HasPrefix(sql[j:], "::"):
+			j++
+		case sql[j] == '(' && named:
+			for j++; j < len(sql) && sql[j] > ' ' && sql[j] != ')'; j++ {
+			}
+			if j < len(sql) && sql[j] == ')' {
+				j++
+			}
+			return j
+		default:
+			return 0
+		}
+	}
+	return 0
+}
+
 func isNameByte(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
