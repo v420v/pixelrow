@@ -37,9 +37,6 @@ func (testDriver) DefaultSchema(string) string { return "public" }
 func (testDriver) Statements(text string) []driver.Span {
 	return sqltext.PostgreSQL.Statements(text)
 }
-func (testDriver) Reads(text string) bool {
-	return sqltext.PostgreSQL.Reads(text)
-}
 
 // keysDriver is the driver of a database that is not one of SQL, which takes no condition, order or page.
 type keysDriver struct{ testDriver }

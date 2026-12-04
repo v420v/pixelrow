@@ -150,25 +150,6 @@ func TestReadingAQuery(t *testing.T) {
 			})
 		}
 	})
-	t.Run("a page at a time", func(t *testing.T) {
-		tests := []struct {
-			name string
-			sql  string
-			// want is set for a query whose rows are read a page at a time.
-			want bool
-		}{
-			{name: "takes a SELECT with a name in brackets", sql: "SELECT 1 AS [a;b]", want: true},
-			{name: "refuses a statement after a name in brackets that holds a quote", sql: "SELECT 1 AS [a'b]; DELETE FROM t; --'"},
-			{name: "refuses a parameter with parentheses, which may hide a statement", sql: "SELECT $a([); DELETE FROM t; --]"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := d.Reads(tt.sql); got != tt.want {
-					t.Errorf("got %v want %v", got, tt.want)
-				}
-			})
-		}
-	})
 }
 
 func TestDollars(t *testing.T) {

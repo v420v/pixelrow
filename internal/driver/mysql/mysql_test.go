@@ -168,26 +168,6 @@ func TestReadingAQuery(t *testing.T) {
 			})
 		}
 	})
-	t.Run("a page at a time", func(t *testing.T) {
-		tests := []struct {
-			name string
-			sql  string
-			// want is set for a query whose rows are read a page at a time.
-			want bool
-		}{
-			{name: "takes a SELECT", sql: "SELECT 1", want: true},
-			{name: "refuses a backslash in a string, which may escape its quote", sql: `SELECT '\'' ; DELETE FROM t -- '`},
-			{name: "refuses a statement that a hash comment does not hide", sql: "SELECT 1 #'\n; DELETE FROM t #'"},
-			{name: "refuses a statement after two dashes with no space, which are minus signs", sql: "SELECT 1 --x; DELETE FROM t"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := d.Reads(tt.sql); got != tt.want {
-					t.Errorf("got %v want %v", got, tt.want)
-				}
-			})
-		}
-	})
 }
 
 func TestColumnKinds(t *testing.T) {

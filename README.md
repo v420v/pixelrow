@@ -35,14 +35,14 @@
 - **Spaces**: keep the connections of each project in a space of their own, with its own tabs and colors, and swipe sideways to go from one to the next.
 - **Search**: narrow the tree down by the name of a connection, a database or a table.
 - **SQL editor**: syntax highlighting, and completion for tables, columns and aliases.
-- **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>, each with a button above the editor too. Rows load as you scroll, and a running query can be cancelled.
+- **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>, each with a button above the editor too. A query runs once and is read to its end: its first thousand rows are shown, with how many it had. A running query can be cancelled.
 - **Several results**: a run of several statements shows the result of each behind a tab of its own.
 - **History**: the queries you ran on a connection since the app started, with what came of each, to put back in the editor. It is kept in memory alone, and gone when the app quits.
 - **Tables**: data, columns, indexes, foreign keys and DDL. The rows are read a hundred at a time as you scroll, sorted by the columns of the primary key. Write a condition after `WHERE` above them, such as `age > 20`, and press <kbd>Enter</kbd> to read only the rows it holds for; the button above it, or <kbd>Cmd</kbd>+<kbd>Enter</kbd>, reads them again. Cells and rows can be edited where the table has a primary key.
 - **Sorting**: a click on the header of a column sorts the rows by it, and another the other way. The rows of a table are sorted by its database, which is asked for them again in that order; the result of a query is sorted as it was read. Either way `NULL` comes after every value, and first going down.
 - **Foreign keys**: in the rows of a table, point at a cell of a foreign key and press the arrow that shows to open the row it refers to.
 - **Value panel**: the whole value of a cell beside the rows, for what one line of the grid cuts short. JSON is laid out and highlighted.
-- **Copy and export**: copy the cells chosen with <kbd>Cmd</kbd>+<kbd>C</kbd> to paste into a spreadsheet, or as CSV or JSON from their menu. Export writes every row of a result to a CSV or JSON file, not only those loaded so far: it runs the query again on a session of its own.
+- **Copy and export**: copy the cells chosen with <kbd>Cmd</kbd>+<kbd>C</kbd> to paste into a spreadsheet, or as CSV or JSON from their menu. Export writes the rows to a CSV or JSON file: every row of a table, under its condition and in its order, read on a session of its own, and the rows shown of the result of a query.
 - **Diagrams**: an entity-relationship diagram of a schema, or of one table and what refers to it.
 - **Dump and SQL files**: dump with `pg_dump`, `mysqldump`, `mariadb-dump` or `sqlite3`, and run a SQL file with `psql`, `mysql`, `mariadb` or `sqlite3`.
 - **SSH tunnels**: reach a database behind a bastion through your own `ssh`.

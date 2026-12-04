@@ -356,8 +356,8 @@ func (p *QueryPane) export(f format) {
 }
 
 // exportRows returns what writes every row of r's query to a rowWriter, counting them in written as it goes.
-// Rows that were not all read are read again by running the query on a session of its own, which leaves the rows shown as they are.
-// A query that cannot be run again, as it may write, gives the rows kept: total is then how many it had, where that is more than kept.
+// The rows of a table that were not all read are read by a query the app writes, on a session of its own, which leaves the rows shown as they are.
+// The result of a query gives the rows kept: total is then how many it had, where that is more than kept.
 func (p *QueryPane) exportRows(r *result) (read func(ctx context.Context, out rowWriter, written *atomic.Int64) error, kept, total int) {
 	cols, rows := r.cols, r.rows
 	fromMemory := func(ctx context.Context, out rowWriter, written *atomic.Int64) error {
@@ -375,17 +375,15 @@ func (p *QueryPane) exportRows(r *result) (read func(ctx context.Context, out ro
 		}
 		return out.end()
 	}
-	whole := r.stream == nil && !r.stopped && r.total <= len(rows)
-	sql := r.sql
-	switch q := r.query; {
-	case q != nil && (r.more || r.stopped):
-		// The rows of a table are asked for as they were, without the page that ends them.
-		all := *q
-		all.Limit, all.Offset = 0, 0
-		sql, _ = p.drv.Select(all)
-	case q != nil, whole, !p.reads(r.sql):
+	// What a query written by hand gave is written as kept: the app runs nothing of the user's a second time.
+	q := r.query
+	if q == nil || !r.more && !r.stopped {
 		return fromMemory, len(rows), r.total
 	}
+	// The rows of a table are asked for as they were, without the page that ends them.
+	all := *q
+	all.Limit, all.Offset = 0, 0
+	sql, _ := p.drv.Select(all)
 	open := p.open
 	return func(ctx context.Context, out rowWriter, written *atomic.Int64) error {
 		conn, err := open(ctx)

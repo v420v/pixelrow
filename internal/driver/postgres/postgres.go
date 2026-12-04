@@ -107,8 +107,6 @@ func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
 
 func (Driver) Statements(text string) []driver.Span { return dialect.Statements(text) }
 
-func (Driver) Reads(text string) bool { return dialect.Reads(text) }
-
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // PostgreSQL puts it there by itself, so only a database that does not is told.
 func (d Driver) Select(q driver.Query) (string, bool) {

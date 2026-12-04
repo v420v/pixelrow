@@ -16,21 +16,13 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// maxRows is how many rows are kept of a result that is read to its end.
-const maxRows = 1000
-
 const (
-	// pageSize is how many rows of a streamed result are read at a time.
-	pageSize = 500
+	// maxRows is how many rows are kept of the result of a query, which is read to its end.
+	maxRows = 1000
 	// tablePage is how many rows of a table are asked for at a time.
 	tablePage = 100
-	// loadAhead is how many rows before the last one loaded the table shows when the next page is read.
-	loadAhead = 100
-	// tableAhead is loadAhead for the rows of a table, whose pages are smaller.
-	tableAhead = 20
-	// idleLimit is how long a streamed result stays open without being read.
-	// An open result holds its locks on the server, so it is not left open for good.
-	idleLimit = 5 * time.Minute
+	// loadAhead is how many rows before the last one read the table shows when the next page is asked for.
+	loadAhead = 20
 )
 
 // QueryPane is a SQL editor with the result of its last run below it.
@@ -90,7 +82,7 @@ type QueryPane struct {
 	runs    int
 	sorted  sorted
 
-	// session is held by the goroutine using conn or a result's stream.
+	// session is held by the goroutine using conn.
 	session sync.Mutex
 	conn    driver.Conn
 	// closing is set when the connection is to be closed once the running query ends.
@@ -116,13 +108,10 @@ type result struct {
 	more bool
 	// pageErr is what stopped a page after the first, whose rows stay as they are.
 	pageErr error
-	// stream is the result still open on the server, while rows remain to read.
-	stream driver.Results
 	// loading is set while the next page is being read.
 	loading bool
-	// stopped is set when the stream was closed before its last row, or the pages of a table given up before its last.
+	// stopped is set when rows of a table were left unread: the pages given up before the last, or more than a result keeps.
 	stopped bool
-	idle    *time.Timer
 
 	table ui.ListState
 	// chosen holds the rows chosen by their place among those shown, and row is the one the keys move from.
@@ -320,11 +309,7 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	r.table.CellMenu = p.cellMenu(c, r, editing)
 	table := ui.Table(c, &r.table, r.columns, r.shown(), func(row, col int) {
 		// The table builds only the rows in view, so building one near the end means the user scrolled there.
-		ahead := loadAhead
-		if r.query != nil {
-			ahead = tableAhead
-		}
-		if col == 0 && row >= r.shown()-ahead {
+		if col == 0 && row >= r.shown()-loadAhead {
 			p.loadMore()
 		}
 		p.cellView(c, r, cell{row, col})
@@ -411,11 +396,6 @@ func (p *QueryPane) statements(sql string) []driver.Span {
 	return p.drv.Statements(sql)
 }
 
-// reads reports whether the rows of sql can be read a page at a time. It is safe from any goroutine.
-func (p *QueryPane) reads(sql string) bool {
-	return p.drv != nil && p.drv.Reads(sql)
-}
-
 func (p *QueryPane) runAll() {
 	p.start(p.editor.Buffer.String())
 }
@@ -480,16 +460,10 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 // begin runs run off the UI thread, holding the session, and shows the results it returns, of which there is at least one.
 // done is then called on the UI thread with the one that shows.
 func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
-	// The rows left unread of the result shown are given up.
-	old, oldCancel := p.detachStream()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
 	go func() {
 		p.session.Lock()
-		if old != nil {
-			oldCancel()
-			old.Close()
-		}
 		rs := run(ctx)
 		p.session.Unlock()
 		p.update(func() {
@@ -510,63 +484,22 @@ func (p *QueryPane) busy() bool {
 	return p.running || p.result != nil && p.result.loading
 }
 
-// settle follows a run or a page read: an open stream waits for the next read, and anything else ends the query.
+// settle follows a run or a page read, which ends the query.
 func (p *QueryPane) settle(r *result) {
-	switch {
-	case p.closing:
+	if p.closing {
 		p.closing = false
 		p.closeConn()
-	case r.stream != nil:
-		r.idle = time.AfterFunc(idleLimit, func() {
-			p.update(func() {
-				if p.result == r && !p.busy() {
-					p.stopStream()
-				}
-			})
-		})
-	default:
-		p.cancelRun()
-		p.cancel = nil
+		return
 	}
+	p.cancelRun()
+	p.cancel = nil
 }
 
+// loadMore asks for the next rows of the table shown, when it may have more.
 func (p *QueryPane) loadMore() {
-	r := p.result
-	if p.running || r == nil || r.loading {
-		return
+	if r := p.result; !p.running && r != nil && !r.loading && r.query != nil && r.more {
+		p.nextPage(r)
 	}
-	if r.query != nil {
-		if r.more {
-			p.nextPage(r)
-		}
-		return
-	}
-	if r.stream == nil {
-		return
-	}
-	r.loading = true
-	r.idle.Stop()
-	res := r.stream
-	go func() {
-		p.session.Lock()
-		var page [][]driver.Value
-		var command string
-		var err error
-		done := readPage(res, &page)
-		if done {
-			command, err = finish(res)
-			p.dropDeadConn(err)
-		}
-		p.session.Unlock()
-		p.update(func() {
-			r.rows = append(r.rows, page...)
-			r.loading = false
-			if done {
-				r.stream, r.command, r.err = nil, command, err
-			}
-			p.settle(r)
-		})
-	}()
 }
 
 // nextPage reads the rows of the table that come after those of r, and puts them at its end.
@@ -598,31 +531,6 @@ func (p *QueryPane) nextPage(r *result) {
 	}()
 }
 
-// detachStream takes the open stream of the result shown, with the cancel of its query, for the caller to close.
-func (p *QueryPane) detachStream() (driver.Results, context.CancelFunc) {
-	r := p.result
-	if r == nil || r.stream == nil {
-		return nil, nil
-	}
-	res, cancel := r.stream, p.cancel
-	r.stream, r.stopped, p.cancel = nil, true, nil
-	r.idle.Stop()
-	return res, cancel
-}
-
-func (p *QueryPane) stopStream() {
-	res, cancel := p.detachStream()
-	if res == nil {
-		return
-	}
-	go func() {
-		p.session.Lock()
-		defer p.session.Unlock()
-		cancel()
-		res.Close()
-	}()
-}
-
 func (p *QueryPane) SetText(sql string) {
 	p.editor.Buffer.Set(sql)
 }
@@ -639,22 +547,15 @@ func (p *QueryPane) Close() {
 }
 
 func (p *QueryPane) closeConn() {
-	res, cancel := p.detachStream()
 	conn := p.conn
 	p.conn = nil
-	if res == nil && conn == nil {
+	if conn == nil {
 		return
 	}
 	go func() {
 		p.session.Lock()
 		defer p.session.Unlock()
-		if res != nil {
-			cancel()
-			res.Close()
-		}
-		if conn != nil {
-			conn.Close()
-		}
+		conn.Close()
 	}()
 }
 
@@ -674,9 +575,7 @@ func (p *QueryPane) execute(ctx context.Context, sql string) []*result {
 	for _, r := range rs {
 		r.elapsed = time.Since(start)
 	}
-	if r.stream == nil {
-		p.dropDeadConn(err)
-	}
+	p.dropDeadConn(err)
 	return rs
 }
 
@@ -767,9 +666,6 @@ func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
 	if err != nil {
 		return []*result{r}, err
 	}
-	if p.reads(sql) {
-		return []*result{r}, readFirst(res, r)
-	}
 	var rs []*result
 	for res.NextResultSet() {
 		r := &result{sql: sql, row: -1}
@@ -789,32 +685,6 @@ func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
 		rs = append(rs, r)
 	}
 	return rs, err
-}
-
-// readFirst reads the first page of a streamable query, and leaves the result open in r.stream when rows remain.
-func readFirst(res driver.Results, r *result) error {
-	if !res.NextResultSet() {
-		return res.Close()
-	}
-	r.setColumns(res.Columns())
-	if !readPage(res, &r.rows) {
-		r.stream = res
-		return nil
-	}
-	var err error
-	r.command, err = finish(res)
-	return err
-}
-
-// readPage appends the next rows of res to rows, and reports whether they were its last.
-func readPage(res driver.Results, rows *[][]driver.Value) (done bool) {
-	for range pageSize {
-		if !res.Next() {
-			return true
-		}
-		*rows = append(*rows, res.Row())
-	}
-	return false
 }
 
 func finish(res driver.Results) (command string, err error) {
@@ -851,7 +721,7 @@ func (r *result) summary() string {
 		}
 	case r.total > len(r.rows):
 		s = locales.ResultShowingFirst(len(r.rows), r.total)
-	case r.stream != nil || r.more:
+	case r.more:
 		s = locales.ResultRowsOrMore(len(r.rows))
 	case r.stopped:
 		s = locales.ResultStopped(len(r.rows))

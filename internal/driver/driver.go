@@ -37,8 +37,6 @@ type Driver interface {
 	DefaultPort() int
 	// Statements returns where each statement of text is, without what ends it or the space around it.
 	Statements(text string) []Span
-	// Reads reports whether text is a single statement that only reads, so that its rows can be read a page at a time.
-	Reads(text string) bool
 	// DefaultSchema is the schema a table named without one is looked up in, on a connection to database. It is "" when there is none.
 	DefaultSchema(database string) string
 }

@@ -109,8 +109,6 @@ func (Driver) Placeholder(int) string { return "?" }
 
 func (Driver) Statements(text string) []driver.Span { return sqltext.SQLite.Statements(text) }
 
-func (Driver) Reads(text string) bool { return sqltext.SQLite.Reads(text) }
-
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // SQLite sorts NULL the other way unless told.
 func (d Driver) Select(q driver.Query) (string, bool) {

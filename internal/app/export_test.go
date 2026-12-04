@@ -25,9 +25,6 @@ func written(f format, headers bool, cols []driver.Column, rows [][]driver.Value
 	return out.String()
 }
 
-// openStream stands for a result whose rows are not all read.
-type openStream struct{ driver.Results }
-
 func TestExporting(t *testing.T) {
 	// field is a case of one value written to a file of fields.
 	type field struct {
@@ -242,70 +239,32 @@ func TestExporting(t *testing.T) {
 		rows := [][]driver.Value{{text("1")}, {text("2")}}
 		tests := []struct {
 			name string
-			// sql is the query of the result, and SELECT 1 when not set.
-			sql string
-			// open is set for a result with rows left on the server.
-			open    bool
-			stopped bool
-			// total is how many rows the query had, where it counted them.
-			total int
-			// again is set where the rows are read by running the query again, which this test does not do.
-			again     bool
+			// total is how many rows the query had, where it had more than were kept.
+			total     int
 			wantKept  int
 			wantTotal int
 		}{
 			{
-				name:     "writes the rows read when every row is read",
+				name:     "writes the rows read when every row was kept",
 				wantKept: 2,
 			},
 			{
-				name:  "runs the query again when rows remain on the server",
-				open:  true,
-				again: true,
-			},
-			{
-				name:    "runs the query again when reading was stopped",
-				stopped: true,
-				again:   true,
-			},
-			{
-				name:      "writes the rows kept of a query that may write, and tells how many it had",
-				sql:       "DELETE FROM t RETURNING *",
+				name:      "writes the rows kept of a query that had more, and tells how many it had",
 				total:     5000,
 				wantKept:  2,
 				wantTotal: 5000,
-			},
-			{
-				name:      "writes the rows kept of several statements, and tells how many they had",
-				sql:       "SELECT 1; SELECT 2",
-				total:     5000,
-				wantKept:  2,
-				wantTotal: 5000,
-			},
-			{
-				name:      "writes the rows of a query that may write when it kept them all",
-				sql:       "DELETE FROM t RETURNING *",
-				total:     2,
-				wantKept:  2,
-				wantTotal: 2,
 			},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				r := &result{sql: tt.sql, cols: columns("id"), rows: rows, stopped: tt.stopped, total: tt.total}
-				if r.sql == "" {
-					r.sql = "SELECT 1"
-				}
-				if tt.open {
-					r.stream = openStream{}
-				}
-				p := &QueryPane{drv: testDriver{}}
+				r := &result{sql: "SELECT 1", cols: columns("id"), rows: rows, total: tt.total}
+				p := &QueryPane{drv: testDriver{}, open: func(context.Context) (driver.Conn, error) {
+					t.Error("the query was run a second time")
+					return nil, errors.New("no session")
+				}}
 				read, kept, total := p.exportRows(r)
 				if kept != tt.wantKept || total != tt.wantTotal {
 					t.Errorf("kept %d of %d, want %d of %d", kept, total, tt.wantKept, tt.wantTotal)
-				}
-				if tt.again {
-					return
 				}
 				var out strings.Builder
 				var n atomic.Int64

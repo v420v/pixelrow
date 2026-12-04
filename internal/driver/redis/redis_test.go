@@ -925,29 +925,3 @@ func TestStatements(t *testing.T) {
 		})
 	}
 }
-
-func TestReadingAPageAtATime(t *testing.T) {
-	tests := []struct {
-		name string
-		text string
-		// want is set for a text whose rows are read a page at a time.
-		want bool
-	}{
-		{name: "reads the keys of SHOW KEYS", text: "SHOW KEYS", want: true},
-		{name: "reads the keys of a pattern in a database", text: "show keys user:* IN 1;", want: true},
-		{name: "refuses a command sent to the server", text: "GET user:1"},
-		{name: "refuses SELECT, which changes the database and reads nothing", text: "SELECT 1"},
-		{name: "refuses SHOW KEYS with a command after it", text: "SHOW KEYS\nGET user:1"},
-		{name: "refuses SHOW KEYS with a quote left open", text: `SHOW KEYS "user`},
-		{name: "refuses SHOW KEYS of a database that is no number", text: "SHOW KEYS user:* IN abc"},
-		{name: "reads the keys of SHOW KEYS after a comment", text: "# every key\nSHOW KEYS", want: true},
-		{name: "refuses an empty text"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).Reads(tt.text); got != tt.want {
-				t.Errorf("got %v want %v", got, tt.want)
-			}
-		})
-	}
-}

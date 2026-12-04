@@ -418,16 +418,10 @@ func (p *QueryPane) commit() {
 	e.err = nil
 	stmts := e.statements(p.table.drv, r.rows)
 
-	// The session is used for the transaction, so the rows left unread are given up, as Run gives them up.
-	old, oldCancel := p.detachStream()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
 	go func() {
 		p.session.Lock()
-		if old != nil {
-			oldCancel()
-			old.Close()
-		}
 		err := p.apply(ctx, stmts)
 		p.dropDeadConn(err)
 		p.session.Unlock()

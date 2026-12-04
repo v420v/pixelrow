@@ -108,12 +108,6 @@ func comment(line string) bool {
 	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, "--")
 }
 
-// Reads reports whether text is SHOW KEYS alone, whose keys the server hands out a page at a time.
-func (Driver) Reads(text string) bool {
-	commands, show, err := parse(text)
-	return err == nil && len(commands) == 1 && show[0] != nil
-}
-
 type conn struct {
 	ep       endpoint
 	readOnly bool

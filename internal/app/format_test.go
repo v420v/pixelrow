@@ -263,7 +263,7 @@ func TestResultSummary(t *testing.T) {
 		},
 		{
 			name:   "puts a plus after the count while rows remain on the server",
-			result: &result{columns: one, rows: rows(500), stream: openStream{}},
+			result: &result{columns: one, rows: rows(500), more: true},
 			want:   "500+ rows · 5 ms",
 		},
 		{

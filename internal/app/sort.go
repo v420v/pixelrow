@@ -42,7 +42,6 @@ func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 		}
 	}
 	// Rows read after these would not be in their order.
-	p.stopStream()
 	r.more, r.stopped = false, r.stopped || r.more
 	r.sortRows(col, r.sort.Descending)
 	c.Invalidate()

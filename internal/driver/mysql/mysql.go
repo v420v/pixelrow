@@ -93,11 +93,6 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 		return nil, wrapErr(ctx, err)
 	}
 	c.maria = strings.Contains(version, "MariaDB")
-	// A result read a page at a time waits between reads, and the server drops a client it cannot write to for this long.
-	if _, err := sc.ExecContext(ctx, "SET SESSION net_write_timeout = 600"); err != nil {
-		c.Close()
-		return nil, wrapErr(ctx, err)
-	}
 	if cfg.ReadOnly {
 		if _, err := sc.ExecContext(ctx, "SET SESSION TRANSACTION READ ONLY"); err != nil {
 			c.Close()
@@ -147,8 +142,6 @@ func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + tabl
 func (Driver) Placeholder(int) string { return "?" }
 
 func (Driver) Statements(text string) []driver.Span { return dialect.Statements(text) }
-
-func (Driver) Reads(text string) bool { return dialect.Reads(text) }
 
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // MySQL sorts NULL the other way and has no NULLS LAST, so whether the value is NULL is sorted by first.

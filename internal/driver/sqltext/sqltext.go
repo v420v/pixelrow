@@ -1,7 +1,8 @@
-// Package sqltext answers what the drivers of the databases that speak SQL are asked about the text of a query.
+// Package sqltext writes and reads the text of a query for the drivers of the databases that speak SQL.
 //
-// ponytail: but for what a Dialect names, one reading for every database, which takes the quotes and comments of them all and is unsure rather than wrong where they differ.
-// Add a field to Dialect when one of them needs a statement read as its database reads it.
+// The text of the user is read only to tell its statements apart, so that the one at the caret can be run alone.
+// Nothing is decided by what a statement does: reading one wrong moves where it is cut, and never makes the app run it again.
+// ponytail: but for what a Dialect names, one reading for every database. Add a field to Dialect when a statement of one of them is cut in the wrong place.
 package sqltext
 
 import (
@@ -15,18 +16,12 @@ import (
 type Dialect struct {
 	// DollarQuotes is set for a database that takes $$…$$ and $tag$…$tag$ as strings, as PostgreSQL does.
 	DollarQuotes bool
-	// NestedComments is set for a database whose block comments hold others, as PostgreSQL's do, so that the first */ may not end one.
-	NestedComments bool
-	// EscapeStrings is set for a database where a backslash escapes a quote in a string written E'…', as in PostgreSQL.
-	EscapeStrings bool
 	// BackslashEscapes is set for a database where a backslash escapes the next character of any string, as in MySQL unless its mode says otherwise.
 	BackslashEscapes bool
 	// HashComments is set for a database where # starts a comment that runs to the end of the line, as in MySQL.
 	HashComments bool
 	// SpacedDashComments is set for a database where -- starts a comment only before a space or the end of a line, as in MySQL, and is two minus signs elsewhere.
 	SpacedDashComments bool
-	// ExecutableComments is set for a database that may run what a comment opened with /*!, /*+ or /*M! holds, as MySQL and MariaDB do, each by its version.
-	ExecutableComments bool
 	// BracketNames is set for a database that takes [name] as a quoted name, as SQLite does.
 	BracketNames bool
 	// ParenParameters is set for a database whose parameters may end in parentheses that hold anything but a space, as $name(…) does in SQLite.
@@ -35,8 +30,8 @@ type Dialect struct {
 
 // PostgreSQL, MySQL and SQLite are the dialects of those databases, and of the ones that write SQL as they do.
 var (
-	PostgreSQL = Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
-	MySQL      = Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true, ExecutableComments: true}
+	PostgreSQL = Dialect{DollarQuotes: true}
+	MySQL      = Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true}
 	SQLite     = Dialect{BracketNames: true, ParenParameters: true}
 )
 
@@ -80,97 +75,6 @@ func (d Dialect) closing(sql string, i int, closer byte) int {
 	return -1
 }
 
-// Reads reports whether sql is a single statement that only reads, so that its rows can be read a page at a time.
-func (d Dialect) Reads(sql string) bool {
-	var code strings.Builder
-	ended := false
-	for i := 0; i < len(sql); {
-		c := sql[i]
-		closer, quoted := d.quote(c)
-		switch {
-		case d.lineComment(sql, i):
-			end := strings.IndexByte(sql[i:], '\n')
-			if end < 0 {
-				end = len(sql) - i
-			}
-			i += end
-			continue
-		case c == '/' && strings.HasPrefix(sql[i:], "/*"):
-			// Whether the server runs what such a comment holds depends on its version, so the scan is unsure of it.
-			if d.ExecutableComments && (strings.HasPrefix(sql[i:], "/*!") || strings.HasPrefix(sql[i:], "/*+") || strings.HasPrefix(sql[i:], "/*M!")) {
-				return false
-			}
-			end := strings.Index(sql[i+2:], "*/")
-			// ponytail: a comment inside a comment is not followed to its end, and leaves the scan unsure. Count them to read such a query a page at a time.
-			if end < 0 || d.NestedComments && strings.Contains(sql[i+2:i+2+end], "/*") {
-				return false
-			}
-			i += 2 + end + 2
-			code.WriteByte(' ')
-			continue
-		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
-			next, quote := dollarQuote(sql, i)
-			if ended || quote && next < 0 {
-				return false
-			}
-			if !quote {
-				next = i + 1
-			}
-			i = next
-			code.WriteByte(' ')
-			continue
-		// What such parentheses hold is not followed, and leaves the scan unsure.
-		case d.ParenParameters && parenParameter(sql, i) > 0:
-			return false
-		case quoted:
-			end := strings.IndexByte(sql[i+1:], closer)
-			if end < 0 || ended {
-				return false
-			}
-			// The quote found may be one a backslash escapes, with the string going on after it.
-			// Whether it does is a mode of the server in MySQL, so the escape is not followed here either.
-			escapes := d.BackslashEscapes && (c == '\'' || c == '"') || d.EscapeStrings && c == '\'' && escapeString(sql, i)
-			if escapes && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
-				return false
-			}
-			i += 1 + end + 1
-			code.WriteByte(' ')
-			continue
-		case c == ';':
-			ended = true
-		case ended && !isSpace(c):
-			return false
-		default:
-			code.WriteByte(lower(c))
-		}
-		i++
-	}
-
-	words := strings.FieldsFunc(code.String(), func(r rune) bool { return r < 'a' || r > 'z' })
-	if len(words) == 0 {
-		return false
-	}
-	switch words[0] {
-	case "select", "table", "values", "show":
-		return true
-	case "with":
-		// A WITH query can hold statements that write.
-		for i, w := range words {
-			switch w {
-			case "insert", "update", "delete", "merge":
-				return false
-			// REPLACE writes as INSERT does, and without INTO is the function of that name.
-			case "replace":
-				if i+1 < len(words) && words[i+1] == "into" {
-					return false
-				}
-			}
-		}
-		return true
-	}
-	return false
-}
-
 // dollarQuote reports whether a dollar-quoted string opens at the dollar at i, and returns where it ends, just past its closing tag, or -1 when it is left open.
 // A tag starts with no digit, which is what tells $tag$ from a parameter such as $1.
 func dollarQuote(sql string, i int) (end int, quote bool) {
@@ -189,19 +93,7 @@ func dollarQuote(sql string, i int) (end int, quote bool) {
 	return j + 1 + n + len(tag), true
 }
 
-// escapeString reports whether the quote at i opens a string written E'…'.
-func escapeString(sql string, i int) bool {
-	return i > 0 && lower(sql[i-1]) == 'e' && (i == 1 || !isNameByte(sql[i-2]))
-}
-
 func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
-
-func lower(c byte) byte {
-	if c >= 'A' && c <= 'Z' {
-		return c + 'a' - 'A'
-	}
-	return c
-}
 
 // Statements returns where each statement of sql is, without the semicolon that ends it or the space around it.
 //
