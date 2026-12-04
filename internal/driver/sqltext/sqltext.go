@@ -18,6 +18,49 @@ type Dialect struct {
 	NestedComments bool
 	// EscapeStrings is set for a database where a backslash escapes a quote in a string written E'…', as in PostgreSQL.
 	EscapeStrings bool
+	// BackslashEscapes is set for a database where a backslash escapes the next character of any string, as in MySQL unless its mode says otherwise.
+	BackslashEscapes bool
+	// HashComments is set for a database where # starts a comment that runs to the end of the line, as in MySQL.
+	HashComments bool
+	// SpacedDashComments is set for a database where -- starts a comment only before a space or the end of a line, as in MySQL, and is two minus signs elsewhere.
+	SpacedDashComments bool
+	// ExecutableComments is set for a database that may run what a comment opened with /*!, /*+ or /*M! holds, as MySQL and MariaDB do, each by its version.
+	ExecutableComments bool
+}
+
+// PostgreSQL and MySQL are the dialects of those databases, and of the ones that write SQL as they do.
+var (
+	PostgreSQL = Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
+	MySQL      = Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true, ExecutableComments: true}
+)
+
+// lineComment reports whether a comment that runs to the end of the line starts at i.
+func (d Dialect) lineComment(sql string, i int) bool {
+	if sql[i] == '#' {
+		return d.HashComments
+	}
+	if !strings.HasPrefix(sql[i:], "--") {
+		return false
+	}
+	// MySQL takes any control character for the space, not only those of isSpace.
+	return !d.SpacedDashComments || i+2 == len(sql) || sql[i+2] <= ' ' || sql[i+2] == 0x7f
+}
+
+// closing returns how far after the quote at i the quote that closes it is, or -1 when it is left open.
+// Escapes are followed where the dialect has them for every string, which the names in backquotes are not.
+func (d Dialect) closing(sql string, i int) int {
+	if !d.BackslashEscapes || sql[i] == '`' {
+		return strings.IndexByte(sql[i+1:], sql[i])
+	}
+	for j := i + 1; j < len(sql); j++ {
+		switch sql[j] {
+		case '\\':
+			j++
+		case sql[i]:
+			return j - i - 1
+		}
+	}
+	return -1
 }
 
 // Reads is Dialect.Reads for the SQL the databases share.
@@ -33,15 +76,18 @@ func (d Dialect) Reads(sql string) bool {
 	for i := 0; i < len(sql); {
 		c := sql[i]
 		switch {
-		case c == '-' && strings.HasPrefix(sql[i:], "--"):
+		case d.lineComment(sql, i):
 			end := strings.IndexByte(sql[i:], '\n')
 			if end < 0 {
 				end = len(sql) - i
 			}
 			i += end
 			continue
-		// MySQL runs what /*! and /*+ comments hold, so they are read as code.
-		case c == '/' && strings.HasPrefix(sql[i:], "/*") && !strings.HasPrefix(sql[i:], "/*!") && !strings.HasPrefix(sql[i:], "/*+"):
+		case c == '/' && strings.HasPrefix(sql[i:], "/*"):
+			// Whether the server runs what such a comment holds depends on its version, so the scan is unsure of it.
+			if d.ExecutableComments && (strings.HasPrefix(sql[i:], "/*!") || strings.HasPrefix(sql[i:], "/*+") || strings.HasPrefix(sql[i:], "/*M!")) {
+				return false
+			}
 			end := strings.Index(sql[i+2:], "*/")
 			// ponytail: a comment inside a comment is not followed to its end, and leaves the scan unsure. Count them to read such a query a page at a time.
 			if end < 0 || d.NestedComments && strings.Contains(sql[i+2:i+2+end], "/*") {
@@ -62,13 +108,14 @@ func (d Dialect) Reads(sql string) bool {
 			code.WriteByte(' ')
 			continue
 		case c == '\'' || c == '"' || c == '`':
-			// Backslash escapes are not followed: where they would matter, the scan ends up unsure rather than wrong.
 			end := strings.IndexByte(sql[i+1:], c)
 			if end < 0 || ended {
 				return false
 			}
 			// The quote found may be one a backslash escapes, with the string going on after it.
-			if d.EscapeStrings && c == '\'' && escapeString(sql, i) && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
+			// Whether it does is a mode of the server in MySQL, so the escape is not followed here either.
+			escapes := d.BackslashEscapes && c != '`' || d.EscapeStrings && c == '\'' && escapeString(sql, i)
+			if escapes && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
 				return false
 			}
 			i += 1 + end + 1
@@ -139,7 +186,8 @@ func lower(c byte) byte {
 // Statements returns where each statement of sql is, without the semicolon that ends it or the space around it.
 //
 // A semicolon ends a statement only outside strings, quoted names, comments and the dollar-quoted bodies of a database that has them.
-// Backslash escapes are not followed, as the two databases disagree on them: where one matters, MySQL gets a statement cut short inside a string, which it refuses rather than runs.
+// A backslash escapes a quote only where the dialect says it does for every string.
+// ponytail: the modes of a MySQL server that turn its escapes off are not known here, and under them a statement after such a quote is not told apart.
 func (d Dialect) Statements(sql string) []driver.Span {
 	var out []driver.Span
 	start, code := 0, false
@@ -153,7 +201,7 @@ func (d Dialect) Statements(sql string) []driver.Span {
 	for i := 0; i < len(sql); {
 		c := sql[i]
 		switch {
-		case c == '-' && strings.HasPrefix(sql[i:], "--"):
+		case d.lineComment(sql, i):
 			n := strings.IndexByte(sql[i:], '\n')
 			if n < 0 {
 				n = len(sql) - i
@@ -168,7 +216,7 @@ func (d Dialect) Statements(sql string) []driver.Span {
 			i += n + 4
 		case c == '\'' || c == '"' || c == '`':
 			code = true
-			n := strings.IndexByte(sql[i+1:], c)
+			n := d.closing(sql, i)
 			if n < 0 {
 				i = len(sql)
 				break

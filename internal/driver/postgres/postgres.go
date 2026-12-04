@@ -29,7 +29,7 @@ type Driver struct {
 var _ driver.Driver = Driver{}
 
 // dialect is what PostgreSQL and CockroachDB write that other databases do not.
-var dialect = sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
+var dialect = sqltext.PostgreSQL
 
 func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
