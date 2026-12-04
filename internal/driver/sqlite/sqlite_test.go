@@ -113,6 +113,24 @@ func TestStatements(t *testing.T) {
 	}
 }
 
+func TestNamesInBrackets(t *testing.T) {
+	const sql = "SELECT 1 AS [a'b]; DELETE FROM t; --'"
+	t.Run("keep a quote they hold from hiding the statement after them", func(t *testing.T) {
+		var got []string
+		for _, s := range (Driver{}).Statements(sql) {
+			got = append(got, sql[s.Start:s.End])
+		}
+		if want := []string{"SELECT 1 AS [a'b]", "DELETE FROM t"}; !slices.Equal(got, want) {
+			t.Errorf("got %q want %q", got, want)
+		}
+	})
+	t.Run("leave a query with a statement after them not read a page at a time", func(t *testing.T) {
+		if (Driver{}).Reads(sql) {
+			t.Error("the query is read a page at a time")
+		}
+	})
+}
+
 func TestDollars(t *testing.T) {
 	t.Run("quote nothing, so a semicolon between two of them ends a statement", func(t *testing.T) {
 		const sql = "SELECT $$ a; b $$"

@@ -26,13 +26,27 @@ type Dialect struct {
 	SpacedDashComments bool
 	// ExecutableComments is set for a database that may run what a comment opened with /*!, /*+ or /*M! holds, as MySQL and MariaDB do, each by its version.
 	ExecutableComments bool
+	// BracketNames is set for a database that takes [name] as a quoted name, as SQLite does.
+	BracketNames bool
 }
 
-// PostgreSQL and MySQL are the dialects of those databases, and of the ones that write SQL as they do.
+// PostgreSQL, MySQL and SQLite are the dialects of those databases, and of the ones that write SQL as they do.
 var (
 	PostgreSQL = Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
 	MySQL      = Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true, ExecutableComments: true}
+	SQLite     = Dialect{BracketNames: true}
 )
+
+// quote returns the character that closes the string or quoted name c opens, and false when c opens none.
+func (d Dialect) quote(c byte) (byte, bool) {
+	switch {
+	case c == '\'' || c == '"' || c == '`':
+		return c, true
+	case c == '[' && d.BracketNames:
+		return ']', true
+	}
+	return 0, false
+}
 
 // lineComment reports whether a comment that runs to the end of the line starts at i.
 func (d Dialect) lineComment(sql string, i int) bool {
@@ -46,28 +60,22 @@ func (d Dialect) lineComment(sql string, i int) bool {
 	return !d.SpacedDashComments || i+2 == len(sql) || sql[i+2] <= ' ' || sql[i+2] == 0x7f
 }
 
-// closing returns how far after the quote at i the quote that closes it is, or -1 when it is left open.
-// Escapes are followed where the dialect has them for every string, which the names in backquotes are not.
-func (d Dialect) closing(sql string, i int) int {
-	if !d.BackslashEscapes || sql[i] == '`' {
-		return strings.IndexByte(sql[i+1:], sql[i])
+// closing returns how far after the quote at i the closer that ends it is, or -1 when it is left open.
+// Escapes are followed where the dialect has them for every string, which the quoted names are not.
+func (d Dialect) closing(sql string, i int, closer byte) int {
+	if !d.BackslashEscapes || sql[i] != '\'' && sql[i] != '"' {
+		return strings.IndexByte(sql[i+1:], closer)
 	}
 	for j := i + 1; j < len(sql); j++ {
 		switch sql[j] {
 		case '\\':
 			j++
-		case sql[i]:
+		case closer:
 			return j - i - 1
 		}
 	}
 	return -1
 }
-
-// Reads is Dialect.Reads for the SQL the databases share.
-func Reads(sql string) bool { return Dialect{}.Reads(sql) }
-
-// Statements is Dialect.Statements for the SQL the databases share.
-func Statements(sql string) []driver.Span { return Dialect{}.Statements(sql) }
 
 // Reads reports whether sql is a single statement that only reads, so that its rows can be read a page at a time.
 func (d Dialect) Reads(sql string) bool {
@@ -75,6 +83,7 @@ func (d Dialect) Reads(sql string) bool {
 	ended := false
 	for i := 0; i < len(sql); {
 		c := sql[i]
+		closer, quoted := d.quote(c)
 		switch {
 		case d.lineComment(sql, i):
 			end := strings.IndexByte(sql[i:], '\n')
@@ -107,14 +116,14 @@ func (d Dialect) Reads(sql string) bool {
 			i = next
 			code.WriteByte(' ')
 			continue
-		case c == '\'' || c == '"' || c == '`':
-			end := strings.IndexByte(sql[i+1:], c)
+		case quoted:
+			end := strings.IndexByte(sql[i+1:], closer)
 			if end < 0 || ended {
 				return false
 			}
 			// The quote found may be one a backslash escapes, with the string going on after it.
 			// Whether it does is a mode of the server in MySQL, so the escape is not followed here either.
-			escapes := d.BackslashEscapes && c != '`' || d.EscapeStrings && c == '\'' && escapeString(sql, i)
+			escapes := d.BackslashEscapes && (c == '\'' || c == '"') || d.EscapeStrings && c == '\'' && escapeString(sql, i)
 			if escapes && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
 				return false
 			}
@@ -200,6 +209,7 @@ func (d Dialect) Statements(sql string) []driver.Span {
 	}
 	for i := 0; i < len(sql); {
 		c := sql[i]
+		closer, quoted := d.quote(c)
 		switch {
 		case d.lineComment(sql, i):
 			n := strings.IndexByte(sql[i:], '\n')
@@ -214,9 +224,9 @@ func (d Dialect) Statements(sql string) []driver.Span {
 				break
 			}
 			i += n + 4
-		case c == '\'' || c == '"' || c == '`':
+		case quoted:
 			code = true
-			n := d.closing(sql, i)
+			n := d.closing(sql, i, closer)
 			if n < 0 {
 				i = len(sql)
 				break
