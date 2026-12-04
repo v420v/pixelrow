@@ -28,10 +28,10 @@ func (testDriver) DefaultPort() int            { return 0 }
 func (testDriver) DefaultSchema(string) string { return "public" }
 
 func (testDriver) Statements(text string) []driver.Span {
-	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Statements(text)
+	return sqltext.PostgreSQL.Statements(text)
 }
 func (testDriver) Reads(text string) bool {
-	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Reads(text)
+	return sqltext.PostgreSQL.Reads(text)
 }
 func (d testDriver) OrderBy(tail, column string, descending bool) (string, bool) {
 	key := d.QuoteIdent(column)

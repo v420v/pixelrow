@@ -29,7 +29,7 @@ type Driver struct{}
 var _ driver.Driver = Driver{}
 
 // dialect is what MySQL and MariaDB write that other databases do not.
-var dialect = sqltext.Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true}
+var dialect = sqltext.MySQL
 
 func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
