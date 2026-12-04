@@ -28,6 +28,9 @@ type Driver struct{}
 
 var _ driver.Driver = Driver{}
 
+// dialect is what MySQL and MariaDB write that other databases do not.
+var dialect = sqltext.Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true}
+
 func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
 		return nil, errors.New("a MySQL connection needs host, the server of its database")
@@ -147,9 +150,9 @@ func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + tabl
 
 func (Driver) Placeholder(int) string { return "?" }
 
-func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+func (Driver) Statements(text string) []driver.Span { return dialect.Statements(text) }
 
-func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+func (Driver) Reads(text string) bool { return dialect.Reads(text) }
 
 // OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // MySQL sorts NULL the other way and has no NULLS LAST, so whether the value is NULL is sorted by first.

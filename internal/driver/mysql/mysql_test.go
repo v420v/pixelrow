@@ -131,6 +131,59 @@ func TestDollars(t *testing.T) {
 	})
 }
 
+func TestReadingAQuery(t *testing.T) {
+	d := Driver{}
+	t.Run("in statements", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			want []string
+		}{
+			{
+				name: "keeps a quote that a backslash escapes in its string",
+				sql:  `SELECT 'it\'s; x'; SELECT 2`,
+				want: []string{`SELECT 'it\'s; x'`, "SELECT 2"},
+			},
+			{
+				name: "passes over a comment that starts with a hash",
+				sql:  "SELECT 1 # a; b\n; SELECT 2",
+				want: []string{"SELECT 1 # a; b", "SELECT 2"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				var got []string
+				for _, s := range d.Statements(tt.sql) {
+					got = append(got, tt.sql[s.Start:s.End])
+				}
+				if !slices.Equal(got, tt.want) {
+					t.Errorf("got %q want %q", got, tt.want)
+				}
+			})
+		}
+	})
+	t.Run("a page at a time", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			// want is set for a query whose rows are read a page at a time.
+			want bool
+		}{
+			{name: "takes a SELECT", sql: "SELECT 1", want: true},
+			{name: "refuses a backslash in a string, which may escape its quote", sql: `SELECT '\'' ; DELETE FROM t -- '`},
+			{name: "refuses a statement that a hash comment does not hide", sql: "SELECT 1 #'\n; DELETE FROM t #'"},
+			{name: "refuses a statement after two dashes with no space, which are minus signs", sql: "SELECT 1 --x; DELETE FROM t"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := d.Reads(tt.sql); got != tt.want {
+					t.Errorf("got %v want %v", got, tt.want)
+				}
+			})
+		}
+	})
+}
+
 func TestColumnKinds(t *testing.T) {
 	tests := []struct {
 		name string

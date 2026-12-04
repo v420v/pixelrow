@@ -8,6 +8,8 @@ import (
 func TestReadingAPageAtATime(t *testing.T) {
 	// postgres is the dialect of PostgreSQL.
 	postgres := Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
+	// mysql is the dialect of MySQL.
+	mysql := Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true}
 	tests := []struct {
 		name string
 		// dialect is that of the database the query is for, and the SQL the databases share when not set.
@@ -68,6 +70,21 @@ func TestReadingAPageAtATime(t *testing.T) {
 		{name: "takes a string of PostgreSQL written with E that has no backslash", dialect: postgres, sql: "SELECT E'a'", want: true},
 		{name: "takes a backslash in a string after a name that ends in e", dialect: postgres, sql: `SELECT name'\d'`, want: true},
 		{name: "takes two dollars as code where the database has no dollar quotes", sql: "SELECT $$a$$", want: true},
+		{name: "refuses a backslash in a string of MySQL, which may escape its quote", dialect: mysql, sql: `SELECT '\'' ; DELETE FROM t -- '`},
+		{name: "refuses a backslash in a double quoted string of MySQL", dialect: mysql, sql: `SELECT "\"" ; DELETE FROM t -- "`},
+		{name: "refuses a backslash in a string of MySQL that escapes nothing", dialect: mysql, sql: `SELECT * FROM t WHERE name LIKE '50\%'`},
+		{name: "takes a backslash in a backquoted name of MySQL", dialect: mysql, sql: "SELECT `a\\b` FROM t", want: true},
+		{name: "takes a string of MySQL with no backslash", dialect: mysql, sql: "SELECT 'it''s'", want: true},
+		{name: "takes a backslash in a string where it escapes nothing", sql: `SELECT * FROM t WHERE name LIKE '50\%'`, want: true},
+		{name: "refuses a statement that a hash comment of MySQL does not hide", dialect: mysql, sql: "SELECT 1 #'\n; DELETE FROM t #'"},
+		{name: "takes a statement whose hash comment of MySQL hides another", dialect: mysql, sql: "SELECT 1 # ; DELETE FROM t", want: true},
+		{name: "takes a statement with a hash comment of MySQL before it", dialect: mysql, sql: "# first\nSELECT 1", want: true},
+		{name: "refuses a statement after a hash where it starts no comment", sql: "SELECT 1 # ; DELETE FROM t"},
+		{name: "refuses a statement after two dashes that MySQL reads as minus signs", dialect: mysql, sql: "SELECT 1 --x; DELETE FROM t"},
+		{name: "takes a string after two dashes that MySQL reads as minus signs", dialect: mysql, sql: "SELECT 1 --'\n; DELETE FROM t --'", want: true},
+		{name: "takes a statement whose dash comment of MySQL hides another", dialect: mysql, sql: "SELECT 1 -- ; DELETE FROM t", want: true},
+		{name: "takes a statement that ends in two dashes of MySQL", dialect: mysql, sql: "SELECT 1 --", want: true},
+		{name: "takes a statement whose dash comment has no space where none is needed", sql: "SELECT 1 --x; DELETE FROM t", want: true},
 		{name: "takes a statement with a numbered parameter", sql: "SELECT $1", want: true},
 		{name: "takes dollars in a string where the database has no dollar quotes", sql: "SELECT '$a$'", want: true},
 		{name: "refuses a statement after two dollars where the database has no dollar quotes", sql: "SELECT $$; DELETE FROM t; SELECT $$"},
@@ -88,6 +105,8 @@ func TestReadingAPageAtATime(t *testing.T) {
 func TestStatements(t *testing.T) {
 	// postgres is the dialect of a database with dollar quoted strings.
 	postgres := Dialect{DollarQuotes: true}
+	// mysql is the dialect of MySQL.
+	mysql := Dialect{BackslashEscapes: true, HashComments: true, SpacedDashComments: true}
 	t.Run("of a query", func(t *testing.T) {
 		tests := []struct {
 			name string
@@ -232,6 +251,46 @@ func TestStatements(t *testing.T) {
 				name: "are not split after a block comment left open",
 				sql:  "SELECT 1 /* a; SELECT 2",
 				want: []string{"SELECT 1 /* a; SELECT 2"},
+			},
+			{
+				name:    "are not split at a semicolon after a quote that a backslash of MySQL escapes",
+				dialect: mysql,
+				sql:     `SELECT 'it\'s; x'; SELECT 2`,
+				want:    []string{`SELECT 'it\'s; x'`, "SELECT 2"},
+			},
+			{
+				name:    "are split after a string of MySQL that ends in an escaped backslash",
+				dialect: mysql,
+				sql:     `SELECT 'a\\'; SELECT 2`,
+				want:    []string{`SELECT 'a\\'`, "SELECT 2"},
+			},
+			{
+				name:    "are split after a backslash in a backquoted name of MySQL",
+				dialect: mysql,
+				sql:     "SELECT `a\\`; SELECT 2",
+				want:    []string{"SELECT `a\\`", "SELECT 2"},
+			},
+			{
+				name: "are split at the quote a backslash comes before where it escapes nothing",
+				sql:  `SELECT 'a\'; SELECT 2`,
+				want: []string{`SELECT 'a\'`, "SELECT 2"},
+			},
+			{
+				name:    "are not split at a semicolon in a hash comment of MySQL",
+				dialect: mysql,
+				sql:     "SELECT 1 # a; b\n; SELECT 2",
+				want:    []string{"SELECT 1 # a; b", "SELECT 2"},
+			},
+			{
+				name: "are split at a semicolon after a hash where it starts no comment",
+				sql:  "SELECT 1 # a; b",
+				want: []string{"SELECT 1 # a", "b"},
+			},
+			{
+				name:    "are split at a semicolon after two dashes that MySQL reads as minus signs",
+				dialect: mysql,
+				sql:     "SELECT 1 --x; SELECT 2",
+				want:    []string{"SELECT 1 --x", "SELECT 2"},
 			},
 			{
 				name:    "are not split after a dollar quoted body left open",
