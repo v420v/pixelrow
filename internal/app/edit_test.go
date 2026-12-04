@@ -8,41 +8,6 @@ import (
 )
 
 func TestEditing(t *testing.T) {
-	t.Run("of the rows a query reads", func(t *testing.T) {
-		ref := &tableRef{schema: "public", table: "users", sql: `SELECT * FROM "public"."users"`, drv: testDriver{}}
-		tests := []struct {
-			name string
-			sql  string
-			// want is set where the rows of the query are rows of the table, and of nothing else.
-			want bool
-		}{
-			{name: "allows the query of the table itself", sql: `SELECT * FROM "public"."users"`, want: true},
-			{name: "allows a query that ends in a semicolon", sql: `SELECT * FROM "public"."users";`, want: true},
-			{name: "allows a query with space around it", sql: "  SELECT * FROM \"public\".\"users\"  \n", want: true},
-			{name: "allows a query with a condition", sql: `SELECT * FROM "public"."users" WHERE id = 1`, want: true},
-			{name: "allows a query with an order on the next line", sql: "SELECT * FROM \"public\".\"users\"\nORDER BY id DESC", want: true},
-			{name: "allows a query with a limit", sql: `SELECT * FROM "public"."users" LIMIT 10`, want: true},
-			{name: "refuses a query of another table", sql: `SELECT * FROM "public"."orders"`},
-			{name: "refuses a query of a table whose name starts the same", sql: `SELECT * FROM "public"."users"_old`},
-			{name: "refuses a query of chosen columns", sql: `SELECT id FROM "public"."users"`},
-			{name: "refuses a join written with a comma", sql: `SELECT * FROM "public"."users", "public"."orders"`},
-			{name: "refuses a union", sql: `SELECT * FROM "public"."users" UNION SELECT * FROM "public"."admins"`},
-			{name: "refuses an intersect", sql: `SELECT * FROM "public"."users" INTERSECT SELECT * FROM "public"."admins"`},
-			{name: "refuses an except", sql: `SELECT * FROM "public"."users" EXCEPT SELECT * FROM "public"."admins"`},
-			{name: "refuses a query followed by a second statement", sql: `SELECT * FROM "public"."users"; DELETE FROM "public"."users"`},
-			{name: "takes a query with a dollar quoted string in its condition", sql: `SELECT * FROM "public"."users" WHERE name = $$a$$`, want: true},
-			{name: "refuses a query with a dollar quoted string left open", sql: `SELECT * FROM "public"."users" WHERE name = $$a`},
-			{name: "refuses an empty query"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := ref.selects(tt.sql); got != tt.want {
-					t.Errorf("selects(%q) = %v, want %v", tt.sql, got, tt.want)
-				}
-			})
-		}
-	})
-
 	t.Run("of a result", func(t *testing.T) {
 		ref := &tableRef{schema: "public", table: "users", drv: testDriver{}}
 		info := func(cols ...driver.ColumnInfo) *driver.TableInfo { return &driver.TableInfo{Columns: cols} }

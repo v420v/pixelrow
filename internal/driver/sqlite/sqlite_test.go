@@ -14,6 +14,12 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
+// selectOf returns the query d reads the rows q asks for with.
+func selectOf(d Driver, q driver.Query) string {
+	sql, _ := d.Select(q)
+	return sql
+}
+
 func TestQuoting(t *testing.T) {
 	t.Run("of a name", func(t *testing.T) {
 		tests := []struct {
@@ -70,12 +76,12 @@ func TestStatements(t *testing.T) {
 	}{
 		{
 			name: "the query of a table reads every row of it",
-			got:  d.SelectAll("main", "notes"),
+			got:  selectOf(d, driver.Query{Schema: "main", Table: "notes"}),
 			want: `SELECT * FROM "main"."notes"`,
 		},
 		{
 			name: "the query of a table quotes the names that need it",
-			got:  d.SelectAll("my db", `a"b`),
+			got:  selectOf(d, driver.Query{Schema: "my db", Table: `a"b`}),
 			want: `SELECT * FROM "my db"."a""b"`,
 		},
 		{
@@ -140,25 +146,6 @@ func TestReadingAQuery(t *testing.T) {
 				}
 				if !slices.Equal(got, tt.want) {
 					t.Errorf("got %q want %q", got, tt.want)
-				}
-			})
-		}
-	})
-	t.Run("a page at a time", func(t *testing.T) {
-		tests := []struct {
-			name string
-			sql  string
-			// want is set for a query whose rows are read a page at a time.
-			want bool
-		}{
-			{name: "takes a SELECT with a name in brackets", sql: "SELECT 1 AS [a;b]", want: true},
-			{name: "refuses a statement after a name in brackets that holds a quote", sql: "SELECT 1 AS [a'b]; DELETE FROM t; --'"},
-			{name: "refuses a parameter with parentheses, which may hide a statement", sql: "SELECT $a([); DELETE FROM t; --]"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := d.Reads(tt.sql); got != tt.want {
-					t.Errorf("got %v want %v", got, tt.want)
 				}
 			})
 		}
@@ -448,11 +435,7 @@ func TestOrdering(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			order, ok := d.OrderBy("", "stars", tt.descending)
-			if !ok {
-				t.Fatal("the query takes no order")
-			}
-			res, err := conn.Query(ctx, d.SelectAll("main", "notes")+order)
+			res, err := conn.Query(ctx, selectOf(d, driver.Query{Schema: "main", Table: "notes", Order: "stars", Descending: tt.descending}))
 			if err != nil {
 				t.Fatal(err)
 			}

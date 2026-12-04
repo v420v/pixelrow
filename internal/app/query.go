@@ -16,17 +16,13 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// maxRows is how many rows are kept of a result that is read to its end.
-const maxRows = 1000
-
 const (
-	// pageSize is how many rows of a streamed result are read at a time.
-	pageSize = 500
-	// loadAhead is how many rows before the last one loaded the table shows when the next page is read.
-	loadAhead = 100
-	// idleLimit is how long a streamed result stays open without being read.
-	// An open result holds its locks on the server, so it is not left open for good.
-	idleLimit = 5 * time.Minute
+	// maxRows is how many rows are kept of the result of a query, which is read to its end.
+	maxRows = 1000
+	// tablePage is how many rows of a table are asked for at a time.
+	tablePage = 100
+	// loadAhead is how many rows before the last one read the table shows when the next page is asked for.
+	loadAhead = 20
 )
 
 // QueryPane is a SQL editor with the result of its last run below it.
@@ -86,7 +82,7 @@ type QueryPane struct {
 	runs    int
 	sorted  sorted
 
-	// session is held by the goroutine using conn or a result's stream.
+	// session is held by the goroutine using conn.
 	session sync.Mutex
 	conn    driver.Conn
 	// closing is set when the connection is to be closed once the running query ends.
@@ -106,13 +102,16 @@ type result struct {
 	elapsed time.Duration
 	err     error
 
-	// stream is the result still open on the server, while rows remain to read.
-	stream driver.Results
+	// query is what was asked of the pane's table to get the rows, with its keys, or nil for the result of a query written by hand.
+	query *driver.Query
+	// more is set while the table may have rows after these, which the next page asks for.
+	more bool
+	// pageErr is what stopped a page after the first, whose rows stay as they are.
+	pageErr error
 	// loading is set while the next page is being read.
 	loading bool
-	// stopped is set when the stream was closed before its last row.
+	// stopped is set when rows of a table were left unread: the pages given up before the last, or more than a result keeps.
 	stopped bool
-	idle    *time.Timer
 
 	table ui.ListState
 	// chosen holds the rows chosen by their place among those shown, and row is the one the keys move from.
@@ -157,14 +156,84 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 	return p
 }
 
+// SetTable makes p the pane of the table t, read under cond, and its editor the field of the condition.
+func (p *QueryPane) SetTable(t *tableRef, cond string) {
+	p.table = t
+	e := p.editor
+	e.Label, e.Placeholder = locales.TableFilter(), locales.TableFilter()
+	e.LineNumbers, e.NoFolding, e.NoActiveLine, e.NoScrollbars, e.FitContent = editor.LineNumbersOff, true, true, true, true
+	// A field of one line has no room for the bars that find a text or go to a line.
+	e.Bindings = append(e.Bindings,
+		editor.Binding{Mods: ui.Cmd, Key: ui.KeyF, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Cmd | ui.Alt, Key: ui.KeyF, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Ctrl, Key: ui.KeyG, Command: editor.NoCommand},
+	)
+	// Enter reads the rows, unless it chooses a completion. Shift+Enter still opens a line, for a long condition.
+	dot := e.OnInput
+	e.OnInput = func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && ev.Mods == 0 && !t.suggesting {
+			p.Reload()
+			return true
+		}
+		return dot(ev)
+	}
+	e.RenderCompletions = func(c *ui.Context, panel ui.Element, m *editor.CompletionMenu) {
+		t.suggesting = true
+		editor.DefaultCompletions(c, panel, m)
+	}
+	p.setCondition(cond)
+}
+
+// setCondition puts cond in the field as the user would write it, and reads the rows under it from the next time on.
+func (p *QueryPane) setCondition(cond string) {
+	p.table.where = cond
+	if cond != "" {
+		cond = "WHERE " + cond
+	}
+	p.editor.Buffer.Set(cond)
+}
+
+// condition returns the condition text holds, which is written after the word WHERE as in a query.
+// The word may be left out.
+func condition(text string) string {
+	text = strings.TrimSpace(text)
+	if len(text) >= 5 && strings.EqualFold(text[:5], "WHERE") && (len(text) == 5 || !isWordByte(text[5])) {
+		text = strings.TrimSpace(text[5:])
+	}
+	return text
+}
+
+// isWordByte reports whether c can be part of a name written without quotes, which the word WHERE ends before.
+func isWordByte(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
 // offer shows the completions for the caret at offset, when they come, unless the text has changed by then.
 func (p *QueryPane) offer(offset int) {
 	if p.Complete == nil {
 		return
 	}
+	// The condition of a table is completed as the end of the query it is of, which names the table its columns are of.
+	lead := ""
+	if t := p.table; t != nil {
+		lead = "SELECT * FROM " + t.drv.QuoteIdent(t.table) + " "
+		if t.schema != "" {
+			lead = "SELECT * FROM " + t.drv.QuoteIdent(t.schema) + "." + t.drv.QuoteIdent(t.table) + " "
+		}
+	}
+	text := p.editor.Buffer.String()
+	// A condition written without its word would have its first name read as another name of the table.
+	if p.table != nil && condition(text) == strings.TrimSpace(text) {
+		lead += "WHERE "
+	}
 	version := p.editor.Buffer.Version()
-	p.Complete(p.editor.Buffer.String(), offset, func(start int, items []editor.Completion) {
+	p.Complete(lead+text, len(lead)+offset, func(start int, items []editor.Completion) {
 		if p.editor.Buffer.Version() == version {
+			// A start below 0 stands for the word at the caret.
+			if start >= 0 {
+				start = max(start-len(lead), 0)
+			}
 			p.editor.ShowCompletions(start, items)
 		}
 	})
@@ -178,20 +247,25 @@ func (p *QueryPane) View(c *ui.Context) {
 			p.offer(at)
 		}
 	}
-	p.markTarget(t.Accent.Alpha(0.09))
-	c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyEnter, p.runAll)
+	if p.table == nil {
+		p.markTarget(t.Accent.Alpha(0.09))
+	}
+	if p.table != nil {
+		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.Reload)
+	} else {
+		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
+		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyEnter, p.runAll)
+	}
 	c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 
 	ui.Column(c).Fill().Children(func() {
-		bar := ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Center)
-		// A faint wash of the connection's color over the whole bar tells where the query runs without shouting it.
-		if p.Color != (ui.Color{}) {
-			bar.Background(p.Color.Alpha(0.08))
-		}
-		bar.Children(func() {
-			primaryIconButton(c, iconRun, locales.QueryRun()).Tooltip(locales.QueryRunTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.run)
-			iconButton(c, iconRunAll, locales.QueryRunAll()).Tooltip(locales.QueryRunAllTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.runAll)
+		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
+			if p.table != nil {
+				primaryIconButton(c, iconReload, locales.TableReload()).Tooltip(locales.TableReloadTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.Reload)
+			} else {
+				primaryIconButton(c, iconRun, locales.QueryRun()).Tooltip(locales.QueryRunTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.run)
+				iconButton(c, iconRunAll, locales.QueryRunAll()).Tooltip(locales.QueryRunAllTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.runAll)
+			}
 			if p.busy() {
 				iconButton(c, iconStop, locales.CommonCancel()).OnClick(p.cancelRun)
 			}
@@ -210,19 +284,78 @@ func (p *QueryPane) View(c *ui.Context) {
 				ui.Text(c, p.Address).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
 			}
 			ui.Spacer(c)
-			p.historyButton(c)
+			// The history holds the queries written by hand, which the tab of a table has none of.
+			if p.table == nil {
+				p.historyButton(c)
+			}
 			if p.Trailing != nil {
 				p.Trailing(c)
 			}
 		})
-		hairline(c)
-		ui.SplitVerticalPercent(c, &p.split, func() {
-			editor.View(c, p.editor).Fill().AutoFocus()
-		}, func() {
-			p.resultView(c)
-		}).Grow(1).FillWidth()
+		if p.table != nil {
+			if p.table.paged {
+				p.filterView(c)
+			}
+			hairline(c)
+			ui.Column(c).Grow(1).FillWidth().Children(func() { p.resultView(c) })
+		} else {
+			hairline(c)
+			ui.SplitVerticalPercent(c, &p.split, func() {
+				editor.View(c, p.editor).Fill().AutoFocus()
+			}, func() {
+				p.resultView(c)
+			}).Grow(1).FillWidth()
+		}
 		hairline(c)
 		p.statusView(c)
+	})
+}
+
+// filterView builds the field of the condition the rows of the pane's table are read under: the pane's editor, so that it colors and completes SQL as the editor of a query does.
+// It is a pill as the address of a browser is, apart from the bar above it.
+func (p *QueryPane) filterView(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).FillWidth().Shrink(0).Padding(t.Space(1), t.Space(3), t.Space(2.5), t.Space(3)).Children(func() {
+		pill := ui.Row(c).Grow(1).MinWidth(0).MinHeight(fieldHeight).Padding(t.Space(1.5), t.Space(3)).AlignItems(ui.Center).Radius(fieldRadius)
+		// A shade of the text in place of a border: deeper under the pointer, and deeper still while the field is typed in.
+		shade := float32(0.06)
+		switch {
+		case p.editor.Focused():
+			shade = 0.12
+		case pill.Hovered():
+			shade = 0.09
+		}
+		// The shade shows through the editor, which would fill itself with the color of the window.
+		theme := editor.DefaultTheme(t)
+		theme.Background = t.Text.Alpha(0)
+		p.editor.Theme = theme
+		// The completions say that they show by being built, in the editor below.
+		p.table.suggesting = false
+		pill.Background(t.Text.Alpha(shade)).Gap(t.Space(2)).Children(func() {
+			editor.View(c, p.editor).Grow(1).MinWidth(0)
+			p.queryButton(c)
+		})
+	})
+}
+
+// queryButton builds the button that shows the whole query the rows on screen were read with, of which the field holds only the condition.
+func (p *QueryPane) queryButton(c *ui.Context) {
+	t := c.Theme()
+	tr := p.table
+	// The rows of a query that failed are of the one before it, and its text is in the error.
+	shown := p.result != nil && p.result.query != nil && p.result.sql != ""
+	b := toggleButton(c, iconCode, locales.TableQuery(), tr.queryOpen).Tooltip(locales.TableQueryTip()).Disabled(!shown).OnClick(func() {
+		if tr.queryOpen = !tr.queryOpen; tr.queryOpen {
+			buf := editor.NewBuffer(p.result.sql)
+			buf.SetLanguage(editor.LanguageNamed("SQL"))
+			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff}
+		}
+	})
+	ui.Popover(c, b, &tr.queryOpen, func() {
+		ui.Row(c).Width(520).Padding(t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Start).Children(func() {
+			editor.View(c, tr.query).Grow(1).MinWidth(0)
+			iconButton(c, iconCopy, locales.TableQueryCopy()).OnClick(func() { c.WriteClipboard(tr.query.Buffer.String()) })
+		})
 	})
 }
 
@@ -320,6 +453,8 @@ func (p *QueryPane) statusView(c *ui.Context) {
 				ui.Spinner(c)
 			}
 			switch {
+			case r.pageErr != nil:
+				ui.Text(c, errorText(r.pageErr)).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
 			case r.edits != nil && r.edits.err != nil:
 				ui.Text(c, errorText(r.edits.err)).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
 			case p.table != nil && r.edits == nil && len(r.columns) > 0:
@@ -343,12 +478,12 @@ func (p *QueryPane) statusView(c *ui.Context) {
 // run executes the selected text, or the statement the caret is in when nothing is selected.
 func (p *QueryPane) run() {
 	if sel := p.editor.Selection(); sel.Start() != sel.End() {
-		p.start(p.editor.Buffer.Slice(sel.Start(), sel.End()), true)
+		p.start(p.editor.Buffer.Slice(sel.Start(), sel.End()))
 		return
 	}
 	sql := p.editor.Buffer.String()
 	if at, ok := statementAt(p.statements(sql), sql, p.editor.Cursor()); ok {
-		p.start(sql[at.Start:at.End], true)
+		p.start(sql[at.Start:at.End])
 	}
 }
 
@@ -361,13 +496,8 @@ func (p *QueryPane) statements(sql string) []driver.Span {
 	return p.drv.Statements(sql)
 }
 
-// reads reports whether the rows of sql can be read a page at a time. It is safe from any goroutine.
-func (p *QueryPane) reads(sql string) bool {
-	return p.drv != nil && p.drv.Reads(sql)
-}
-
 func (p *QueryPane) runAll() {
-	p.start(p.editor.Buffer.String(), true)
+	p.start(p.editor.Buffer.String())
 }
 
 // markTarget tints the statement that run would execute, where the text holds several and it is not plain which.
@@ -387,30 +517,54 @@ func (p *QueryPane) markTarget(color ui.Color) {
 	}
 }
 
-// Run executes sql and shows its result, leaving the editor's text as it is.
-// It is for what the app runs itself, as the rows of a table opened from the tree, which the history leaves out.
-func (p *QueryPane) Run(sql string) { p.start(sql, false) }
-
-// start runs sql as Run does, and keeps it in the history when byHand, as what the user ran from the editor is.
-func (p *QueryPane) start(sql string, byHand bool) {
+// start runs sql, which the user wrote in the editor, shows its results and keeps it in the history.
+func (p *QueryPane) start(sql string) {
 	if p.busy() || p.unsaved() || strings.TrimSpace(sql) == "" {
 		return
 	}
 
-	// The rows left unread of the result shown are given up.
-	old, oldCancel := p.detachStream()
-	ctx, cancel := context.WithCancel(context.Background())
-	p.running, p.cancel = true, cancel
+	at := time.Now()
+	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql) }, func(r *result) { p.record(sql, at, r) })
+}
+
+// Reload reads the rows of the pane's table again from the first, under the condition its field holds and in the order it has.
+// Edits not yet committed would be lost to them, so it waits for those.
+func (p *QueryPane) Reload() {
+	if p.table == nil || p.busy() || p.unsaved() {
+		return
+	}
+	p.table.where = condition(p.editor.Buffer.String())
+	p.loadTable(tablePage, false)
+}
+
+// loadTable reads the first limit rows of the pane's table, in place of those shown, whose columns keep their widths.
+// stay leaves the rows where the user scrolled them to, and they start at the first otherwise.
+func (p *QueryPane) loadTable(limit int, stay bool) {
+	if p.table == nil || p.busy() || p.unsaved() {
+		return
+	}
+	p.sorted.from, p.sorted.stay = p.result, stay
+	t := p.table
+	q := driver.Query{Schema: t.schema, Table: t.table, Where: t.where, Order: t.order, Descending: t.descending, Limit: limit}
 	// Taken here, as the pane's fields belong to the UI thread.
 	editable := !p.ReadOnly
-	at := time.Now()
+	p.begin(func(ctx context.Context) []*result {
+		start := time.Now()
+		r, err := p.readTable(ctx, q, editable)
+		r.err, r.elapsed = err, time.Since(start)
+		p.dropDeadConn(err)
+		return []*result{r}
+	}, func(*result) {})
+}
+
+// begin runs run off the UI thread, holding the session, and shows the results it returns, of which there is at least one.
+// done is then called on the UI thread with the one that shows.
+func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
+	ctx, cancel := context.WithCancel(context.Background())
+	p.running, p.cancel = true, cancel
 	go func() {
 		p.session.Lock()
-		if old != nil {
-			oldCancel()
-			old.Close()
-		}
-		rs := p.execute(ctx, sql, editable)
+		rs := run(ctx)
 		p.session.Unlock()
 		p.update(func() {
 			for _, r := range rs {
@@ -420,10 +574,8 @@ func (p *QueryPane) start(sql string, byHand bool) {
 			// The last shows first: it is where the run ended, and so where what went wrong is said.
 			r := rs[len(rs)-1]
 			p.running, p.results, p.set, p.result = false, rs, len(rs)-1, r
-			if byHand {
-				p.record(sql, at, r)
-			}
-			p.settle(r)
+			done(r)
+			p.settle()
 		})
 	}()
 }
@@ -432,78 +584,50 @@ func (p *QueryPane) busy() bool {
 	return p.running || p.result != nil && p.result.loading
 }
 
-// settle follows a run or a page read: an open stream waits for the next read, and anything else ends the query.
-func (p *QueryPane) settle(r *result) {
-	switch {
-	case p.closing:
+// settle follows a run or a page read, which ends the query.
+func (p *QueryPane) settle() {
+	if p.closing {
 		p.closing = false
 		p.closeConn()
-	case r.stream != nil:
-		r.idle = time.AfterFunc(idleLimit, func() {
-			p.update(func() {
-				if p.result == r && !p.busy() {
-					p.stopStream()
-				}
-			})
-		})
-	default:
-		p.cancelRun()
-		p.cancel = nil
+		return
+	}
+	p.cancelRun()
+	p.cancel = nil
+}
+
+// loadMore asks for the next rows of the table shown, when it may have more.
+func (p *QueryPane) loadMore() {
+	if r := p.result; !p.running && r != nil && !r.loading && r.query != nil && r.more {
+		p.nextPage(r)
 	}
 }
 
-func (p *QueryPane) loadMore() {
-	r := p.result
-	if p.running || r == nil || r.stream == nil || r.loading {
-		return
-	}
-	r.loading = true
-	r.idle.Stop()
-	res := r.stream
+// nextPage reads the rows of the table that come after those of r, and puts them at its end.
+func (p *QueryPane) nextPage(r *result) {
+	q := *r.query
+	q.Limit, q.Offset = tablePage, len(r.rows)
+	sql, _ := p.drv.Select(q)
+	ctx, cancel := context.WithCancel(context.Background())
+	r.loading, p.cancel = true, cancel
 	go func() {
 		p.session.Lock()
-		var page [][]driver.Value
-		var command string
-		var err error
-		done := readPage(res, &page)
-		if done {
-			command, err = finish(res)
-			p.dropDeadConn(err)
+		err := p.connect(ctx)
+		var rows [][]driver.Value
+		if err == nil {
+			_, rows, _, err = p.page(ctx, sql, 0)
 		}
+		p.dropDeadConn(err)
 		p.session.Unlock()
 		p.update(func() {
-			r.rows = append(r.rows, page...)
 			r.loading = false
-			if done {
-				r.stream, r.command, r.err = nil, command, err
+			r.rows = append(r.rows, rows...)
+			r.more = err == nil && len(rows) == tablePage
+			// A page that failed says why in place of the count of the rows read so far, which stay, and no other is asked for.
+			if err != nil {
+				r.pageErr, r.stopped = err, true
 			}
-			p.settle(r)
+			p.settle()
 		})
-	}()
-}
-
-// detachStream takes the open stream of the result shown, with the cancel of its query, for the caller to close.
-func (p *QueryPane) detachStream() (driver.Results, context.CancelFunc) {
-	r := p.result
-	if r == nil || r.stream == nil {
-		return nil, nil
-	}
-	res, cancel := r.stream, p.cancel
-	r.stream, r.stopped, p.cancel = nil, true, nil
-	r.idle.Stop()
-	return res, cancel
-}
-
-func (p *QueryPane) stopStream() {
-	res, cancel := p.detachStream()
-	if res == nil {
-		return
-	}
-	go func() {
-		p.session.Lock()
-		defer p.session.Unlock()
-		cancel()
-		res.Close()
 	}()
 }
 
@@ -523,22 +647,15 @@ func (p *QueryPane) Close() {
 }
 
 func (p *QueryPane) closeConn() {
-	res, cancel := p.detachStream()
 	conn := p.conn
 	p.conn = nil
-	if res == nil && conn == nil {
+	if conn == nil {
 		return
 	}
 	go func() {
 		p.session.Lock()
 		defer p.session.Unlock()
-		if res != nil {
-			cancel()
-			res.Close()
-		}
-		if conn != nil {
-			conn.Close()
-		}
+		conn.Close()
 	}()
 }
 
@@ -550,17 +667,15 @@ func (p *QueryPane) cancelRun() {
 
 // execute returns the result of each statement of sql, and at least one.
 // The error of a run that failed is in the last, and the time of the whole run in each.
-func (p *QueryPane) execute(ctx context.Context, sql string, editable bool) []*result {
+func (p *QueryPane) execute(ctx context.Context, sql string) []*result {
 	start := time.Now()
-	rs, err := p.read(ctx, sql, editable)
+	rs, err := p.read(ctx, sql)
 	r := rs[len(rs)-1]
 	r.err = err
 	for _, r := range rs {
 		r.elapsed = time.Since(start)
 	}
-	if r.stream == nil {
-		p.dropDeadConn(err)
-	}
+	p.dropDeadConn(err)
 	return rs
 }
 
@@ -572,33 +687,83 @@ func (p *QueryPane) dropDeadConn(err error) {
 	}
 }
 
-func (p *QueryPane) read(ctx context.Context, sql string, editable bool) ([]*result, error) {
-	r := &result{sql: sql, row: -1}
-	if p.conn == nil {
-		conn, err := p.open(ctx)
-		if err != nil {
-			return []*result{r}, err
-		}
-		p.conn = conn
+// connect opens the pane's connection where it has none. It runs off the UI thread, holding the session.
+func (p *QueryPane) connect(ctx context.Context) error {
+	if p.conn != nil {
+		return nil
 	}
-	// The table's keys are read before the query, whose open result keeps the session busy.
-	// Without them the result still shows, read-only and with no key to follow.
-	var info *driver.TableInfo
-	if p.table != nil && p.table.selects(sql) {
-		info, _ = p.conn.Describe(ctx, p.table.schema, p.table.table)
+	conn, err := p.open(ctx)
+	p.conn = conn
+	return err
+}
+
+// page runs sql, which the app wrote to read rows of a table, and returns them: all of them, or the first limit unless it is 0.
+// more is set where rows were left unread.
+func (p *QueryPane) page(ctx context.Context, sql string, limit int) (cols []driver.Column, rows [][]driver.Value, more bool, err error) {
+	res, err := p.conn.Query(ctx, sql)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if res.NextResultSet() {
+		cols = res.Columns()
+		for res.Next() {
+			if limit > 0 && len(rows) == limit {
+				more = true
+				break
+			}
+			rows = append(rows, res.Row())
+		}
+	}
+	_, err = finish(res)
+	return cols, rows, more, err
+}
+
+// readTable reads the rows q asks for of the pane's table. It runs off the UI thread, holding the session.
+func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool) (*result, error) {
+	r := &result{row: -1}
+	if err := p.connect(ctx); err != nil {
+		return r, err
+	}
+	// Without the table's keys the rows still show, read-only, with no key to follow and in no order that is settled.
+	info, _ := p.conn.Describe(ctx, q.Schema, q.Table)
+	if info != nil {
+		for _, col := range info.Columns {
+			if col.PrimaryKey {
+				q.Keys = append(q.Keys, col.Name)
+			}
+		}
+	}
+	var paged bool
+	r.sql, paged = p.drv.Select(q)
+	r.query = &q
+	// A database that takes no page is not read past what a result keeps.
+	limit := 0
+	if !paged {
+		limit = maxRows
+	}
+	cols, rows, stopped, err := p.page(ctx, r.sql, limit)
+	if err != nil {
+		return r, err
+	}
+	r.setColumns(cols)
+	r.rows, r.stopped = rows, stopped
+	r.more = paged && len(rows) == q.Limit
+	if info != nil {
+		r.links = newLinks(info, r.cols)
+		if editable {
+			r.edits = newEdits(p.table, info, r.cols)
+		}
+	}
+	return r, nil
+}
+
+func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
+	r := &result{sql: sql, row: -1}
+	if err := p.connect(ctx); err != nil {
+		return []*result{r}, err
 	}
 	res, err := p.conn.Query(ctx, sql)
 	if err != nil {
-		return []*result{r}, err
-	}
-	if p.reads(sql) {
-		err := readFirst(res, r)
-		if err == nil && info != nil {
-			r.links = newLinks(info, r.cols)
-			if editable {
-				r.edits = newEdits(p.table, info, r.cols)
-			}
-		}
 		return []*result{r}, err
 	}
 	var rs []*result
@@ -620,32 +785,6 @@ func (p *QueryPane) read(ctx context.Context, sql string, editable bool) ([]*res
 		rs = append(rs, r)
 	}
 	return rs, err
-}
-
-// readFirst reads the first page of a streamable query, and leaves the result open in r.stream when rows remain.
-func readFirst(res driver.Results, r *result) error {
-	if !res.NextResultSet() {
-		return res.Close()
-	}
-	r.setColumns(res.Columns())
-	if !readPage(res, &r.rows) {
-		r.stream = res
-		return nil
-	}
-	var err error
-	r.command, err = finish(res)
-	return err
-}
-
-// readPage appends the next rows of res to rows, and reports whether they were its last.
-func readPage(res driver.Results, rows *[][]driver.Value) (done bool) {
-	for range pageSize {
-		if !res.Next() {
-			return true
-		}
-		*rows = append(*rows, res.Row())
-	}
-	return false
 }
 
 func finish(res driver.Results) (command string, err error) {
@@ -682,7 +821,7 @@ func (r *result) summary() string {
 		}
 	case r.total > len(r.rows):
 		s = locales.ResultShowingFirst(len(r.rows), r.total)
-	case r.stream != nil:
+	case r.more:
 		s = locales.ResultRowsOrMore(len(r.rows))
 	case r.stopped:
 		s = locales.ResultStopped(len(r.rows))

@@ -93,11 +93,6 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 		return nil, wrapErr(ctx, err)
 	}
 	c.maria = strings.Contains(version, "MariaDB")
-	// A result read a page at a time waits between reads, and the server drops a client it cannot write to for this long.
-	if _, err := sc.ExecContext(ctx, "SET SESSION net_write_timeout = 600"); err != nil {
-		c.Close()
-		return nil, wrapErr(ctx, err)
-	}
 	if cfg.ReadOnly {
 		if _, err := sc.ExecContext(ctx, "SET SESSION TRANSACTION READ ONLY"); err != nil {
 			c.Close()
@@ -142,27 +137,23 @@ func (Driver) QuoteString(s string) string {
 	return "'" + strings.NewReplacer(`\`, `\\`, "'", "''").Replace(s) + "'"
 }
 
-func (d Driver) SelectAll(schema, table string) string {
-	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
-}
-
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " () VALUES ()" }
 
 func (Driver) Placeholder(int) string { return "?" }
 
 func (Driver) Statements(text string) []driver.Span { return dialect.Statements(text) }
 
-func (Driver) Reads(text string) bool { return dialect.Reads(text) }
-
-// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // MySQL sorts NULL the other way and has no NULLS LAST, so whether the value is NULL is sorted by first.
-func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	name := d.QuoteIdent(column)
-	key := name + " IS NULL, " + name
-	if descending {
-		key = name + " IS NOT NULL, " + name + " DESC"
+func (d Driver) Select(q driver.Query) (string, bool) {
+	order := ""
+	if name := d.QuoteIdent(q.Order); q.Order != "" {
+		order = name + " IS NULL, " + name
+		if q.Descending {
+			order = name + " IS NOT NULL, " + name + " DESC"
+		}
 	}
-	return sqltext.OrderBy(tail, key)
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
 }
 
 type conn struct {

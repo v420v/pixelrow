@@ -103,26 +103,23 @@ func (Driver) QuoteString(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
-func (d Driver) SelectAll(schema, table string) string {
-	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
-}
-
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " DEFAULT VALUES" }
 
 func (Driver) Placeholder(int) string { return "?" }
 
 func (Driver) Statements(text string) []driver.Span { return sqltext.SQLite.Statements(text) }
 
-func (Driver) Reads(text string) bool { return sqltext.SQLite.Reads(text) }
-
-// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // SQLite sorts NULL the other way unless told.
-func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	key := d.QuoteIdent(column) + " NULLS LAST"
-	if descending {
-		key = d.QuoteIdent(column) + " DESC NULLS FIRST"
+func (d Driver) Select(q driver.Query) (string, bool) {
+	order := ""
+	if q.Order != "" {
+		order = d.QuoteIdent(q.Order) + " NULLS LAST"
+		if q.Descending {
+			order = d.QuoteIdent(q.Order) + " DESC NULLS FIRST"
+		}
 	}
-	return sqltext.OrderBy(tail, key)
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
 }
 
 type conn struct {

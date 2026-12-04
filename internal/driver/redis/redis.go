@@ -78,8 +78,9 @@ func (Driver) QuoteIdent(name string) string {
 
 func (d Driver) QuoteString(s string) string { return d.QuoteIdent(s) }
 
-func (Driver) SelectAll(schema, table string) string {
-	return "SHOW KEYS " + Driver{}.QuoteIdent(table) + " IN " + strings.TrimPrefix(schema, "db")
+// Select reads the keys that start as the table does: the server scans them in an order of its own, and takes no condition.
+func (Driver) Select(q driver.Query) (string, bool) {
+	return "SHOW KEYS " + Driver{}.QuoteIdent(q.Table) + " IN " + strings.TrimPrefix(q.Schema, "db"), false
 }
 
 // Rows are not edited, so neither of these is asked for.
@@ -106,15 +107,6 @@ func (Driver) Statements(text string) []driver.Span {
 func comment(line string) bool {
 	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, "--")
 }
-
-// Reads reports whether text is SHOW KEYS alone, whose keys the server hands out a page at a time.
-func (Driver) Reads(text string) bool {
-	commands, show, err := parse(text)
-	return err == nil && len(commands) == 1 && show[0] != nil
-}
-
-// The keys of SHOW KEYS come in the order the server scans them, and no other can be asked for.
-func (Driver) OrderBy(string, string, bool) (string, bool) { return "", false }
 
 type conn struct {
 	ep       endpoint

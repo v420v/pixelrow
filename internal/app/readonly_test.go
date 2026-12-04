@@ -45,16 +45,15 @@ func (r *usersRows) Close() error             { return nil }
 // usersPane returns a pane that has read the rows of users over usersConn, on a connection that is read-only or not.
 func usersPane(t *testing.T, readOnly bool) *QueryPane {
 	t.Helper()
-	const all = `SELECT * FROM "public"."users"`
 	ran := make(chan struct{}, 1)
 	p := NewQueryPane(
 		testDriver{},
 		func(context.Context) (driver.Conn, error) { return usersConn{}, nil },
 		func(fn func()) { fn(); ran <- struct{}{} },
 	)
-	p.table = &tableRef{schema: "public", table: "users", sql: all, drv: testDriver{}}
+	p.table = &tableRef{schema: "public", table: "users", drv: testDriver{}, paged: true}
 	p.ReadOnly = readOnly
-	p.Run(all)
+	p.Reload()
 	select {
 	case <-ran:
 	case <-time.After(5 * time.Second):

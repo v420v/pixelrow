@@ -11,6 +11,12 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
+// selectOf returns the query d reads the rows q asks for with.
+func selectOf(d Driver, q driver.Query) string {
+	sql, _ := d.Select(q)
+	return sql
+}
+
 func TestQuoting(t *testing.T) {
 	t.Run("of a name", func(t *testing.T) {
 		tests := []struct {
@@ -70,12 +76,12 @@ func TestStatements(t *testing.T) {
 	}{
 		{
 			name: "the query of a table reads every row of it",
-			got:  d.SelectAll("blog", "posts"),
+			got:  selectOf(d, driver.Query{Schema: "blog", Table: "posts"}),
 			want: "SELECT * FROM `blog`.`posts`",
 		},
 		{
 			name: "the query of a table quotes the names that need it",
-			got:  d.SelectAll("my db", "a`b"),
+			got:  selectOf(d, driver.Query{Schema: "my db", Table: "a`b"}),
 			want: "SELECT * FROM `my db`.`a``b`",
 		},
 		{
@@ -158,26 +164,6 @@ func TestReadingAQuery(t *testing.T) {
 				}
 				if !slices.Equal(got, tt.want) {
 					t.Errorf("got %q want %q", got, tt.want)
-				}
-			})
-		}
-	})
-	t.Run("a page at a time", func(t *testing.T) {
-		tests := []struct {
-			name string
-			sql  string
-			// want is set for a query whose rows are read a page at a time.
-			want bool
-		}{
-			{name: "takes a SELECT", sql: "SELECT 1", want: true},
-			{name: "refuses a backslash in a string, which may escape its quote", sql: `SELECT '\'' ; DELETE FROM t -- '`},
-			{name: "refuses a statement that a hash comment does not hide", sql: "SELECT 1 #'\n; DELETE FROM t #'"},
-			{name: "refuses a statement after two dashes with no space, which are minus signs", sql: "SELECT 1 --x; DELETE FROM t"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := d.Reads(tt.sql); got != tt.want {
-					t.Errorf("got %v want %v", got, tt.want)
 				}
 			})
 		}
@@ -303,9 +289,9 @@ func TestOrdering(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := Driver{}.OrderBy("", "na`me", tt.descending)
-			if !ok || got != tt.want {
-				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			got := selectOf(Driver{}, driver.Query{Schema: "s", Table: "t", Order: "na`me", Descending: tt.descending})
+			if want := "SELECT * FROM `s`.`t`" + tt.want; got != want {
+				t.Errorf("got %q want %q", got, want)
 			}
 		})
 	}

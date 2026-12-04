@@ -10,33 +10,29 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
 )
 
-// tableRef is the table a pane was opened for.
+// tableRef is the table a pane was opened for, and what its rows are read under.
 type tableRef struct {
 	schema, table string
-	// sql reads every row of the table. A query that starts with it can have its result edited.
-	sql string
-	drv driver.Driver
-}
-
-// selects reports whether sql reads rows of the table and of nothing else, so that a row of its result is a row of the table.
-func (t *tableRef) selects(sql string) bool {
-	rest, ok := strings.CutPrefix(strings.TrimSpace(sql), t.sql)
-	if !ok || !t.drv.Reads(sql) || rest != "" && !isSpace(rest[0]) && rest[0] != ';' {
-		return false
-	}
-	// A word that only looks like one of these makes the result read-only, which loses nothing.
-	rest = strings.ToLower(rest)
-	for _, word := range []string{"union", "intersect", "except"} {
-		if strings.Contains(rest, word) {
-			return false
-		}
-	}
-	return true
+	drv           driver.Driver
+	// paged is set where the database takes a condition, an order and a page, as drv.Select reports.
+	paged bool
+	// where is the condition the rows are read under, as the user wrote it after the word WHERE, or "" for every row.
+	// What the field of the condition holds, the pane's editor, becomes it once entered.
+	where string
+	// query shows the query the rows on screen were read with while queryOpen is set, and is made when it opens.
+	query     *editor.State
+	queryOpen bool
+	// suggesting is set while the field shows completions, which take Enter then.
+	suggesting bool
+	// order is the column the database sorts the rows by, or "" for the order of their keys.
+	order      string
+	descending bool
 }
 
 // cell is a place in a result: the row counts the rows read, or those shown, as its use says.
@@ -428,42 +424,33 @@ func (p *QueryPane) commit() {
 	e.err = nil
 	stmts := e.statements(p.table.drv, r.rows)
 
-	// The session is used for the transaction, so the rows left unread are given up, as Run gives them up.
-	old, oldCancel := p.detachStream()
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
 	go func() {
 		p.session.Lock()
-		if old != nil {
-			oldCancel()
-			old.Close()
-		}
 		err := p.apply(ctx, stmts)
 		p.dropDeadConn(err)
 		p.session.Unlock()
 		p.update(func() {
 			p.running = false
 			closing := p.closing
-			p.settle(r)
+			p.settle()
 			if err != nil {
 				e.err = err
 				return
 			}
 			e.reset()
 			if !closing {
-				p.Run(r.sql)
+				// As many rows as were read, left where they are, so that the user is not taken back from where they were.
+				p.loadTable(max(len(r.rows), tablePage), true)
 			}
 		})
 	}()
 }
 
 func (p *QueryPane) apply(ctx context.Context, stmts []statement) error {
-	if p.conn == nil {
-		conn, err := p.open(ctx)
-		if err != nil {
-			return err
-		}
-		p.conn = conn
+	if err := p.connect(ctx); err != nil {
+		return err
 	}
 	if _, err := p.conn.Exec(ctx, "BEGIN"); err != nil {
 		return err

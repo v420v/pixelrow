@@ -1,7 +1,6 @@
 package app
 
 import (
-	"cmp"
 	"reflect"
 	"testing"
 
@@ -102,101 +101,6 @@ func TestSorting(t *testing.T) {
 				t.Error("a row is still chosen by the place it had")
 			}
 		})
-	})
-
-	t.Run("of the rows of a table", func(t *testing.T) {
-		const all = `SELECT * FROM "public"."users"`
-		ref := &tableRef{schema: "public", table: "users", sql: all, drv: testDriver{}}
-		tests := []struct {
-			name string
-			// before is what the pane put at the end of its last query.
-			before string
-			// table is the table the pane shows, and ref when not set.
-			table *tableRef
-			// noTable is set for a pane that shows no table.
-			noTable bool
-			// sql is the query the rows came from, and all when not set.
-			sql string
-			// allRead is set when the table has no more rows to read.
-			allRead    bool
-			edited     bool
-			descending bool
-			// want is "" where the rows read are sorted instead.
-			want string
-		}{
-			{
-				name: "asks the database for the order when the table has more rows to read",
-				want: all + ` ORDER BY "name"`,
-			},
-			{
-				name:       "asks the database for a descending order",
-				sql:        all + ";",
-				descending: true,
-				want:       all + ` ORDER BY "name" DESC`,
-			},
-			{
-				name: "puts the order after the condition of the query",
-				sql:  all + " WHERE id > 1",
-				want: all + ` WHERE id > 1 ORDER BY "name"`,
-			},
-			{
-				name:   "replaces the order it asked for before",
-				before: ` ORDER BY "id" DESC`,
-				sql:    all + ` ORDER BY "id" DESC`,
-				want:   all + ` ORDER BY "name"`,
-			},
-			{
-				name:    "sorts the rows read when all of them are read",
-				allRead: true,
-			},
-			{
-				name:   "sorts the rows read when they have edits another query would lose",
-				edited: true,
-			},
-			{
-				name:    "sorts the rows read when the query is of no table",
-				noTable: true,
-				sql:     "SELECT 1",
-			},
-			{
-				name: "sorts the rows read when the query is of another table",
-				sql:  `SELECT * FROM "public"."orders"`,
-			},
-			{
-				name: "sorts the rows read when the query has an order of the user's",
-				sql:  all + " ORDER BY id",
-			},
-			{
-				name: "sorts the rows read when the query has a limit",
-				sql:  all + " LIMIT 5000",
-			},
-			{
-				name: "sorts the rows read when the query ends in a comment",
-				sql:  all + " -- every user",
-			},
-			{
-				name:  "sorts the rows read when the command is not one of SQL",
-				table: &tableRef{sql: "SHOW KEYS users IN 0", drv: keysDriver{}},
-				sql:   "SHOW KEYS users IN 0",
-			},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				table := tt.table
-				if table == nil && !tt.noTable {
-					table = ref
-				}
-				p := &QueryPane{table: table, sorted: sorted{suffix: tt.before}}
-				r := &result{sql: cmp.Or(tt.sql, all), cols: columns("id", "name"), stopped: !tt.allRead, sort: ui.SortOrder{Column: "1", Descending: tt.descending}}
-				if tt.edited {
-					r.edits = &edits{deleted: map[int]bool{0: true}}
-				}
-				got, ok := p.ordered(r, 1)
-				if got.sql != tt.want || ok != (tt.want != "") {
-					t.Errorf("got %q, %v\nwant %q", got.sql, ok, tt.want)
-				}
-			})
-		}
 	})
 
 	t.Run("by a click on a header", func(t *testing.T) {

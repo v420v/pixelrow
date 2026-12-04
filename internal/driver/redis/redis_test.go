@@ -347,9 +347,9 @@ func TestBrowsingKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := (Driver{}).SelectAll(tt.schema, tt.table)
-			if got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
+			got, paged := (Driver{}).Select(driver.Query{Schema: tt.schema, Table: tt.table, Where: "id > 1", Order: "key", Limit: 100, Offset: 100})
+			if got != tt.want || paged {
+				t.Errorf("got %s, paged %v, want %s", got, paged, tt.want)
 			}
 			_, show, err := parse(got)
 			if err != nil || len(show) != 1 || show[0] == nil || show[0].pattern != tt.wantPattern || show[0].db != tt.wantDB {
@@ -864,14 +864,6 @@ func TestReplies(t *testing.T) {
 	})
 }
 
-func TestOrdering(t *testing.T) {
-	t.Run("is never asked of the server, which hands out keys in the order it scans them", func(t *testing.T) {
-		if got, ok := (Driver{}).OrderBy("", "key", false); ok || got != "" {
-			t.Errorf("got %q, %v", got, ok)
-		}
-	})
-}
-
 func TestStatements(t *testing.T) {
 	tests := []struct {
 		name string
@@ -929,32 +921,6 @@ func TestStatements(t *testing.T) {
 			}
 			if !slices.Equal(got, tt.want) {
 				t.Errorf("got %q want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestReadingAPageAtATime(t *testing.T) {
-	tests := []struct {
-		name string
-		text string
-		// want is set for a text whose rows are read a page at a time.
-		want bool
-	}{
-		{name: "reads the keys of SHOW KEYS", text: "SHOW KEYS", want: true},
-		{name: "reads the keys of a pattern in a database", text: "show keys user:* IN 1;", want: true},
-		{name: "refuses a command sent to the server", text: "GET user:1"},
-		{name: "refuses SELECT, which changes the database and reads nothing", text: "SELECT 1"},
-		{name: "refuses SHOW KEYS with a command after it", text: "SHOW KEYS\nGET user:1"},
-		{name: "refuses SHOW KEYS with a quote left open", text: `SHOW KEYS "user`},
-		{name: "refuses SHOW KEYS of a database that is no number", text: "SHOW KEYS user:* IN abc"},
-		{name: "reads the keys of SHOW KEYS after a comment", text: "# every key\nSHOW KEYS", want: true},
-		{name: "refuses an empty text"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).Reads(tt.text); got != tt.want {
-				t.Errorf("got %v want %v", got, tt.want)
 			}
 		})
 	}
