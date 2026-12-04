@@ -6,8 +6,8 @@ import (
 )
 
 func TestReadingAPageAtATime(t *testing.T) {
-	// postgres is the dialect of a database with dollar quoted strings.
-	postgres := Dialect{DollarQuotes: true}
+	// postgres is the dialect of PostgreSQL.
+	postgres := Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
 	tests := []struct {
 		name string
 		// dialect is that of the database the query is for, and the SQL the databases share when not set.
@@ -58,6 +58,16 @@ func TestReadingAPageAtATime(t *testing.T) {
 		{name: "refuses a block of code in a dollar quoted body", dialect: postgres, sql: "DO $$ BEGIN DELETE FROM t; END $$"},
 		{name: "refuses what a tag that starts with a digit seems to quote", dialect: postgres, sql: "SELECT $1$; DELETE FROM t; SELECT $1$"},
 		{name: "takes a numbered parameter of PostgreSQL", dialect: postgres, sql: "SELECT $1", want: true},
+		{name: "refuses a statement after a name that ends in dollars", dialect: postgres, sql: "SELECT a$$; DELETE FROM t; SELECT b$$"},
+		{name: "refuses a comment in a comment of PostgreSQL, which may hide where it ends", dialect: postgres, sql: "SELECT 1 /* /* */ $$ */ ; DELETE FROM t --$$"},
+		{name: "refuses a comment in a comment of PostgreSQL before a string", dialect: postgres, sql: "SELECT 1 /* /* */ ' */ ; DELETE FROM t --'"},
+		{name: "takes a comment in a comment where the first end is the end", sql: "SELECT 1 /* /* */", want: true},
+		{name: "refuses a backslash in a string of PostgreSQL written with E, which may escape its quote", dialect: postgres, sql: `SELECT E'\'' ; DELETE FROM t --'`},
+		{name: "refuses a backslash in such a string before a dollar quoted string", dialect: postgres, sql: `SELECT E'\'$$' ; DELETE FROM t --$$`},
+		{name: "takes a backslash in a plain string of PostgreSQL", dialect: postgres, sql: `SELECT * FROM t WHERE name ~ '\d+'`, want: true},
+		{name: "takes a string of PostgreSQL written with E that has no backslash", dialect: postgres, sql: "SELECT E'a'", want: true},
+		{name: "takes a backslash in a string after a name that ends in e", dialect: postgres, sql: `SELECT name'\d'`, want: true},
+		{name: "takes two dollars as code where the database has no dollar quotes", sql: "SELECT $$a$$", want: true},
 		{name: "takes a statement with a numbered parameter", sql: "SELECT $1", want: true},
 		{name: "takes dollars in a string where the database has no dollar quotes", sql: "SELECT '$a$'", want: true},
 		{name: "refuses a statement after two dollars where the database has no dollar quotes", sql: "SELECT $$; DELETE FROM t; SELECT $$"},

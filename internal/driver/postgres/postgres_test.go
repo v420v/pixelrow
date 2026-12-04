@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -108,17 +109,49 @@ func TestStatements(t *testing.T) {
 	}
 }
 
-func TestDollarQuotedStrings(t *testing.T) {
+func TestReadingAQuery(t *testing.T) {
 	d := Driver{}
-	t.Run("are read a page at a time as any other string", func(t *testing.T) {
-		if !d.Reads("SELECT $$a;b$$") {
-			t.Error("a query with a dollar quoted string is not read a page at a time")
+	t.Run("in statements", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			want []string
+		}{
+			{
+				name: "keeps the semicolons of a dollar quoted body in its statement",
+				sql:  "DO $$ BEGIN a; b; END $$; SELECT 2",
+				want: []string{"DO $$ BEGIN a; b; END $$", "SELECT 2"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				var got []string
+				for _, s := range d.Statements(tt.sql) {
+					got = append(got, tt.sql[s.Start:s.End])
+				}
+				if !slices.Equal(got, tt.want) {
+					t.Errorf("got %q want %q", got, tt.want)
+				}
+			})
 		}
 	})
-	t.Run("keep the semicolons they hold", func(t *testing.T) {
-		const sql = "DO $$ BEGIN a; b; END $$; SELECT 2"
-		if got := d.Statements(sql); len(got) != 2 {
-			t.Errorf("got %d statements in %q, want 2", len(got), sql)
+	t.Run("a page at a time", func(t *testing.T) {
+		tests := []struct {
+			name string
+			sql  string
+			// want is set for a query whose rows are read a page at a time.
+			want bool
+		}{
+			{name: "takes a dollar quoted string as any other", sql: "SELECT $$a;b$$", want: true},
+			{name: "refuses a comment in a comment", sql: "SELECT 1 /* /* */ ' */ ; DELETE FROM t --'"},
+			{name: "refuses a backslash in a string written with E", sql: `SELECT E'\'' ; DELETE FROM t --'`},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := d.Reads(tt.sql); got != tt.want {
+					t.Errorf("got %v want %v", got, tt.want)
+				}
+			})
 		}
 	})
 }

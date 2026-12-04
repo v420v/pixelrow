@@ -14,6 +14,10 @@ import (
 type Dialect struct {
 	// DollarQuotes is set for a database that takes $$…$$ and $tag$…$tag$ as strings, as PostgreSQL does.
 	DollarQuotes bool
+	// NestedComments is set for a database whose block comments hold others, as PostgreSQL's do, so that the first */ may not end one.
+	NestedComments bool
+	// EscapeStrings is set for a database where a backslash escapes a quote in a string written E'…', as in PostgreSQL.
+	EscapeStrings bool
 }
 
 // Reads is Dialect.Reads for the SQL the databases share.
@@ -39,27 +43,32 @@ func (d Dialect) Reads(sql string) bool {
 		// MySQL runs what /*! and /*+ comments hold, so they are read as code.
 		case c == '/' && strings.HasPrefix(sql[i:], "/*") && !strings.HasPrefix(sql[i:], "/*!") && !strings.HasPrefix(sql[i:], "/*+"):
 			end := strings.Index(sql[i+2:], "*/")
-			if end < 0 {
+			// ponytail: a comment inside a comment is not followed to its end, and leaves the scan unsure. Count them to read such a query a page at a time.
+			if end < 0 || d.NestedComments && strings.Contains(sql[i+2:i+2+end], "/*") {
 				return false
 			}
 			i += 2 + end + 2
 			code.WriteByte(' ')
 			continue
 		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
-			end, quote := dollarQuote(sql, i)
-			if ended || quote && end < 0 {
+			next, quote := dollarQuote(sql, i)
+			if ended || quote && next < 0 {
 				return false
 			}
 			if !quote {
-				end = i + 1
+				next = i + 1
 			}
-			i = end
+			i = next
 			code.WriteByte(' ')
 			continue
 		case c == '\'' || c == '"' || c == '`':
 			// Backslash escapes are not followed: where they would matter, the scan ends up unsure rather than wrong.
 			end := strings.IndexByte(sql[i+1:], c)
 			if end < 0 || ended {
+				return false
+			}
+			// The quote found may be one a backslash escapes, with the string going on after it.
+			if d.EscapeStrings && c == '\'' && escapeString(sql, i) && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
 				return false
 			}
 			i += 1 + end + 1
@@ -113,6 +122,11 @@ func dollarQuote(sql string, i int) (end int, quote bool) {
 	return j + 1 + n + len(tag), true
 }
 
+// escapeString reports whether the quote at i opens a string written E'…'.
+func escapeString(sql string, i int) bool {
+	return i > 0 && lower(sql[i-1]) == 'e' && (i == 1 || !isNameByte(sql[i-2]))
+}
+
 func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
 
 func lower(c byte) byte {
@@ -163,14 +177,14 @@ func (d Dialect) Statements(sql string) []driver.Span {
 		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
 			code = true
 			// $tag$ opens a body that runs to the same tag, semicolons and all.
-			end, quote := dollarQuote(sql, i)
+			next, quote := dollarQuote(sql, i)
 			switch {
 			case !quote:
 				i++
-			case end < 0:
+			case next < 0:
 				i = len(sql)
 			default:
-				i = end
+				i = next
 			}
 		case c == ';':
 			end(i)

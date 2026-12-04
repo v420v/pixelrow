@@ -28,9 +28,11 @@ func (testDriver) DefaultPort() int            { return 0 }
 func (testDriver) DefaultSchema(string) string { return "public" }
 
 func (testDriver) Statements(text string) []driver.Span {
-	return sqltext.Dialect{DollarQuotes: true}.Statements(text)
+	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Statements(text)
 }
-func (testDriver) Reads(text string) bool { return sqltext.Dialect{DollarQuotes: true}.Reads(text) }
+func (testDriver) Reads(text string) bool {
+	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Reads(text)
+}
 func (d testDriver) OrderBy(tail, column string, descending bool) (string, bool) {
 	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
 }
