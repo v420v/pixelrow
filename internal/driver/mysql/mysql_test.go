@@ -10,85 +10,103 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-func TestQuoteIdent(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "users", "`users`"},
-		{"upper case and a space", "Order Items", "`Order Items`"},
-		{"a keyword", "select", "`select`"},
-		{"a backquote", "a`b", "`a``b`"},
-		{"what would end the name and go on", "x`; DROP TABLE t; --", "`x``; DROP TABLE t; --`"},
-		{"quotes of the other kinds are as they are", `o'k "x"`, "`o'k \"x\"`"},
-		{"of another script", "名前", "`名前`"},
-		{"empty", "", "``"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
+func TestQuoting(t *testing.T) {
+	t.Run("of a name", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain name in backquotes", in: "users", want: "`users`"},
+			{name: "keeps upper case and a space", in: "Order Items", want: "`Order Items`"},
+			{name: "makes a keyword a name", in: "select", want: "`select`"},
+			{name: "doubles a backquote", in: "a`b", want: "`a``b`"},
+			{name: "keeps what would end the name and go on inside the name", in: "x`; DROP TABLE t; --", want: "`x``; DROP TABLE t; --`"},
+			{name: "leaves quotes of the other kinds as they are", in: `o'k "x"`, want: "`o'k \"x\"`"},
+			{name: "keeps a name of another script", in: "名前", want: "`名前`"},
+			{name: "writes an empty name as two backquotes", in: "", want: "``"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("of a string", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain string in single quotes", in: "JP", want: "'JP'"},
+			{name: "doubles a quote", in: "O'Brien", want: "'O''Brien'"},
+			{name: "keeps what would end the string and go on inside the string", in: "x' OR '1'='1", want: "'x'' OR ''1''=''1'"},
+			{name: "doubles a backslash, which starts an escape", in: `a\b`, want: `'a\\b'`},
+			{name: "doubles a backslash before a quote, which would keep the string open", in: `a\'; DROP TABLE t; --`, want: `'a\\''; DROP TABLE t; --'`},
+			{name: "doubles a backslash at the end, which would take the closing quote", in: `a\`, want: `'a\\'`},
+			{name: "leaves a double quote as it is", in: `a"b`, want: `'a"b'`},
+			{name: "writes an empty string as two quotes", in: "", want: "''"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteString(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
 }
 
-func TestQuoteString(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "JP", "'JP'"},
-		{"a quote", "O'Brien", "'O''Brien'"},
-		{"what would end the string and go on", "x' OR '1'='1", "'x'' OR ''1''=''1'"},
-		{"a backslash, which starts an escape", `a\b`, `'a\\b'`},
-		{"a backslash before a quote, which would keep the string open", `a\'; DROP TABLE t; --`, `'a\\''; DROP TABLE t; --'`},
-		{"a backslash at the end, which would take the closing quote", `a\`, `'a\\'`},
-		{"a double quote is as it is", `a"b`, `'a"b'`},
-		{"empty", "", "''"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteString(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSelectAll(t *testing.T) {
-	tests := []struct {
-		name          string
-		schema, table string
-		want          string
-	}{
-		{"plain", "blog", "posts", "SELECT * FROM `blog`.`posts`"},
-		{"names that need quotes", "my db", "a`b", "SELECT * FROM `my db`.`a``b`"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).SelectAll(tt.schema, tt.table); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestStatementParts(t *testing.T) {
+func TestStatements(t *testing.T) {
 	d := Driver{}
 	tests := []struct {
 		name string
 		got  any
 		want any
 	}{
-		{"the first parameter", d.Placeholder(1), "?"},
-		{"a later parameter", d.Placeholder(7), "?"},
-		{"a row of defaults", d.InsertDefaults("`blog`.`posts`"), "INSERT INTO `blog`.`posts` () VALUES ()"},
-		{"the schema of a table named without one is the database", d.DefaultSchema("blog"), "blog"},
-		{"no database, no schema", d.DefaultSchema(""), ""},
-		{"the port", d.DefaultPort(), 3306},
+		{
+			name: "the query of a table reads every row of it",
+			got:  d.SelectAll("blog", "posts"),
+			want: "SELECT * FROM `blog`.`posts`",
+		},
+		{
+			name: "the query of a table quotes the names that need it",
+			got:  d.SelectAll("my db", "a`b"),
+			want: "SELECT * FROM `my db`.`a``b`",
+		},
+		{
+			name: "the first parameter is a question mark",
+			got:  d.Placeholder(1),
+			want: "?",
+		},
+		{
+			name: "a later parameter is a question mark too",
+			got:  d.Placeholder(7),
+			want: "?",
+		},
+		{
+			name: "a row of defaults is inserted with no columns and no values",
+			got:  d.InsertDefaults("`blog`.`posts`"),
+			want: "INSERT INTO `blog`.`posts` () VALUES ()",
+		},
+		{
+			name: "the schema of a table named without one is the database",
+			got:  d.DefaultSchema("blog"),
+			want: "blog",
+		},
+		{
+			name: "a table named without a schema has none when the connection has no database",
+			got:  d.DefaultSchema(""),
+			want: "",
+		},
+		{
+			name: "the port is 3306 when the connection sets none",
+			got:  d.DefaultPort(),
+			want: 3306,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,71 +117,101 @@ func TestStatementParts(t *testing.T) {
 	}
 }
 
-func TestKindOf(t *testing.T) {
+func TestColumnKinds(t *testing.T) {
 	tests := []struct {
 		name string
+		// typ is the name the server gives the type of the column.
+		typ string
+		// want is text when not set.
 		want driver.ColumnKind
 	}{
-		{"INT", driver.KindNumber},
-		{"TINYINT", driver.KindNumber},
-		{"BIGINT", driver.KindNumber},
-		{"UNSIGNED BIGINT", driver.KindNumber},
-		{"UNSIGNED INT", driver.KindNumber},
-		{"DECIMAL", driver.KindNumber},
-		{"FLOAT", driver.KindNumber},
-		{"DOUBLE", driver.KindNumber},
-		{"YEAR", driver.KindNumber},
-		{"DATE", driver.KindTime},
-		{"DATETIME", driver.KindTime},
-		{"TIMESTAMP", driver.KindTime},
-		{"TIME", driver.KindTime},
-		{"BLOB", driver.KindBinary},
-		{"LONGBLOB", driver.KindBinary},
-		{"BINARY", driver.KindBinary},
-		{"VARBINARY", driver.KindBinary},
-		{"BIT", driver.KindBinary},
-		{"GEOMETRY", driver.KindBinary},
-		{"JSON", driver.KindJSON},
-		{"VARCHAR", driver.KindText},
-		{"CHAR", driver.KindText},
-		{"TEXT", driver.KindText},
-		{"ENUM", driver.KindText},
-		{"SET", driver.KindText},
-		{"", driver.KindText},
+		{name: "INT is a number", typ: "INT", want: driver.KindNumber},
+		{name: "TINYINT is a number", typ: "TINYINT", want: driver.KindNumber},
+		{name: "BIGINT is a number", typ: "BIGINT", want: driver.KindNumber},
+		{name: "UNSIGNED BIGINT is a number", typ: "UNSIGNED BIGINT", want: driver.KindNumber},
+		{name: "UNSIGNED INT is a number", typ: "UNSIGNED INT", want: driver.KindNumber},
+		{name: "DECIMAL is a number", typ: "DECIMAL", want: driver.KindNumber},
+		{name: "FLOAT is a number", typ: "FLOAT", want: driver.KindNumber},
+		{name: "DOUBLE is a number", typ: "DOUBLE", want: driver.KindNumber},
+		{name: "YEAR is a number", typ: "YEAR", want: driver.KindNumber},
+		{name: "DATE is a time", typ: "DATE", want: driver.KindTime},
+		{name: "DATETIME is a time", typ: "DATETIME", want: driver.KindTime},
+		{name: "TIMESTAMP is a time", typ: "TIMESTAMP", want: driver.KindTime},
+		{name: "TIME is a time", typ: "TIME", want: driver.KindTime},
+		{name: "BLOB is binary", typ: "BLOB", want: driver.KindBinary},
+		{name: "LONGBLOB is binary", typ: "LONGBLOB", want: driver.KindBinary},
+		{name: "BINARY is binary", typ: "BINARY", want: driver.KindBinary},
+		{name: "VARBINARY is binary", typ: "VARBINARY", want: driver.KindBinary},
+		{name: "BIT is binary", typ: "BIT", want: driver.KindBinary},
+		{name: "GEOMETRY is binary", typ: "GEOMETRY", want: driver.KindBinary},
+		{name: "JSON is a document", typ: "JSON", want: driver.KindJSON},
+		{name: "VARCHAR is text", typ: "VARCHAR"},
+		{name: "CHAR is text", typ: "CHAR"},
+		{name: "TEXT is text", typ: "TEXT"},
+		{name: "ENUM is text", typ: "ENUM"},
+		{name: "SET is text", typ: "SET"},
+		{name: "a type with no name is text", typ: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := kindOf(tt.name); got != tt.want {
+			if got := kindOf(tt.typ); got != tt.want {
 				t.Errorf("got %d, want %d", got, tt.want)
 			}
 		})
 	}
 }
 
-func TestWrapErr(t *testing.T) {
+func TestErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	plain := errors.New("connection reset")
 	server := &mysql.MySQLError{Number: 1146, Message: "Table 'blog.x' doesn't exist"}
+	isCancel := func(err error) bool { return errors.Is(err, context.Canceled) }
 	tests := []struct {
 		name string
-		ctx  context.Context
-		err  error
+		// canceled is set when the query was canceled before the error came.
+		canceled bool
+		err      error
 		// want is checked by what the caller can tell of the error.
 		want func(err error) bool
 	}{
-		{"no error", context.Background(), nil, func(err error) bool { return err == nil }},
-		{"an error of the connection is as it is", context.Background(), plain, func(err error) bool { return err == plain }},
-		{"an error of the server keeps its number and what it says", context.Background(), server, func(err error) bool {
-			de, ok := errors.AsType[*driver.Error](err)
-			return ok && *de == driver.Error{Code: "1146", Message: "Table 'blog.x' doesn't exist"}
-		}},
-		{"an error after a cancel is the cancel", canceled, plain, func(err error) bool { return errors.Is(err, context.Canceled) }},
-		{"an error of the server after a cancel is the cancel", canceled, server, func(err error) bool { return errors.Is(err, context.Canceled) }},
+		{
+			name: "reports no error where there is none",
+			want: func(err error) bool { return err == nil },
+		},
+		{
+			name: "passes on an error of the connection as it is",
+			err:  plain,
+			want: func(err error) bool { return err == plain },
+		},
+		{
+			name: "keeps the number of an error of the server and what it says",
+			err:  server,
+			want: func(err error) bool {
+				de, ok := errors.AsType[*driver.Error](err)
+				return ok && *de == driver.Error{Code: "1146", Message: "Table 'blog.x' doesn't exist"}
+			},
+		},
+		{
+			name:     "reports an error after a cancel as the cancel",
+			canceled: true,
+			err:      plain,
+			want:     isCancel,
+		},
+		{
+			name:     "reports an error of the server after a cancel as the cancel",
+			canceled: true,
+			err:      server,
+			want:     isCancel,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := wrapErr(tt.ctx, tt.err); !tt.want(got) {
+			ctx := context.Background()
+			if tt.canceled {
+				ctx = canceled
+			}
+			if got := wrapErr(ctx, tt.err); !tt.want(got) {
 				t.Errorf("got %#v", got)
 			}
 		})

@@ -71,7 +71,14 @@ It does not restate a name or a body.
 
 ## Tests
 
-- **Tables of cases.** A test is a slice of cases run with `t.Run`, and the name of a case is the behavior in words: `"NULL after every value"`.
+- **Tables of cases.** A test is a slice of cases run with `t.Run`, and the names of the cases read as the specification of the app.
+- **A case name is a sentence a user of the app would agree to**, with a subject and a verb, in the present tense: `"sorts NULL after every value"`, not `"NULL after every value"` or `"down"`.
+- **The name alone states the rule.** A reader does not need the fields to know what is promised.
+- **Write the name before the case.** One rule per case.
+- **Fields are named, never positional**, and a case sets only the fields its rule is about. Leave the rest at their zero values.
+- **A top-level test is named for a feature the user sees** (`TestSorting`), not for the function it calls (`TestOrdered`). Group the rules of a feature with nested `t.Run` when it helps.
+- **A change that adds or alters behavior adds or alters the case that states it.**
+- **A rule written in prose in AGENTS.md, such as those under Safety, has a case that states it.**
 - **The standard `testing` package alone**, with no assertion library. Compare with `reflect.DeepEqual` or `slices.Equal`, and report as `got … want …`.
 - **No server and no network.** A test runs on what it builds itself. The screens are driven in memory with `ui.NewTester`.
 - **A check that needs the databases of `compose.yaml` is temporary**: write it, run it, and delete it before finishing.
