@@ -13,65 +13,95 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-func TestQuoteIdent(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "notes", `"notes"`},
-		{"upper case and a space", "My Notes", `"My Notes"`},
-		{"a keyword", "select", `"select"`},
-		{"a quote", `a"b`, `"a""b"`},
-		{"what would end the name and go on", `x"; DROP TABLE t; --`, `"x""; DROP TABLE t; --"`},
-		{"a single quote is as it is", "o'k", `"o'k"`},
-		{"empty", "", `""`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
+func TestQuoting(t *testing.T) {
+	t.Run("of a name", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain name in double quotes", in: "notes", want: `"notes"`},
+			{name: "keeps upper case and a space", in: "My Notes", want: `"My Notes"`},
+			{name: "makes a keyword a name", in: "select", want: `"select"`},
+			{name: "doubles a double quote", in: `a"b`, want: `"a""b"`},
+			{name: "keeps what would end the name and go on inside the name", in: `x"; DROP TABLE t; --`, want: `"x""; DROP TABLE t; --"`},
+			{name: "leaves a single quote as it is", in: "o'k", want: `"o'k"`},
+			{name: "writes an empty name as two double quotes", in: "", want: `""`},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("of a string", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain string in single quotes", in: "JP", want: "'JP'"},
+			{name: "doubles a quote", in: "O'Brien", want: "'O''Brien'"},
+			{name: "keeps what would end the string and go on inside the string", in: "x' OR '1'='1", want: "'x'' OR ''1''=''1'"},
+			{name: "leaves a backslash as it is", in: `a\b`, want: `'a\b'`},
+			{name: "leaves a double quote as it is", in: `a"b`, want: `'a"b'`},
+			{name: "writes an empty string as two quotes", in: "", want: "''"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteString(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
 }
 
-func TestQuoteString(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "JP", "'JP'"},
-		{"a quote", "O'Brien", "'O''Brien'"},
-		{"what would end the string and go on", "x' OR '1'='1", "'x'' OR ''1''=''1'"},
-		{"a backslash is as it is", `a\b`, `'a\b'`},
-		{"a double quote is as it is", `a"b`, `'a"b'`},
-		{"empty", "", "''"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteString(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestStatementParts(t *testing.T) {
+func TestStatements(t *testing.T) {
 	d := Driver{}
 	tests := []struct {
 		name string
 		got  any
 		want any
 	}{
-		{"every row of a table", d.SelectAll("main", "notes"), `SELECT * FROM "main"."notes"`},
-		{"every row of a table whose names need quotes", d.SelectAll("my db", `a"b`), `SELECT * FROM "my db"."a""b"`},
-		{"the first parameter", d.Placeholder(1), "?"},
-		{"a later parameter", d.Placeholder(7), "?"},
-		{"a row of defaults", d.InsertDefaults(`"main"."notes"`), `INSERT INTO "main"."notes" DEFAULT VALUES`},
-		{"the schema of a table named without one", d.DefaultSchema(""), "main"},
-		{"no port, as there is no server", d.DefaultPort(), 0},
+		{
+			name: "the query of a table reads every row of it",
+			got:  d.SelectAll("main", "notes"),
+			want: `SELECT * FROM "main"."notes"`,
+		},
+		{
+			name: "the query of a table quotes the names that need it",
+			got:  d.SelectAll("my db", `a"b`),
+			want: `SELECT * FROM "my db"."a""b"`,
+		},
+		{
+			name: "the first parameter is a question mark",
+			got:  d.Placeholder(1),
+			want: "?",
+		},
+		{
+			name: "a later parameter is a question mark too",
+			got:  d.Placeholder(7),
+			want: "?",
+		},
+		{
+			name: "a row of defaults is inserted with DEFAULT VALUES",
+			got:  d.InsertDefaults(`"main"."notes"`),
+			want: `INSERT INTO "main"."notes" DEFAULT VALUES`,
+		},
+		{
+			name: "the schema of a table named without one is main",
+			got:  d.DefaultSchema(""),
+			want: "main",
+		},
+		{
+			name: "the port is none, as there is no server",
+			got:  d.DefaultPort(),
+			want: 0,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,72 +112,81 @@ func TestStatementParts(t *testing.T) {
 	}
 }
 
-func TestKindOf(t *testing.T) {
-	tests := []struct {
-		decl string
-		want driver.ColumnKind
-	}{
-		{"INTEGER", driver.KindNumber},
-		{"integer", driver.KindNumber},
-		{"unsigned big int", driver.KindNumber},
-		{"REAL", driver.KindNumber},
-		{"FLOAT", driver.KindNumber},
-		{"DOUBLE PRECISION", driver.KindNumber},
-		{"NUMERIC", driver.KindNumber},
-		{"DECIMAL(10,5)", driver.KindNumber},
-		{"BOOLEAN", driver.KindBool},
-		{"bool", driver.KindBool},
-		{"DATE", driver.KindTime},
-		{"DATETIME", driver.KindTime},
-		{"TIMESTAMP", driver.KindTime},
-		{"BLOB", driver.KindBinary},
-		{"VARBINARY(16)", driver.KindBinary},
-		{"JSON", driver.KindJSON},
-		{"jsonb", driver.KindJSON},
-		{"TEXT", driver.KindText},
-		{"VARCHAR(20)", driver.KindText},
-		{"CHARACTER(5)", driver.KindText},
-		{"", driver.KindText},
-	}
-	for _, tt := range tests {
-		t.Run(tt.decl, func(t *testing.T) {
-			if got := kindOf(tt.decl); got != tt.want {
-				t.Errorf("got %d, want %d", got, tt.want)
-			}
-		})
-	}
+func TestColumnKinds(t *testing.T) {
+	t.Run("of a declared type", func(t *testing.T) {
+		tests := []struct {
+			name string
+			// decl is the type the column was declared with.
+			decl string
+			// want is text when not set.
+			want driver.ColumnKind
+		}{
+			{name: "INTEGER is a number", decl: "INTEGER", want: driver.KindNumber},
+			{name: "integer in lower case is a number", decl: "integer", want: driver.KindNumber},
+			{name: "unsigned big int is a number", decl: "unsigned big int", want: driver.KindNumber},
+			{name: "REAL is a number", decl: "REAL", want: driver.KindNumber},
+			{name: "FLOAT is a number", decl: "FLOAT", want: driver.KindNumber},
+			{name: "DOUBLE PRECISION is a number", decl: "DOUBLE PRECISION", want: driver.KindNumber},
+			{name: "NUMERIC is a number", decl: "NUMERIC", want: driver.KindNumber},
+			{name: "DECIMAL with a precision and a scale is a number", decl: "DECIMAL(10,5)", want: driver.KindNumber},
+			{name: "BOOLEAN is a boolean", decl: "BOOLEAN", want: driver.KindBool},
+			{name: "bool in lower case is a boolean", decl: "bool", want: driver.KindBool},
+			{name: "DATE is a time", decl: "DATE", want: driver.KindTime},
+			{name: "DATETIME is a time", decl: "DATETIME", want: driver.KindTime},
+			{name: "TIMESTAMP is a time", decl: "TIMESTAMP", want: driver.KindTime},
+			{name: "BLOB is binary", decl: "BLOB", want: driver.KindBinary},
+			{name: "VARBINARY with a length is binary", decl: "VARBINARY(16)", want: driver.KindBinary},
+			{name: "JSON is a document", decl: "JSON", want: driver.KindJSON},
+			{name: "jsonb is a document", decl: "jsonb", want: driver.KindJSON},
+			{name: "TEXT is text", decl: "TEXT"},
+			{name: "VARCHAR with a length is text", decl: "VARCHAR(20)"},
+			{name: "CHARACTER with a length is text", decl: "CHARACTER(5)"},
+			{name: "a column declared with no type is text", decl: ""},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := kindOf(tt.decl); got != tt.want {
+					t.Errorf("got %d, want %d", got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("of a value", func(t *testing.T) {
+		tests := []struct {
+			name string
+			typ  sqlite3.Datatype
+			// want is text when not set.
+			want driver.ColumnKind
+		}{
+			{name: "an integer is a number", typ: sqlite3.INTEGER, want: driver.KindNumber},
+			{name: "a float is a number", typ: sqlite3.FLOAT, want: driver.KindNumber},
+			{name: "a blob is binary", typ: sqlite3.BLOB, want: driver.KindBinary},
+			{name: "a text is text", typ: sqlite3.TEXT},
+			{name: "NULL is text", typ: sqlite3.NULL},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := kindOfValue(tt.typ); got != tt.want {
+					t.Errorf("got %d, want %d", got, tt.want)
+				}
+			})
+		}
+	})
 }
 
-func TestKindOfValue(t *testing.T) {
+func TestTableKinds(t *testing.T) {
 	tests := []struct {
 		name string
-		typ  sqlite3.Datatype
-		want driver.ColumnKind
-	}{
-		{"an integer", sqlite3.INTEGER, driver.KindNumber},
-		{"a float", sqlite3.FLOAT, driver.KindNumber},
-		{"a blob", sqlite3.BLOB, driver.KindBinary},
-		{"a text", sqlite3.TEXT, driver.KindText},
-		{"NULL", sqlite3.NULL, driver.KindText},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := kindOfValue(tt.typ); got != tt.want {
-				t.Errorf("got %d, want %d", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestTableKind(t *testing.T) {
-	tests := []struct {
+		// kind is what the database calls it.
 		kind string
 		want driver.TableKind
 	}{
-		{"table", driver.KindTable}, {"view", driver.KindView},
+		{name: "lists a table as a table", kind: "table", want: driver.KindTable},
+		{name: "lists a view as a view", kind: "view", want: driver.KindView},
 	}
 	for _, tt := range tests {
-		t.Run(tt.kind, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			if got := tableKind(tt.kind); got != tt.want {
 				t.Errorf("got %d, want %d", got, tt.want)
 			}
@@ -155,29 +194,50 @@ func TestTableKind(t *testing.T) {
 	}
 }
 
-func TestWrapErr(t *testing.T) {
+func TestErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	plain := errors.New("disk is gone")
 	library := errors.New("sqlite3: no such table: x")
 	tests := []struct {
 		name string
-		ctx  context.Context
-		err  error
+		// canceled is set when the query was canceled before the error came.
+		canceled bool
+		err      error
 		// want is checked by what the caller can tell of the error.
 		want func(err error) bool
 	}{
-		{"no error", context.Background(), nil, func(err error) bool { return err == nil }},
-		{"an error of the system is as it is", context.Background(), plain, func(err error) bool { return err == plain }},
-		{"an error of SQLite loses the name of the library", context.Background(), library, func(err error) bool {
-			de, ok := errors.AsType[*driver.Error](err)
-			return ok && de.Message == "no such table: x"
-		}},
-		{"an error after a cancel is the cancel", canceled, library, func(err error) bool { return errors.Is(err, context.Canceled) }},
+		{
+			name: "reports no error where there is none",
+			want: func(err error) bool { return err == nil },
+		},
+		{
+			name: "passes on an error of the system as it is",
+			err:  plain,
+			want: func(err error) bool { return err == plain },
+		},
+		{
+			name: "takes the name of the library off an error of the database",
+			err:  library,
+			want: func(err error) bool {
+				de, ok := errors.AsType[*driver.Error](err)
+				return ok && de.Message == "no such table: x"
+			},
+		},
+		{
+			name:     "reports an error after a cancel as the cancel",
+			canceled: true,
+			err:      library,
+			want:     func(err error) bool { return errors.Is(err, context.Canceled) },
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := wrapErr(tt.ctx, tt.err); !tt.want(got) {
+			ctx := context.Background()
+			if tt.canceled {
+				ctx = canceled
+			}
+			if got := wrapErr(ctx, tt.err); !tt.want(got) {
 				t.Errorf("got %#v", got)
 			}
 		})
@@ -185,7 +245,7 @@ func TestWrapErr(t *testing.T) {
 }
 
 // A database of SQLite is a file, so opening one needs no server: these cases make their files in a folder of the test.
-func TestOpenChecks(t *testing.T) {
+func TestOpening(t *testing.T) {
 	dir := t.TempDir()
 	database := filepath.Join(dir, "notes.db")
 	db, err := sqlite3.Open(database)
@@ -206,16 +266,51 @@ func TestOpenChecks(t *testing.T) {
 		// want is a part of what the error says, and "" for a connection.
 		want string
 	}{
-		{"a database", driver.Config{Path: database}, ""},
-		{"a database, read-only", driver.Config{Path: database, ReadOnly: true}, ""},
-		{"with settings", driver.Config{Path: database, Options: map[string]string{"busy_timeout": "1000", "foreign_keys": "off"}}, ""},
-		{"with a setting that is a string", driver.Config{Path: database, Options: map[string]string{"encoding": "UTF-8"}}, ""},
-		{"no path", driver.Config{}, "a SQLite connection needs path"},
-		{"a file that is not there", driver.Config{Path: gone}, "there is no file at " + gone},
-		{"a folder", driver.Config{Path: dir}, dir + " is a folder, not a database file"},
-		{"a file that is no database", driver.Config{Path: other}, "not a database"},
-		{"a setting whose name would run a statement", driver.Config{Path: database, Options: map[string]string{"a; DROP TABLE notes": "1"}}, "options.a; DROP TABLE notes is not the name of a PRAGMA"},
-		{"a setting whose name starts with a digit", driver.Config{Path: database, Options: map[string]string{"1x": "1"}}, "options.1x is not the name of a PRAGMA"},
+		{
+			name: "opens a database",
+			cfg:  driver.Config{Path: database},
+		},
+		{
+			name: "opens a database read-only",
+			cfg:  driver.Config{Path: database, ReadOnly: true},
+		},
+		{
+			name: "opens a database with settings",
+			cfg:  driver.Config{Path: database, Options: map[string]string{"busy_timeout": "1000", "foreign_keys": "off"}},
+		},
+		{
+			name: "opens a database with a setting that is a string",
+			cfg:  driver.Config{Path: database, Options: map[string]string{"encoding": "UTF-8"}},
+		},
+		{
+			name: "refuses a connection with no path",
+			want: "a SQLite connection needs path",
+		},
+		{
+			name: "refuses a file that is not there",
+			cfg:  driver.Config{Path: gone},
+			want: "there is no file at " + gone,
+		},
+		{
+			name: "refuses a folder",
+			cfg:  driver.Config{Path: dir},
+			want: dir + " is a folder, not a database file",
+		},
+		{
+			name: "refuses a file that is no database",
+			cfg:  driver.Config{Path: other},
+			want: "not a database",
+		},
+		{
+			name: "refuses a setting whose name would run a statement",
+			cfg:  driver.Config{Path: database, Options: map[string]string{"a; DROP TABLE notes": "1"}},
+			want: "options.a; DROP TABLE notes is not the name of a PRAGMA",
+		},
+		{
+			name: "refuses a setting whose name starts with a digit",
+			cfg:  driver.Config{Path: database, Options: map[string]string{"1x": "1"}},
+			want: "options.1x is not the name of a PRAGMA",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -234,17 +329,21 @@ func TestOpenChecks(t *testing.T) {
 			}
 		})
 	}
-	// A path that is misspelled makes no file, and nothing dropped the table.
-	if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("opening made a file at %s", gone)
-	}
-	conn, err := Driver{}.Open(context.Background(), driver.Config{Path: database})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	tables, err := conn.Tables(context.Background(), "main")
-	if err != nil || len(tables) != 1 || tables[0].Name != "notes" {
-		t.Errorf("the database holds %v, %v", tables, err)
-	}
+	// These two look at what the cases above left behind.
+	t.Run("makes no file at a path that is misspelled", func(t *testing.T) {
+		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("opening made a file at %s", gone)
+		}
+	})
+	t.Run("runs no statement written in the name of a setting", func(t *testing.T) {
+		conn, err := Driver{}.Open(context.Background(), driver.Config{Path: database})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		tables, err := conn.Tables(context.Background(), "main")
+		if err != nil || len(tables) != 1 || tables[0].Name != "notes" {
+			t.Errorf("the database holds %v, %v", tables, err)
+		}
+	})
 }

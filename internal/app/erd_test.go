@@ -31,7 +31,7 @@ func diagramOf(names []string, refs ...string) *driver.SchemaDiagram {
 	return d
 }
 
-func TestNewERModel(t *testing.T) {
+func TestDiagram(t *testing.T) {
 	tests := []struct {
 		name string
 		d    *driver.SchemaDiagram
@@ -45,19 +45,67 @@ func TestNewERModel(t *testing.T) {
 		// wantHidden is how many it leaves out.
 		wantHidden int
 	}{
-		{name: "no tables", d: &driver.SchemaDiagram{}},
-		{name: "a table alone shows its key", d: diagramOf([]string{"a"}), wantShown: []string{"id"}, wantHidden: 1},
-		{name: "a table alone, with every column", d: diagramOf([]string{"a"}), all: true, wantShown: []string{"id", "note"}},
-		{name: "a foreign key shows both of its ends", d: diagramOf([]string{"a", "b"}, "a>b"), wantEdges: 1, wantShown: []string{"id", "b_id"}, wantHidden: 1},
-		{name: "two keys between the same tables are two lines", d: diagramOf([]string{"a", "b"}, "a>b", "a>b"), wantEdges: 2, wantShown: []string{"id", "b_id", "b_id"}, wantHidden: 1},
-		{name: "a key to its own table gets no line", d: diagramOf([]string{"a"}, "a>a"), wantSelfRefs: 1, wantShown: []string{"id", "a_id"}, wantHidden: 1},
-		{name: "a key to a table that is not there gets no line", d: diagramOf([]string{"a"}, "a>gone"), wantExternal: 1, wantShown: []string{"id", "gone_id"}, wantHidden: 1},
-		{name: "a key of a table that is not there is passed over", d: diagramOf([]string{"a"}, "gone>a"), wantShown: []string{"id"}, wantHidden: 1},
-		{name: "a key into another schema gets no line", d: func() *driver.SchemaDiagram {
-			d := diagramOf([]string{"a", "b"}, "a>b")
-			d.ForeignKeys[0].RefSchema = "other"
-			return d
-		}(), wantExternal: 1, wantShown: []string{"id", "b_id"}, wantHidden: 1},
+		{
+			name: "draws nothing of a schema with no tables",
+			d:    &driver.SchemaDiagram{},
+		},
+		{
+			name:       "shows only the key of a table alone",
+			d:          diagramOf([]string{"a"}),
+			wantShown:  []string{"id"},
+			wantHidden: 1,
+		},
+		{
+			name:      "shows every column when asked for all of them",
+			d:         diagramOf([]string{"a"}),
+			all:       true,
+			wantShown: []string{"id", "note"},
+		},
+		{
+			name:       "shows both ends of a foreign key",
+			d:          diagramOf([]string{"a", "b"}, "a>b"),
+			wantEdges:  1,
+			wantShown:  []string{"id", "b_id"},
+			wantHidden: 1,
+		},
+		{
+			name:       "draws two lines for two keys between the same tables",
+			d:          diagramOf([]string{"a", "b"}, "a>b", "a>b"),
+			wantEdges:  2,
+			wantShown:  []string{"id", "b_id", "b_id"},
+			wantHidden: 1,
+		},
+		{
+			name:         "draws no line for a key to its own table",
+			d:            diagramOf([]string{"a"}, "a>a"),
+			wantSelfRefs: 1,
+			wantShown:    []string{"id", "a_id"},
+			wantHidden:   1,
+		},
+		{
+			name:         "draws no line for a key to a table that is not there",
+			d:            diagramOf([]string{"a"}, "a>gone"),
+			wantExternal: 1,
+			wantShown:    []string{"id", "gone_id"},
+			wantHidden:   1,
+		},
+		{
+			name:       "passes over a key of a table that is not there",
+			d:          diagramOf([]string{"a"}, "gone>a"),
+			wantShown:  []string{"id"},
+			wantHidden: 1,
+		},
+		{
+			name: "draws no line for a key into another schema",
+			d: func() *driver.SchemaDiagram {
+				d := diagramOf([]string{"a", "b"}, "a>b")
+				d.ForeignKeys[0].RefSchema = "other"
+				return d
+			}(),
+			wantExternal: 1,
+			wantShown:    []string{"id", "b_id"},
+			wantHidden:   1,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,7 +135,7 @@ func TestNewERModel(t *testing.T) {
 	}
 }
 
-func TestERLayout(t *testing.T) {
+func TestDiagramLayout(t *testing.T) {
 	names := func(n int) []string {
 		out := make([]string, n)
 		for i := range out {
@@ -109,50 +157,61 @@ func TestERLayout(t *testing.T) {
 		}
 		return refs
 	}
-	tests := []struct {
+	// Each shape of schema is held to every rule of the layout.
+	shapes := []struct {
 		name string
 		d    *driver.SchemaDiagram
 		// cyclic is set where the keys go round, so that not every table can sit to the left of what it refers to.
 		cyclic bool
 	}{
-		{"no tables", &driver.SchemaDiagram{}, false},
-		{"one table", diagramOf(names(1)), false},
-		{"tables with no keys", diagramOf(names(40)), false},
-		{"a chain", diagramOf(names(5), chain(5)...), false},
-		{"a star", diagramOf(names(8), star(8)...), false},
-		{"a star of more tables than a column holds", diagramOf(names(120), star(120)...), false},
-		{"two groups and tables alone", diagramOf(names(9), "t000>t001", "t001>t002", "t003>t004"), false},
-		{"a diamond", diagramOf(names(4), "t000>t001", "t000>t002", "t001>t003", "t002>t003"), false},
-		{"a cycle", diagramOf(names(3), "t000>t001", "t001>t002", "t002>t000"), true},
-		{"two tables that refer to each other", diagramOf(names(2), "t000>t001", "t001>t000"), true},
-		{"a long chain", diagramOf(names(300), chain(300)...), false},
+		{name: "of no tables", d: &driver.SchemaDiagram{}},
+		{name: "of one table", d: diagramOf(names(1))},
+		{name: "of tables with no keys", d: diagramOf(names(40))},
+		{name: "of a chain", d: diagramOf(names(5), chain(5)...)},
+		{name: "of a star", d: diagramOf(names(8), star(8)...)},
+		{name: "of a star of more tables than a column holds", d: diagramOf(names(120), star(120)...)},
+		{name: "of two groups and tables alone", d: diagramOf(names(9), "t000>t001", "t001>t002", "t003>t004")},
+		{name: "of a diamond", d: diagramOf(names(4), "t000>t001", "t000>t002", "t001>t003", "t002>t003")},
+		{name: "of a cycle", d: diagramOf(names(3), "t000>t001", "t001>t002", "t002>t000"), cyclic: true},
+		{name: "of two tables that refer to each other", d: diagramOf(names(2), "t000>t001", "t001>t000"), cyclic: true},
+		{name: "of a long chain", d: diagramOf(names(300), chain(300)...)},
 	}
-	for _, tt := range tests {
+	for _, tt := range shapes {
 		t.Run(tt.name, func(t *testing.T) {
 			m := newERModel(tt.d, "public", false)
-			for i, a := range m.tables {
-				if a.x < erMargin || a.y < erMargin || a.x+erWidth > m.width-erMargin+0.5 || a.y+a.h > m.height-erMargin+0.5 {
-					t.Errorf("%s at %v,%v is outside the plane of %v by %v", a.name, a.x, a.y, m.width, m.height)
-				}
-				for _, b := range m.tables[i+1:] {
-					if a.x < b.x+erWidth && b.x < a.x+erWidth && a.y < b.y+b.h && b.y < a.y+a.h {
-						t.Errorf("%s at %v,%v and %s at %v,%v overlap", a.name, a.x, a.y, b.name, b.x, b.y)
+			t.Run("keeps every table inside the plane", func(t *testing.T) {
+				for _, a := range m.tables {
+					if a.x < erMargin || a.y < erMargin || a.x+erWidth > m.width-erMargin+0.5 || a.y+a.h > m.height-erMargin+0.5 {
+						t.Errorf("%s at %v,%v is outside the plane of %v by %v", a.name, a.x, a.y, m.width, m.height)
 					}
 				}
-			}
+			})
+			t.Run("lets no two tables overlap", func(t *testing.T) {
+				for i, a := range m.tables {
+					for _, b := range m.tables[i+1:] {
+						if a.x < b.x+erWidth && b.x < a.x+erWidth && a.y < b.y+b.h && b.y < a.y+a.h {
+							t.Errorf("%s at %v,%v and %s at %v,%v overlap", a.name, a.x, a.y, b.name, b.x, b.y)
+						}
+					}
+				}
+			})
 			if !tt.cyclic {
-				for _, e := range m.edges {
-					if from, to := m.tables[e.from], m.tables[e.to]; from.x >= to.x {
-						t.Errorf("%s at x %v is not to the left of %s at x %v, which it refers to", from.name, from.x, to.name, to.x)
+				t.Run("puts a table to the left of what it refers to", func(t *testing.T) {
+					for _, e := range m.edges {
+						if from, to := m.tables[e.from], m.tables[e.to]; from.x >= to.x {
+							t.Errorf("%s at x %v is not to the left of %s at x %v, which it refers to", from.name, from.x, to.name, to.x)
+						}
+					}
+				})
+			}
+			t.Run("puts every table where it was the time before", func(t *testing.T) {
+				again := newERModel(tt.d, "public", false)
+				for i, a := range m.tables {
+					if b := again.tables[i]; a.x != b.x || a.y != b.y {
+						t.Errorf("%s is at %v,%v and then at %v,%v", a.name, a.x, a.y, b.x, b.y)
 					}
 				}
-			}
-			again := newERModel(tt.d, "public", false)
-			for i, a := range m.tables {
-				if b := again.tables[i]; a.x != b.x || a.y != b.y {
-					t.Errorf("%s is at %v,%v and then at %v,%v", a.name, a.x, a.y, b.x, b.y)
-				}
-			}
+			})
 		})
 	}
 }

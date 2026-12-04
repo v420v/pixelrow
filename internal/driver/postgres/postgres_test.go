@@ -11,83 +11,93 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-func TestQuoteIdent(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "users", `"users"`},
-		{"upper case and a space", "Order Items", `"Order Items"`},
-		{"a keyword", "select", `"select"`},
-		{"a quote", `a"b`, `"a""b"`},
-		{"what would end the name and go on", `x"; DROP TABLE t; --`, `"x""; DROP TABLE t; --"`},
-		{"a single quote is as it is", "o'k", `"o'k"`},
-		{"of another script", "名前", `"名前"`},
-		{"empty", "", `""`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
+func TestQuoting(t *testing.T) {
+	t.Run("of a name", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain name in double quotes", in: "users", want: `"users"`},
+			{name: "keeps upper case and a space", in: "Order Items", want: `"Order Items"`},
+			{name: "makes a keyword a name", in: "select", want: `"select"`},
+			{name: "doubles a double quote", in: `a"b`, want: `"a""b"`},
+			{name: "keeps what would end the name and go on inside the name", in: `x"; DROP TABLE t; --`, want: `"x""; DROP TABLE t; --"`},
+			{name: "leaves a single quote as it is", in: "o'k", want: `"o'k"`},
+			{name: "keeps a name of another script", in: "名前", want: `"名前"`},
+			{name: "writes an empty name as two double quotes", in: "", want: `""`},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteIdent(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("of a string", func(t *testing.T) {
+		tests := []struct {
+			name string
+			in   string
+			want string
+		}{
+			{name: "wraps a plain string in single quotes", in: "JP", want: "'JP'"},
+			{name: "doubles a quote", in: "O'Brien", want: "'O''Brien'"},
+			{name: "keeps what would end the string and go on inside the string", in: "x' OR '1'='1", want: "'x'' OR ''1''=''1'"},
+			{name: "leaves a backslash as it is, as the server reads strings by the standard", in: `a\b`, want: `'a\b'`},
+			{name: "doubles the quote after a backslash", in: `a\'b`, want: `'a\''b'`},
+			{name: "leaves a double quote as it is", in: `a"b`, want: `'a"b'`},
+			{name: "keeps the lines of a string", in: "a\nb", want: "'a\nb'"},
+			{name: "writes an empty string as two quotes", in: "", want: "''"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := (Driver{}).QuoteString(tt.in); got != tt.want {
+					t.Errorf("got %s, want %s", got, tt.want)
+				}
+			})
+		}
+	})
 }
 
-func TestQuoteString(t *testing.T) {
-	tests := []struct {
-		name string
-		in   string
-		want string
-	}{
-		{"plain", "JP", "'JP'"},
-		{"a quote", "O'Brien", "'O''Brien'"},
-		{"what would end the string and go on", "x' OR '1'='1", "'x'' OR ''1''=''1'"},
-		{"a backslash is as it is, as the server reads strings by the standard", `a\b`, `'a\b'`},
-		{"a backslash before a quote", `a\'b`, `'a\''b'`},
-		{"a double quote is as it is", `a"b`, `'a"b'`},
-		{"several lines", "a\nb", "'a\nb'"},
-		{"empty", "", "''"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).QuoteString(tt.in); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSelectAll(t *testing.T) {
-	tests := []struct {
-		name          string
-		schema, table string
-		want          string
-	}{
-		{"plain", "public", "users", `SELECT * FROM "public"."users"`},
-		{"names that need quotes", "My Schema", `a"b`, `SELECT * FROM "My Schema"."a""b"`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := (Driver{}).SelectAll(tt.schema, tt.table); got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestStatementParts(t *testing.T) {
+func TestStatements(t *testing.T) {
 	d := Driver{}
 	tests := []struct {
 		name string
 		got  string
 		want string
 	}{
-		{"the first parameter", d.Placeholder(1), "$1"},
-		{"the twelfth parameter", d.Placeholder(12), "$12"},
-		{"a row of defaults", d.InsertDefaults(`"public"."users"`), `INSERT INTO "public"."users" DEFAULT VALUES`},
-		{"the schema of a table named without one", d.DefaultSchema("app"), "public"},
+		{
+			name: "the query of a table reads every row of it",
+			got:  d.SelectAll("public", "users"),
+			want: `SELECT * FROM "public"."users"`,
+		},
+		{
+			name: "the query of a table quotes the names that need it",
+			got:  d.SelectAll("My Schema", `a"b`),
+			want: `SELECT * FROM "My Schema"."a""b"`,
+		},
+		{
+			name: "the first parameter is a dollar and its number",
+			got:  d.Placeholder(1),
+			want: "$1",
+		},
+		{
+			name: "the twelfth parameter is a dollar and its number",
+			got:  d.Placeholder(12),
+			want: "$12",
+		},
+		{
+			name: "a row of defaults is inserted with DEFAULT VALUES",
+			got:  d.InsertDefaults(`"public"."users"`),
+			want: `INSERT INTO "public"."users" DEFAULT VALUES`,
+		},
+		{
+			name: "the schema of a table named without one is public, whatever the database",
+			got:  d.DefaultSchema("app"),
+			want: "public",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -98,14 +108,15 @@ func TestStatementParts(t *testing.T) {
 	}
 }
 
-func TestDefaultPort(t *testing.T) {
+func TestPort(t *testing.T) {
 	tests := []struct {
-		name   string
+		name string
+		// driver is that of PostgreSQL when not set.
 		driver Driver
 		want   int
 	}{
-		{"PostgreSQL", Driver{}, 5432},
-		{"a database that speaks its protocol on a port of its own", Driver{Port: 26257}, 26257},
+		{name: "is 5432 when the connection sets none", want: 5432},
+		{name: "is its own for a database that speaks the protocol on another port", driver: Driver{Port: 26257}, want: 26257},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -116,15 +127,18 @@ func TestDefaultPort(t *testing.T) {
 	}
 }
 
-func TestSerialType(t *testing.T) {
+func TestSerialColumns(t *testing.T) {
 	tests := []struct {
+		name string
 		typ  string
 		want string
 	}{
-		{"smallint", "smallserial"}, {"integer", "serial"}, {"bigint", "bigserial"},
+		{name: "a smallint that counts by itself is written as smallserial", typ: "smallint", want: "smallserial"},
+		{name: "an integer that counts by itself is written as serial", typ: "integer", want: "serial"},
+		{name: "a bigint that counts by itself is written as bigserial", typ: "bigint", want: "bigserial"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.typ, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			if got := serialType(tt.typ); got != tt.want {
 				t.Errorf("got %s, want %s", got, tt.want)
 			}
@@ -132,33 +146,34 @@ func TestSerialType(t *testing.T) {
 	}
 }
 
-func TestKindOf(t *testing.T) {
+func TestColumnKinds(t *testing.T) {
 	tests := []struct {
 		name string
 		oid  uint32
+		// want is text when not set.
 		want driver.ColumnKind
 	}{
-		{"int2", pgtype.Int2OID, driver.KindNumber},
-		{"int4", pgtype.Int4OID, driver.KindNumber},
-		{"int8", pgtype.Int8OID, driver.KindNumber},
-		{"float4", pgtype.Float4OID, driver.KindNumber},
-		{"float8", pgtype.Float8OID, driver.KindNumber},
-		{"numeric", pgtype.NumericOID, driver.KindNumber},
-		{"oid", pgtype.OIDOID, driver.KindNumber},
-		{"bool", pgtype.BoolOID, driver.KindBool},
-		{"date", pgtype.DateOID, driver.KindTime},
-		{"time", pgtype.TimeOID, driver.KindTime},
-		{"timetz", pgtype.TimetzOID, driver.KindTime},
-		{"timestamp", pgtype.TimestampOID, driver.KindTime},
-		{"timestamptz", pgtype.TimestamptzOID, driver.KindTime},
-		{"bytea", pgtype.ByteaOID, driver.KindBinary},
-		{"json", pgtype.JSONOID, driver.KindJSON},
-		{"jsonb", pgtype.JSONBOID, driver.KindJSON},
-		{"text", pgtype.TextOID, driver.KindText},
-		{"varchar", pgtype.VarcharOID, driver.KindText},
-		{"uuid", pgtype.UUIDOID, driver.KindText},
-		{"an array of numbers", pgtype.Int4ArrayOID, driver.KindText},
-		{"a type of the database's own", 99999, driver.KindText},
+		{name: "int2 is a number", oid: pgtype.Int2OID, want: driver.KindNumber},
+		{name: "int4 is a number", oid: pgtype.Int4OID, want: driver.KindNumber},
+		{name: "int8 is a number", oid: pgtype.Int8OID, want: driver.KindNumber},
+		{name: "float4 is a number", oid: pgtype.Float4OID, want: driver.KindNumber},
+		{name: "float8 is a number", oid: pgtype.Float8OID, want: driver.KindNumber},
+		{name: "numeric is a number", oid: pgtype.NumericOID, want: driver.KindNumber},
+		{name: "oid is a number", oid: pgtype.OIDOID, want: driver.KindNumber},
+		{name: "bool is a boolean", oid: pgtype.BoolOID, want: driver.KindBool},
+		{name: "date is a time", oid: pgtype.DateOID, want: driver.KindTime},
+		{name: "time is a time", oid: pgtype.TimeOID, want: driver.KindTime},
+		{name: "timetz is a time", oid: pgtype.TimetzOID, want: driver.KindTime},
+		{name: "timestamp is a time", oid: pgtype.TimestampOID, want: driver.KindTime},
+		{name: "timestamptz is a time", oid: pgtype.TimestamptzOID, want: driver.KindTime},
+		{name: "bytea is binary", oid: pgtype.ByteaOID, want: driver.KindBinary},
+		{name: "json is a document", oid: pgtype.JSONOID, want: driver.KindJSON},
+		{name: "jsonb is a document", oid: pgtype.JSONBOID, want: driver.KindJSON},
+		{name: "text is text", oid: pgtype.TextOID},
+		{name: "varchar is text", oid: pgtype.VarcharOID},
+		{name: "uuid is text", oid: pgtype.UUIDOID},
+		{name: "an array of numbers is text", oid: pgtype.Int4ArrayOID},
+		{name: "a type of the database's own is text", oid: 99999},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,15 +184,20 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-func TestTypeName(t *testing.T) {
+func TestTypeNames(t *testing.T) {
 	tests := []struct {
+		name string
 		oid  uint32
 		want string
 	}{
-		{pgtype.Int4OID, "int4"}, {pgtype.TextOID, "text"}, {pgtype.TimestamptzOID, "timestamptz"}, {pgtype.JSONBOID, "jsonb"}, {99999, "oid 99999"},
+		{name: "names int4 as the server does", oid: pgtype.Int4OID, want: "int4"},
+		{name: "names text as the server does", oid: pgtype.TextOID, want: "text"},
+		{name: "names timestamptz as the server does", oid: pgtype.TimestamptzOID, want: "timestamptz"},
+		{name: "names jsonb as the server does", oid: pgtype.JSONBOID, want: "jsonb"},
+		{name: "names a type it does not know by its number", oid: 99999, want: "oid 99999"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.want, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			if got := typeName(tt.oid); got != tt.want {
 				t.Errorf("got %s, want %s", got, tt.want)
 			}
@@ -185,14 +205,22 @@ func TestTypeName(t *testing.T) {
 	}
 }
 
-func TestShown(t *testing.T) {
+func TestHiddenColumns(t *testing.T) {
 	tests := []struct {
 		name      string
 		cockroach bool
-		want      string
+		// want is the condition a column is listed on.
+		want string
 	}{
-		{"PostgreSQL hides no column", false, "true"},
-		{"CockroachDB hides those it makes for itself, but for a key", true, "(NOT a.attishidden OR i.indisprimary)"},
+		{
+			name: "PostgreSQL hides no column",
+			want: "true",
+		},
+		{
+			name:      "CockroachDB hides those it makes for itself, but for a key",
+			cockroach: true,
+			want:      "(NOT a.attishidden OR i.indisprimary)",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -204,30 +232,57 @@ func TestShown(t *testing.T) {
 	}
 }
 
-func TestWrapErr(t *testing.T) {
+func TestErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	plain := errors.New("connection reset")
 	server := &pgconn.PgError{Code: "42P01", Message: `relation "x" does not exist`, Detail: "d", Hint: "h", Position: 15}
+	isCancel := func(err error) bool { return errors.Is(err, context.Canceled) }
 	tests := []struct {
 		name string
-		ctx  context.Context
-		err  error
+		// canceled is set when the query was canceled before the error came.
+		canceled bool
+		err      error
 		// want is checked by what the caller can tell of the error.
 		want func(err error) bool
 	}{
-		{"no error", context.Background(), nil, func(err error) bool { return err == nil }},
-		{"an error of the connection is as it is", context.Background(), plain, func(err error) bool { return err == plain }},
-		{"an error of the server keeps what it says", context.Background(), server, func(err error) bool {
-			de, ok := errors.AsType[*driver.Error](err)
-			return ok && *de == driver.Error{Code: "42P01", Message: `relation "x" does not exist`, Detail: "d", Hint: "h", Position: 15}
-		}},
-		{"an error after a cancel is the cancel", canceled, plain, func(err error) bool { return errors.Is(err, context.Canceled) }},
-		{"an error of the server after a cancel is the cancel", canceled, server, func(err error) bool { return errors.Is(err, context.Canceled) }},
+		{
+			name: "reports no error where there is none",
+			want: func(err error) bool { return err == nil },
+		},
+		{
+			name: "passes on an error of the connection as it is",
+			err:  plain,
+			want: func(err error) bool { return err == plain },
+		},
+		{
+			name: "keeps what an error of the server says",
+			err:  server,
+			want: func(err error) bool {
+				de, ok := errors.AsType[*driver.Error](err)
+				return ok && *de == driver.Error{Code: "42P01", Message: `relation "x" does not exist`, Detail: "d", Hint: "h", Position: 15}
+			},
+		},
+		{
+			name:     "reports an error after a cancel as the cancel",
+			canceled: true,
+			err:      plain,
+			want:     isCancel,
+		},
+		{
+			name:     "reports an error of the server after a cancel as the cancel",
+			canceled: true,
+			err:      server,
+			want:     isCancel,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := wrapErr(tt.ctx, tt.err); !tt.want(got) {
+			ctx := context.Background()
+			if tt.canceled {
+				ctx = canceled
+			}
+			if got := wrapErr(ctx, tt.err); !tt.want(got) {
 				t.Errorf("got %#v", got)
 			}
 		})

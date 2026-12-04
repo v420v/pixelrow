@@ -12,6 +12,7 @@ go tool mygo build          # package the app into build/
 go build ./... && go vet ./...
 go tool mygo generate       # write locales/catalog_gen.go again, after a change to a catalog
 gofmt -l .                  # must print nothing
+go run gotest.tools/gotestsum@latest --format testdox ./...  # read the tests as the specification
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
 go run ./dev/screenshots    # draw the pictures of the README again, from those databases
 ```
