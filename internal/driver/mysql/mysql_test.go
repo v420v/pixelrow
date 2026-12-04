@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/go-sql-driver/mysql"
@@ -115,6 +116,19 @@ func TestStatements(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDollars(t *testing.T) {
+	t.Run("quote nothing, so a semicolon between two of them ends a statement", func(t *testing.T) {
+		const sql = "SELECT $$ a; b $$"
+		var got []string
+		for _, s := range (Driver{}).Statements(sql) {
+			got = append(got, sql[s.Start:s.End])
+		}
+		if want := []string{"SELECT $$ a", "b $$"}; !slices.Equal(got, want) {
+			t.Errorf("got %q want %q", got, want)
+		}
+	})
 }
 
 func TestColumnKinds(t *testing.T) {

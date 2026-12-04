@@ -27,8 +27,12 @@ func (testDriver) InsertDefaults(table string) string {
 func (testDriver) DefaultPort() int            { return 0 }
 func (testDriver) DefaultSchema(string) string { return "public" }
 
-func (testDriver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
-func (testDriver) Reads(text string) bool               { return sqltext.Reads(text) }
+func (testDriver) Statements(text string) []driver.Span {
+	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Statements(text)
+}
+func (testDriver) Reads(text string) bool {
+	return sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}.Reads(text)
+}
 func (d testDriver) OrderBy(tail, column string, descending bool) (string, bool) {
 	key := d.QuoteIdent(column)
 	if descending {

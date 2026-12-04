@@ -6,9 +6,13 @@ import (
 )
 
 func TestReadingAPageAtATime(t *testing.T) {
+	// postgres is the dialect of PostgreSQL.
+	postgres := Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
 	tests := []struct {
 		name string
-		sql  string
+		// dialect is that of the database the query is for, and the SQL the databases share when not set.
+		dialect Dialect
+		sql     string
 		// want is set for a query whose rows are read a page at a time, and not for one that is refused.
 		want bool
 	}{
@@ -44,9 +48,29 @@ func TestReadingAPageAtATime(t *testing.T) {
 		{name: "refuses a comment that MySQL runs", sql: "/*! INSERT INTO t VALUES (1) */ SELECT 1"},
 		{name: "refuses a hint that MySQL reads", sql: "/*+ MAX_EXECUTION_TIME(1) */ SELECT 1"},
 		{name: "refuses a string left open", sql: "SELECT 'open"},
-		{name: "refuses a dollar quoted string", sql: "SELECT $$a$$"},
-		{name: "refuses a tagged dollar quoted string", sql: "SELECT $body$a$body$"},
+		{name: "takes a dollar quoted string of PostgreSQL", dialect: postgres, sql: "SELECT $$a$$", want: true},
+		{name: "takes a tagged dollar quoted string of PostgreSQL", dialect: postgres, sql: "SELECT $body$a$body$", want: true},
+		{name: "takes a semicolon in a dollar quoted string of PostgreSQL", dialect: postgres, sql: "SELECT $$a;b$$", want: true},
+		{name: "takes a writing word in a dollar quoted string of PostgreSQL", dialect: postgres, sql: "WITH x AS (SELECT $$delete$$) SELECT * FROM x", want: true},
+		{name: "refuses a dollar quoted string left open", dialect: postgres, sql: "SELECT $$a"},
+		{name: "refuses a statement after a dollar quoted string", dialect: postgres, sql: "SELECT $$a$$; DELETE FROM t"},
+		{name: "refuses a dollar quoted string after the end of the statement", dialect: postgres, sql: "SELECT 1; $$a$$"},
+		{name: "refuses a block of code in a dollar quoted body", dialect: postgres, sql: "DO $$ BEGIN DELETE FROM t; END $$"},
+		{name: "refuses what a tag that starts with a digit seems to quote", dialect: postgres, sql: "SELECT $1$; DELETE FROM t; SELECT $1$"},
+		{name: "takes a numbered parameter of PostgreSQL", dialect: postgres, sql: "SELECT $1", want: true},
+		{name: "refuses a statement after a name that ends in dollars", dialect: postgres, sql: "SELECT a$$; DELETE FROM t; SELECT b$$"},
+		{name: "refuses a comment in a comment of PostgreSQL, which may hide where it ends", dialect: postgres, sql: "SELECT 1 /* /* */ $$ */ ; DELETE FROM t --$$"},
+		{name: "refuses a comment in a comment of PostgreSQL before a string", dialect: postgres, sql: "SELECT 1 /* /* */ ' */ ; DELETE FROM t --'"},
+		{name: "takes a comment in a comment where the first end is the end", sql: "SELECT 1 /* /* */", want: true},
+		{name: "refuses a backslash in a string of PostgreSQL written with E, which may escape its quote", dialect: postgres, sql: `SELECT E'\'' ; DELETE FROM t --'`},
+		{name: "refuses a backslash in such a string before a dollar quoted string", dialect: postgres, sql: `SELECT E'\'$$' ; DELETE FROM t --$$`},
+		{name: "takes a backslash in a plain string of PostgreSQL", dialect: postgres, sql: `SELECT * FROM t WHERE name ~ '\d+'`, want: true},
+		{name: "takes a string of PostgreSQL written with E that has no backslash", dialect: postgres, sql: "SELECT E'a'", want: true},
+		{name: "takes a backslash in a string after a name that ends in e", dialect: postgres, sql: `SELECT name'\d'`, want: true},
+		{name: "takes two dollars as code where the database has no dollar quotes", sql: "SELECT $$a$$", want: true},
 		{name: "takes a statement with a numbered parameter", sql: "SELECT $1", want: true},
+		{name: "takes dollars in a string where the database has no dollar quotes", sql: "SELECT '$a$'", want: true},
+		{name: "refuses a statement after two dollars where the database has no dollar quotes", sql: "SELECT $$; DELETE FROM t; SELECT $$"},
 		{name: "refuses an empty query"},
 		{name: "refuses a query of only space", sql: " \n\t"},
 		{name: "refuses a query of only a comment", sql: "-- nothing"},
@@ -54,7 +78,7 @@ func TestReadingAPageAtATime(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Reads(tt.sql); got != tt.want {
+			if got := tt.dialect.Reads(tt.sql); got != tt.want {
 				t.Errorf("Reads(%q) = %v, want %v", tt.sql, got, tt.want)
 			}
 		})
@@ -62,11 +86,15 @@ func TestReadingAPageAtATime(t *testing.T) {
 }
 
 func TestStatements(t *testing.T) {
+	// postgres is the dialect of a database with dollar quoted strings.
+	postgres := Dialect{DollarQuotes: true}
 	t.Run("of a query", func(t *testing.T) {
 		tests := []struct {
 			name string
-			sql  string
-			want []string
+			// dialect is that of the database the query is for, and the SQL the databases share when not set.
+			dialect Dialect
+			sql     string
+			want    []string
 		}{
 			{
 				name: "are none in an empty query",
@@ -144,14 +172,51 @@ func TestStatements(t *testing.T) {
 				want: []string{"SELECT 1", "SELECT 2"},
 			},
 			{
-				name: "are not split inside a dollar quoted body",
-				sql:  "DO $$ BEGIN a; b; END $$; SELECT 2",
-				want: []string{"DO $$ BEGIN a; b; END $$", "SELECT 2"},
+				name:    "are not split inside a dollar quoted body of PostgreSQL",
+				dialect: postgres,
+				sql:     "DO $$ BEGIN a; b; END $$; SELECT 2",
+				want:    []string{"DO $$ BEGIN a; b; END $$", "SELECT 2"},
 			},
 			{
-				name: "are not split inside a tagged dollar quoted body",
-				sql:  "DO $f$ a; $$ b; $f$; SELECT 2",
-				want: []string{"DO $f$ a; $$ b; $f$", "SELECT 2"},
+				name:    "are not split inside a tagged dollar quoted body of PostgreSQL",
+				dialect: postgres,
+				sql:     "DO $f$ a; $$ b; $f$; SELECT 2",
+				want:    []string{"DO $f$ a; $$ b; $f$", "SELECT 2"},
+			},
+			{
+				name:    "are not split inside a body whose tag has an underscore",
+				dialect: postgres,
+				sql:     "SELECT $a_b$x;y$a_b$; SELECT 2",
+				want:    []string{"SELECT $a_b$x;y$a_b$", "SELECT 2"},
+			},
+			{
+				name:    "are split after a numbered parameter of PostgreSQL",
+				dialect: postgres,
+				sql:     "SELECT $1; SELECT $2",
+				want:    []string{"SELECT $1", "SELECT $2"},
+			},
+			{
+				name:    "are split after a dollar in a string of PostgreSQL",
+				dialect: postgres,
+				sql:     "SELECT '$'; SELECT 2",
+				want:    []string{"SELECT '$'", "SELECT 2"},
+			},
+			{
+				name:    "are split after a dollar that opens nothing",
+				dialect: postgres,
+				sql:     "SELECT $; SELECT 2",
+				want:    []string{"SELECT $", "SELECT 2"},
+			},
+			{
+				name:    "are split after a dollar in a name",
+				dialect: postgres,
+				sql:     "SELECT a$$; SELECT b$$",
+				want:    []string{"SELECT a$$", "SELECT b$$"},
+			},
+			{
+				name: "are split at a semicolon between dollars where the database has no dollar quotes",
+				sql:  "SELECT $$ a; b $$",
+				want: []string{"SELECT $$ a", "b $$"},
 			},
 			{
 				name: "are split after a numbered parameter",
@@ -169,15 +234,16 @@ func TestStatements(t *testing.T) {
 				want: []string{"SELECT 1 /* a; SELECT 2"},
 			},
 			{
-				name: "are not split after a dollar quoted body left open",
-				sql:  "DO $$ a; b",
-				want: []string{"DO $$ a; b"},
+				name:    "are not split after a dollar quoted body left open",
+				dialect: postgres,
+				sql:     "DO $$ a; b",
+				want:    []string{"DO $$ a; b"},
 			},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				var got []string
-				for _, s := range Statements(tt.sql) {
+				for _, s := range tt.dialect.Statements(tt.sql) {
 					got = append(got, tt.sql[s.Start:s.End])
 				}
 				if !slices.Equal(got, tt.want) {
@@ -187,30 +253,6 @@ func TestStatements(t *testing.T) {
 		}
 	})
 
-	t.Run("a dollar quoted string", func(t *testing.T) {
-		tests := []struct {
-			name string
-			sql  string
-			// want is set where the query may hold a dollar quoted string.
-			want bool
-		}{
-			{name: "is not seen in a plain query", sql: "SELECT 1"},
-			{name: "is seen with an empty tag", sql: "SELECT $$a$$", want: true},
-			{name: "is seen with a tag", sql: "DO $body$ BEGIN END $body$", want: true},
-			{name: "is seen with a tag that has an underscore", sql: "SELECT $a_b$x$a_b$", want: true},
-			{name: "is not seen in numbered parameters", sql: "SELECT $1, $2"},
-			{name: "is not seen in a dollar alone", sql: "SELECT '$'"},
-			{name: "is not seen in a dollar at the end", sql: "SELECT $"},
-			{name: "is not seen in an empty query"},
-		}
-		for _, tt := range tests {
-			t.Run(tt.name, func(t *testing.T) {
-				if got := hasDollarQuote(tt.sql); got != tt.want {
-					t.Errorf("hasDollarQuote(%q) = %v, want %v", tt.sql, got, tt.want)
-				}
-			})
-		}
-	})
 }
 
 func TestOrdering(t *testing.T) {

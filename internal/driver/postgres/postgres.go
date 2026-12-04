@@ -28,6 +28,9 @@ type Driver struct {
 
 var _ driver.Driver = Driver{}
 
+// dialect is what PostgreSQL and CockroachDB write that other databases do not.
+var dialect = sqltext.Dialect{DollarQuotes: true, NestedComments: true, EscapeStrings: true}
+
 func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
 		return nil, errors.New("a PostgreSQL connection needs host, the server of its database")
@@ -106,9 +109,9 @@ func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + tabl
 
 func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
 
-func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+func (Driver) Statements(text string) []driver.Span { return dialect.Statements(text) }
 
-func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+func (Driver) Reads(text string) bool { return dialect.Reads(text) }
 
 // OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // PostgreSQL puts it there by itself, so only a database that does not is told.

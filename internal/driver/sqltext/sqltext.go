@@ -1,7 +1,7 @@
 // Package sqltext answers what the drivers of the databases that speak SQL are asked about the text of a query.
 //
-// ponytail: one reading for every dialect, which takes the quotes and comments of them all and is unsure rather than wrong where they differ.
-// Give it the dialect of the caller when one of them needs a statement read as its database reads it.
+// ponytail: but for what a Dialect names, one reading for every database, which takes the quotes and comments of them all and is unsure rather than wrong where they differ.
+// Add a field to Dialect when one of them needs a statement read as its database reads it.
 package sqltext
 
 import (
@@ -10,11 +10,24 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
+// Dialect is what one database writes that the others do not. Its zero value is the SQL they share.
+type Dialect struct {
+	// DollarQuotes is set for a database that takes $$…$$ and $tag$…$tag$ as strings, as PostgreSQL does.
+	DollarQuotes bool
+	// NestedComments is set for a database whose block comments hold others, as PostgreSQL's do, so that the first */ may not end one.
+	NestedComments bool
+	// EscapeStrings is set for a database where a backslash escapes a quote in a string written E'…', as in PostgreSQL.
+	EscapeStrings bool
+}
+
+// Reads is Dialect.Reads for the SQL the databases share.
+func Reads(sql string) bool { return Dialect{}.Reads(sql) }
+
+// Statements is Dialect.Statements for the SQL the databases share.
+func Statements(sql string) []driver.Span { return Dialect{}.Statements(sql) }
+
 // Reads reports whether sql is a single statement that only reads, so that its rows can be read a page at a time.
-func Reads(sql string) bool {
-	if hasDollarQuote(sql) {
-		return false
-	}
+func (d Dialect) Reads(sql string) bool {
 	var code strings.Builder
 	ended := false
 	for i := 0; i < len(sql); {
@@ -30,16 +43,32 @@ func Reads(sql string) bool {
 		// MySQL runs what /*! and /*+ comments hold, so they are read as code.
 		case c == '/' && strings.HasPrefix(sql[i:], "/*") && !strings.HasPrefix(sql[i:], "/*!") && !strings.HasPrefix(sql[i:], "/*+"):
 			end := strings.Index(sql[i+2:], "*/")
-			if end < 0 {
+			// ponytail: a comment inside a comment is not followed to its end, and leaves the scan unsure. Count them to read such a query a page at a time.
+			if end < 0 || d.NestedComments && strings.Contains(sql[i+2:i+2+end], "/*") {
 				return false
 			}
 			i += 2 + end + 2
+			code.WriteByte(' ')
+			continue
+		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
+			next, quote := dollarQuote(sql, i)
+			if ended || quote && next < 0 {
+				return false
+			}
+			if !quote {
+				next = i + 1
+			}
+			i = next
 			code.WriteByte(' ')
 			continue
 		case c == '\'' || c == '"' || c == '`':
 			// Backslash escapes are not followed: where they would matter, the scan ends up unsure rather than wrong.
 			end := strings.IndexByte(sql[i+1:], c)
 			if end < 0 || ended {
+				return false
+			}
+			// The quote found may be one a backslash escapes, with the string going on after it.
+			if d.EscapeStrings && c == '\'' && escapeString(sql, i) && strings.IndexByte(sql[i+1:i+1+end], '\\') >= 0 {
 				return false
 			}
 			i += 1 + end + 1
@@ -75,21 +104,27 @@ func Reads(sql string) bool {
 	return false
 }
 
-// hasDollarQuote reports whether sql may hold a PostgreSQL dollar-quoted string, such as $$…$$ or $body$…$body$.
-func hasDollarQuote(sql string) bool {
-	for i := 0; i < len(sql); i++ {
-		if sql[i] != '$' {
-			continue
-		}
-		j := i + 1
-		for j < len(sql) && (lower(sql[j]) >= 'a' && lower(sql[j]) <= 'z' || sql[j] == '_') {
-			j++
-		}
-		if j < len(sql) && sql[j] == '$' {
-			return true
-		}
+// dollarQuote reports whether a dollar-quoted string opens at the dollar at i, and returns where it ends, just past its closing tag, or -1 when it is left open.
+// A tag starts with no digit, which is what tells $tag$ from a parameter such as $1.
+func dollarQuote(sql string, i int) (end int, quote bool) {
+	j := i + 1
+	for j < len(sql) && isNameByte(sql[j]) && sql[j] != '$' {
+		j++
 	}
-	return false
+	if j >= len(sql) || sql[j] != '$' || j > i+1 && sql[i+1] >= '0' && sql[i+1] <= '9' {
+		return 0, false
+	}
+	tag := sql[i : j+1]
+	n := strings.Index(sql[j+1:], tag)
+	if n < 0 {
+		return -1, true
+	}
+	return j + 1 + n + len(tag), true
+}
+
+// escapeString reports whether the quote at i opens a string written E'…'.
+func escapeString(sql string, i int) bool {
+	return i > 0 && lower(sql[i-1]) == 'e' && (i == 1 || !isNameByte(sql[i-2]))
 }
 
 func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
@@ -103,9 +138,9 @@ func lower(c byte) byte {
 
 // Statements returns where each statement of sql is, without the semicolon that ends it or the space around it.
 //
-// A semicolon ends a statement only outside strings, quoted names, comments and PostgreSQL's dollar-quoted bodies.
+// A semicolon ends a statement only outside strings, quoted names, comments and the dollar-quoted bodies of a database that has them.
 // Backslash escapes are not followed, as the two databases disagree on them: where one matters, MySQL gets a statement cut short inside a string, which it refuses rather than runs.
-func Statements(sql string) []driver.Span {
+func (d Dialect) Statements(sql string) []driver.Span {
 	var out []driver.Span
 	start, code := 0, false
 	end := func(at int) {
@@ -139,24 +174,18 @@ func Statements(sql string) []driver.Span {
 				break
 			}
 			i += n + 2
-		case c == '$' && (i == 0 || !isNameByte(sql[i-1])):
+		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
 			code = true
 			// $tag$ opens a body that runs to the same tag, semicolons and all.
-			j := i + 1
-			for j < len(sql) && isNameByte(sql[j]) && sql[j] != '$' {
-				j++
-			}
-			if j >= len(sql) || sql[j] != '$' {
+			next, quote := dollarQuote(sql, i)
+			switch {
+			case !quote:
 				i++
-				break
-			}
-			tag := sql[i : j+1]
-			n := strings.Index(sql[j+1:], tag)
-			if n < 0 {
+			case next < 0:
 				i = len(sql)
-				break
+			default:
+				i = next
 			}
-			i = j + 1 + n + len(tag)
 		case c == ';':
 			end(i)
 			i++
