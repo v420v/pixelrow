@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	// maxRows is how many rows are kept of the result of a query, which is read to its end.
+	// maxRows is how many rows are kept of the result of a query, which is read to its end unless its rows are scanned at a cost.
 	maxRows = 1000
 	// tablePage is how many rows of a table are asked for at a time.
 	tablePage = 100
@@ -96,7 +96,7 @@ type result struct {
 	cols    []driver.Column
 	columns []ui.TableColumn
 	rows    [][]driver.Value
-	// total counts the rows of a result read to its end, including those past maxRows that were not kept.
+	// total counts the rows read of a result, including those past maxRows that were not kept.
 	total   int
 	command string
 	elapsed time.Duration
@@ -110,7 +110,7 @@ type result struct {
 	pageErr error
 	// loading is set while the next page is being read.
 	loading bool
-	// stopped is set when rows of a table were left unread: the pages given up before the last, or more than a result keeps.
+	// stopped is set when rows were left unread: the pages of a table given up before the last, or more than a result keeps.
 	stopped bool
 
 	table ui.ListState
@@ -156,6 +156,14 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 	return p
 }
 
+// noBars turns off the bars of an editor that find a text or go to a line, for one too small to hold them.
+var noBars = []editor.Binding{
+	{Mods: ui.Cmd, Key: ui.KeyF, Command: editor.NoCommand},
+	{Mods: ui.Cmd | ui.Alt, Key: ui.KeyF, Command: editor.NoCommand},
+	{Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, Command: editor.NoCommand},
+	{Mods: ui.Ctrl, Key: ui.KeyG, Command: editor.NoCommand},
+}
+
 // SetTable makes p the pane of the table t, read under cond, and its editor the field of the condition.
 func (p *QueryPane) SetTable(t *tableRef, cond string) {
 	p.table = t
@@ -163,12 +171,7 @@ func (p *QueryPane) SetTable(t *tableRef, cond string) {
 	e.Label, e.Placeholder = locales.TableFilter(), locales.TableFilter()
 	e.LineNumbers, e.NoFolding, e.NoActiveLine, e.NoScrollbars, e.FitContent = editor.LineNumbersOff, true, true, true, true
 	// A field of one line has no room for the bars that find a text or go to a line.
-	e.Bindings = append(e.Bindings,
-		editor.Binding{Mods: ui.Cmd, Key: ui.KeyF, Command: editor.NoCommand},
-		editor.Binding{Mods: ui.Cmd | ui.Alt, Key: ui.KeyF, Command: editor.NoCommand},
-		editor.Binding{Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, Command: editor.NoCommand},
-		editor.Binding{Mods: ui.Ctrl, Key: ui.KeyG, Command: editor.NoCommand},
-	)
+	e.Bindings = append(e.Bindings, noBars...)
 	// Enter reads the rows, unless it chooses a completion. Shift+Enter still opens a line, for a long condition.
 	dot := e.OnInput
 	e.OnInput = func(ev ui.InputEvent) bool {
@@ -338,22 +341,31 @@ func (p *QueryPane) filterView(c *ui.Context) {
 	})
 }
 
-// queryButton builds the button that shows the whole query the rows on screen were read with, of which the field holds only the condition.
+// queryButton builds the button that shows the whole query of the rows on screen, of which the field holds only the condition.
+// It is the query that reads them all at once, in the order they are in, whatever pages they came in.
 func (p *QueryPane) queryButton(c *ui.Context) {
 	t := c.Theme()
 	tr := p.table
-	// The rows of a query that failed are of the one before it, and its text is in the error.
+	// Nothing was asked where the session could not be opened.
 	shown := p.result != nil && p.result.query != nil && p.result.sql != ""
 	b := toggleButton(c, iconCode, locales.TableQuery(), tr.queryOpen).Tooltip(locales.TableQueryTip()).Disabled(!shown).OnClick(func() {
 		if tr.queryOpen = !tr.queryOpen; tr.queryOpen {
-			buf := editor.NewBuffer(p.result.sql)
+			all := *p.result.query
+			all.Limit, all.Offset = max(len(p.result.rows), tablePage), 0
+			sql, paged := p.drv.Select(all)
+			if !paged {
+				sql = p.result.sql
+			}
+			buf := editor.NewBuffer(sql)
 			buf.SetLanguage(editor.LanguageNamed("SQL"))
-			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff}
+			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff, Bindings: noBars}
 		}
 	})
 	ui.Popover(c, b, &tr.queryOpen, func() {
 		ui.Row(c).Width(520).Padding(t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Start).Children(func() {
-			editor.View(c, tr.query).Grow(1).MinWidth(0)
+			ui.Scroll(c).Grow(1).MinWidth(0).MaxHeight(320).Children(func() {
+				editor.View(c, tr.query).FillWidth()
+			})
 			iconButton(c, iconCopy, locales.TableQueryCopy()).OnClick(func() { c.WriteClipboard(tr.query.Buffer.String()) })
 		})
 	})
@@ -562,6 +574,10 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
+	// The query it shows is of rows about to be replaced.
+	if p.table != nil {
+		p.table.queryOpen = false
+	}
 	go func() {
 		p.session.Lock()
 		rs := run(ctx)
@@ -766,11 +782,17 @@ func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
 	if err != nil {
 		return []*result{r}, err
 	}
+	// Rows scanned out of a database at a cost each are not read on to be counted: reading stops at what a result keeps.
+	scan, _ := res.(driver.Scanning)
 	var rs []*result
 	for res.NextResultSet() {
 		r := &result{sql: sql, row: -1}
 		r.setColumns(res.Columns())
 		for res.Next() {
+			if r.total == maxRows && scan != nil && scan.Scanning() {
+				r.stopped = true
+				break
+			}
 			if r.total < maxRows {
 				r.rows = append(r.rows, res.Row())
 			}

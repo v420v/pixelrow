@@ -49,7 +49,7 @@
   "tableReload": "再読み込み",
   "tableReloadTip": "行を先頭から読み直す",
   "tableQuery": "クエリ",
-  "tableQueryTip": "この行を読み込んだクエリ",
+  "tableQueryTip": "この行を読み込むクエリ",
   "tableQueryCopy": "クエリをコピー",
   "tableFilter": "WHERE age > 20",
   "queryReadOnly": "読み取り専用",

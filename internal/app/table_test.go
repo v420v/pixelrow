@@ -26,6 +26,8 @@ type tableConn struct {
 	driver.Conn
 	rows    int
 	queries *[]string
+	// scanned is set for rows that cost the database a scan each, as tableRows then reports.
+	scanned bool
 	// fails, if not nil, is what the next query fails with, once.
 	fails *error
 }
@@ -50,7 +52,7 @@ func (c tableConn) Query(_ context.Context, sql string) (driver.Results, error) 
 		offset, _ := strconv.Atoi(m[2])
 		from, to = min(offset, c.rows), min(offset+limit, c.rows)
 	}
-	return &tableRows{next: from, end: to}, nil
+	return &tableRows{next: from, end: to, scanned: c.scanned}, nil
 }
 
 func (tableConn) Exec(context.Context, string, ...driver.Value) (int64, error) { return 1, nil }
@@ -63,6 +65,7 @@ func (tableConn) Ping(context.Context) error { return nil }
 type tableRows struct {
 	driver.Results
 	next, end int
+	scanned   bool
 	// set counts the calls of NextResultSet.
 	set int
 }
@@ -74,6 +77,7 @@ func (r *tableRows) Row() []driver.Value {
 	return []driver.Value{text(strconv.Itoa(r.next)), text("user" + strconv.Itoa(r.next))}
 }
 func (r *tableRows) Command() string { return "SELECT" }
+func (r *tableRows) Scanning() bool  { return r.scanned }
 func (r *tableRows) Err() error      { return nil }
 func (r *tableRows) Close() error    { return nil }
 
@@ -84,9 +88,12 @@ func tablePane(t *testing.T, drv driver.Driver, rows int) (p *QueryPane, queries
 	queries = new([]string)
 	// What the pane hands back is run by the test, as the app runs it on the thread of its views.
 	shows := make(chan func(), 8)
-	open := func(context.Context) (driver.Conn, error) { return tableConn{rows: rows, queries: queries}, nil }
-	p = NewQueryPane(drv, open, func(fn func()) { shows <- fn })
 	_, paged := drv.Select(driver.Query{})
+	// The rows of a database that takes no page are scanned out of it.
+	open := func(context.Context) (driver.Conn, error) {
+		return tableConn{rows: rows, queries: queries, scanned: !paged}, nil
+	}
+	p = NewQueryPane(drv, open, func(fn func()) { shows <- fn })
 	p.SetTable(&tableRef{schema: "public", table: "users", drv: drv, paged: paged}, "")
 	wait = func() {
 		t.Helper()
@@ -160,8 +167,9 @@ func TestRowsOfATable(t *testing.T) {
 				t.Fatal(err)
 			}
 			tester.Frame()
-			if got := p.table.query.Buffer.String(); !p.table.queryOpen || got != last() {
-				t.Errorf("open %v, showing %q want %q", p.table.queryOpen, got, last())
+			want := all + " WHERE (id > 1 -- some\n) ORDER BY \"id\" LIMIT 100 OFFSET 0"
+			if got := p.table.query.Buffer.String(); !p.table.queryOpen || got != want {
+				t.Errorf("open %v, showing %q want %q", p.table.queryOpen, got, want)
 			}
 			tester.Key(0, ui.KeyEscape)
 			tester.Frame()

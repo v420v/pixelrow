@@ -770,3 +770,6 @@ func (c *conn) refuse(ctx context.Context, args []string) error {
 	}
 	return fmt.Errorf("%s %s", strings.ToUpper(args[0]), reason)
 }
+
+// Scanning reports whether the rows being read are keys, which are scanned with several commands for each.
+func (r *results) Scanning() bool { return r.scan != nil }

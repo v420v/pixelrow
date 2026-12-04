@@ -241,3 +241,9 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// Scanning is what Results implement when the rows of some result sets are scanned out of the database, each at a cost, as the keys of Redis are.
+type Scanning interface {
+	// Scanning reports whether the current result set is one of those: a reader stops at the rows it keeps, and does not read on to count the rest.
+	Scanning() bool
+}
