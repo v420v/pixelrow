@@ -262,7 +262,7 @@ func TestResultSummary(t *testing.T) {
 			want:   "Showing first 1,000 of 25,000 rows · 5 ms",
 		},
 		{
-			name:   "puts a plus after the count while rows remain on the server",
+			name:   "puts a plus after the count while the table may have more rows",
 			result: &result{columns: one, rows: rows(500), more: true},
 			want:   "500+ rows · 5 ms",
 		},

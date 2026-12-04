@@ -297,7 +297,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 			// A pane with edits not yet committed reads nothing, so its condition is left to say what its rows are of.
 			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
 				tb.view = 0
-				tb.pane.table.where, tb.pane.table.draft = cond, cond
+				tb.pane.setCondition(cond)
 			}
 			tb.pane.Reload()
 			return
@@ -332,7 +332,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	}
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views
 	_, paged := drv.Select(driver.Query{Schema: schema, Table: table})
-	tb.pane.table = &tableRef{schema: schema, table: table, drv: drv, paged: paged, where: cond, draft: cond}
+	tb.pane.SetTable(&tableRef{schema: schema, table: table, drv: drv, paged: paged}, cond)
 	tb.pane.Reload()
 }
 

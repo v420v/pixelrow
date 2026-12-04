@@ -172,7 +172,6 @@ func trim(sql string, s driver.Span) driver.Span {
 	return s
 }
 
-// isNameByte reports whether c can be part of a name written without quotes. Bytes of other scripts count, as names in them need no quotes.
 // parenParameter returns where the parameter at i ends when it is one with parentheses, and 0 when it is not.
 // The parentheses run to the first ) or space, quotes, brackets and semicolons included.
 func parenParameter(sql string, i int) int {
@@ -207,6 +206,7 @@ func parenParameter(sql string, i int) int {
 	return 0
 }
 
+// isNameByte reports whether c can be part of a name written without quotes. Bytes of other scripts count, as names in them need no quotes.
 func isNameByte(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }

@@ -77,6 +77,9 @@ const (
 	tinyText  = 11
 	// itemRadius rounds what a panel fills: the search field, the items of the tree and the buttons under the pointer or chosen, and the tabs.
 	itemRadius = 7
+	// fieldHeight and fieldRadius shape the field of a table's condition, a pill as the address of a browser is.
+	fieldHeight = 34
+	fieldRadius = 11
 )
 
 // monospace is the font of data: the cells of a result, and names read as code.

@@ -156,14 +156,84 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 	return p
 }
 
+// SetTable makes p the pane of the table t, read under cond, and its editor the field of the condition.
+func (p *QueryPane) SetTable(t *tableRef, cond string) {
+	p.table = t
+	e := p.editor
+	e.Label, e.Placeholder = locales.TableFilter(), locales.TableFilter()
+	e.LineNumbers, e.NoFolding, e.NoActiveLine, e.NoScrollbars, e.FitContent = editor.LineNumbersOff, true, true, true, true
+	// A field of one line has no room for the bars that find a text or go to a line.
+	e.Bindings = append(e.Bindings,
+		editor.Binding{Mods: ui.Cmd, Key: ui.KeyF, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Cmd | ui.Alt, Key: ui.KeyF, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, Command: editor.NoCommand},
+		editor.Binding{Mods: ui.Ctrl, Key: ui.KeyG, Command: editor.NoCommand},
+	)
+	// Enter reads the rows, unless it chooses a completion. Shift+Enter still opens a line, for a long condition.
+	dot := e.OnInput
+	e.OnInput = func(ev ui.InputEvent) bool {
+		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && ev.Mods == 0 && !t.suggesting {
+			p.Reload()
+			return true
+		}
+		return dot(ev)
+	}
+	e.RenderCompletions = func(c *ui.Context, panel ui.Element, m *editor.CompletionMenu) {
+		t.suggesting = true
+		editor.DefaultCompletions(c, panel, m)
+	}
+	p.setCondition(cond)
+}
+
+// setCondition puts cond in the field as the user would write it, and reads the rows under it from the next time on.
+func (p *QueryPane) setCondition(cond string) {
+	p.table.where = cond
+	if cond != "" {
+		cond = "WHERE " + cond
+	}
+	p.editor.Buffer.Set(cond)
+}
+
+// condition returns the condition text holds, which is written after the word WHERE as in a query.
+// The word may be left out.
+func condition(text string) string {
+	text = strings.TrimSpace(text)
+	if len(text) >= 5 && strings.EqualFold(text[:5], "WHERE") && (len(text) == 5 || !isWordByte(text[5])) {
+		text = strings.TrimSpace(text[5:])
+	}
+	return text
+}
+
+// isWordByte reports whether c can be part of a name written without quotes, which the word WHERE ends before.
+func isWordByte(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
 // offer shows the completions for the caret at offset, when they come, unless the text has changed by then.
 func (p *QueryPane) offer(offset int) {
 	if p.Complete == nil {
 		return
 	}
+	// The condition of a table is completed as the end of the query it is of, which names the table its columns are of.
+	lead := ""
+	if t := p.table; t != nil {
+		lead = "SELECT * FROM " + t.drv.QuoteIdent(t.table) + " "
+		if t.schema != "" {
+			lead = "SELECT * FROM " + t.drv.QuoteIdent(t.schema) + "." + t.drv.QuoteIdent(t.table) + " "
+		}
+	}
+	text := p.editor.Buffer.String()
+	// A condition written without its word would have its first name read as another name of the table.
+	if p.table != nil && condition(text) == strings.TrimSpace(text) {
+		lead += "WHERE "
+	}
 	version := p.editor.Buffer.Version()
-	p.Complete(p.editor.Buffer.String(), offset, func(start int, items []editor.Completion) {
+	p.Complete(lead+text, len(lead)+offset, func(start int, items []editor.Completion) {
 		if p.editor.Buffer.Version() == version {
+			// A start below 0 stands for the word at the caret.
+			if start >= 0 {
+				start = max(start-len(lead), 0)
+			}
 			p.editor.ShowCompletions(start, items)
 		}
 	})
@@ -171,14 +241,13 @@ func (p *QueryPane) offer(offset int) {
 
 func (p *QueryPane) View(c *ui.Context) {
 	t := c.Theme()
-	// The tab of a table shows no editor.
-	if p.table == nil {
-		if p.dotted {
-			p.dotted = false
-			if at := p.editor.Cursor(); at > 0 && p.editor.Buffer.Slice(at-1, at) == "." {
-				p.offer(at)
-			}
+	if p.dotted {
+		p.dotted = false
+		if at := p.editor.Cursor(); at > 0 && p.editor.Buffer.Slice(at-1, at) == "." {
+			p.offer(at)
 		}
+	}
+	if p.table == nil {
 		p.markTarget(t.Accent.Alpha(0.09))
 	}
 	if p.table != nil {
@@ -190,12 +259,7 @@ func (p *QueryPane) View(c *ui.Context) {
 	c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 
 	ui.Column(c).Fill().Children(func() {
-		bar := ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Center)
-		// A faint wash of the connection's color over the whole bar tells where the query runs without shouting it.
-		if p.Color != (ui.Color{}) {
-			bar.Background(p.Color.Alpha(0.08))
-		}
-		bar.Children(func() {
+		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 			if p.table != nil {
 				primaryIconButton(c, iconReload, locales.TableReload()).Tooltip(locales.TableReloadTip()).Disabled(p.busy() || p.unsaved()).OnClick(p.Reload)
 			} else {
@@ -228,14 +292,14 @@ func (p *QueryPane) View(c *ui.Context) {
 				p.Trailing(c)
 			}
 		})
-		hairline(c)
 		if p.table != nil {
 			if p.table.paged {
 				p.filterView(c)
-				hairline(c)
 			}
+			hairline(c)
 			ui.Column(c).Grow(1).FillWidth().Children(func() { p.resultView(c) })
 		} else {
+			hairline(c)
 			ui.SplitVerticalPercent(c, &p.split, func() {
 				editor.View(c, p.editor).Fill().AutoFocus()
 			}, func() {
@@ -247,15 +311,51 @@ func (p *QueryPane) View(c *ui.Context) {
 	})
 }
 
-// filterView builds the field of the condition the rows of the pane's table are read under.
+// filterView builds the field of the condition the rows of the pane's table are read under: the pane's editor, so that it colors and completes SQL as the editor of a query does.
+// It is a pill as the address of a browser is, apart from the bar above it.
 func (p *QueryPane) filterView(c *ui.Context) {
 	t := c.Theme()
-	ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "WHERE").FontSize(smallText).FontWeight(600).TextColor(t.TextMuted).SingleLine()
-		in := ui.TextInput(c, &p.table.draft).Placeholder(locales.TableFilter()).Label(locales.TableFilter()).Grow(1).MinWidth(0).Height(24).FontSize(smallText)
-		if in.Submitted() {
-			p.Reload()
+	ui.Row(c).FillWidth().Shrink(0).Padding(t.Space(1), t.Space(3), t.Space(2.5), t.Space(3)).Children(func() {
+		pill := ui.Row(c).Grow(1).MinWidth(0).MinHeight(fieldHeight).Padding(t.Space(1.5), t.Space(3)).AlignItems(ui.Center).Radius(fieldRadius)
+		// A shade of the text in place of a border: deeper under the pointer, and deeper still while the field is typed in.
+		shade := float32(0.06)
+		switch {
+		case p.editor.Focused():
+			shade = 0.12
+		case pill.Hovered():
+			shade = 0.09
 		}
+		// The shade shows through the editor, which would fill itself with the color of the window.
+		theme := editor.DefaultTheme(t)
+		theme.Background = t.Text.Alpha(0)
+		p.editor.Theme = theme
+		// The completions say that they show by being built, in the editor below.
+		p.table.suggesting = false
+		pill.Background(t.Text.Alpha(shade)).Gap(t.Space(2)).Children(func() {
+			editor.View(c, p.editor).Grow(1).MinWidth(0)
+			p.queryButton(c)
+		})
+	})
+}
+
+// queryButton builds the button that shows the whole query the rows on screen were read with, of which the field holds only the condition.
+func (p *QueryPane) queryButton(c *ui.Context) {
+	t := c.Theme()
+	tr := p.table
+	// The rows of a query that failed are of the one before it, and its text is in the error.
+	shown := p.result != nil && p.result.query != nil && p.result.sql != ""
+	b := toggleButton(c, iconCode, locales.TableQuery(), tr.queryOpen).Tooltip(locales.TableQueryTip()).Disabled(!shown).OnClick(func() {
+		if tr.queryOpen = !tr.queryOpen; tr.queryOpen {
+			buf := editor.NewBuffer(p.result.sql)
+			buf.SetLanguage(editor.LanguageNamed("SQL"))
+			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff}
+		}
+	})
+	ui.Popover(c, b, &tr.queryOpen, func() {
+		ui.Row(c).Width(520).Padding(t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Start).Children(func() {
+			editor.View(c, tr.query).Grow(1).MinWidth(0)
+			iconButton(c, iconCopy, locales.TableQueryCopy()).OnClick(func() { c.WriteClipboard(tr.query.Buffer.String()) })
+		})
 	})
 }
 
@@ -433,7 +533,7 @@ func (p *QueryPane) Reload() {
 	if p.table == nil || p.busy() || p.unsaved() {
 		return
 	}
-	p.table.where = strings.TrimSpace(p.table.draft)
+	p.table.where = condition(p.editor.Buffer.String())
 	p.loadTable(tablePage, false)
 }
 
@@ -475,7 +575,7 @@ func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *
 			r := rs[len(rs)-1]
 			p.running, p.results, p.set, p.result = false, rs, len(rs)-1, r
 			done(r)
-			p.settle(r)
+			p.settle()
 		})
 	}()
 }
@@ -485,7 +585,7 @@ func (p *QueryPane) busy() bool {
 }
 
 // settle follows a run or a page read, which ends the query.
-func (p *QueryPane) settle(r *result) {
+func (p *QueryPane) settle() {
 	if p.closing {
 		p.closing = false
 		p.closeConn()
@@ -526,7 +626,7 @@ func (p *QueryPane) nextPage(r *result) {
 			if err != nil {
 				r.pageErr, r.stopped = err, true
 			}
-			p.settle(r)
+			p.settle()
 		})
 	}()
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
@@ -21,9 +22,14 @@ type tableRef struct {
 	drv           driver.Driver
 	// paged is set where the database takes a condition, an order and a page, as drv.Select reports.
 	paged bool
-	// where is the condition the rows are read under, as the user wrote it, or "" for every row.
-	// draft is what the field of the condition holds, which becomes where once it is entered.
-	where, draft string
+	// where is the condition the rows are read under, as the user wrote it after the word WHERE, or "" for every row.
+	// What the field of the condition holds, the pane's editor, becomes it once entered.
+	where string
+	// query shows the query the rows on screen were read with while queryOpen is set, and is made when it opens.
+	query     *editor.State
+	queryOpen bool
+	// suggesting is set while the field shows completions, which take Enter then.
+	suggesting bool
 	// order is the column the database sorts the rows by, or "" for the order of their keys.
 	order      string
 	descending bool
@@ -428,7 +434,7 @@ func (p *QueryPane) commit() {
 		p.update(func() {
 			p.running = false
 			closing := p.closing
-			p.settle(r)
+			p.settle()
 			if err != nil {
 				e.err = err
 				return

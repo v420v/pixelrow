@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
@@ -86,7 +87,7 @@ func tablePane(t *testing.T, drv driver.Driver, rows int) (p *QueryPane, queries
 	open := func(context.Context) (driver.Conn, error) { return tableConn{rows: rows, queries: queries}, nil }
 	p = NewQueryPane(drv, open, func(fn func()) { shows <- fn })
 	_, paged := drv.Select(driver.Query{})
-	p.table = &tableRef{schema: "public", table: "users", drv: drv, paged: paged}
+	p.SetTable(&tableRef{schema: "public", table: "users", drv: drv, paged: paged}, "")
 	wait = func() {
 		t.Helper()
 		select {
@@ -146,12 +147,24 @@ func TestRowsOfATable(t *testing.T) {
 			if err := tester.Click(locales.TableFilter()); err != nil {
 				t.Fatal(err)
 			}
-			tester.Type("id > 1 -- some")
+			tester.Type("where id > 1 -- some")
 			tester.Key(0, ui.KeyEnter)
 			wait()
 			if want := all + " WHERE (id > 1 -- some\n) ORDER BY \"id\" LIMIT 100 OFFSET 0"; last() != want {
 				t.Errorf("asked %q want %q", last(), want)
 			}
+		})
+		t.Run("show the whole query they were read with at the button of the field", func(t *testing.T) {
+			tester.Frame()
+			if err := tester.Click(locales.TableQuery()); err != nil {
+				t.Fatal(err)
+			}
+			tester.Frame()
+			if got := p.table.query.Buffer.String(); !p.table.queryOpen || got != last() {
+				t.Errorf("open %v, showing %q want %q", p.table.queryOpen, got, last())
+			}
+			tester.Key(0, ui.KeyEscape)
+			tester.Frame()
 		})
 		t.Run("are read again in the order of a header clicked, by the database", func(t *testing.T) {
 			tester.Frame()
@@ -230,7 +243,7 @@ func TestRowsOfATable(t *testing.T) {
 			}
 		})
 		t.Run("have no field for a condition", func(t *testing.T) {
-			if tester.HasText("WHERE") {
+			if tester.HasText(locales.TableFilter()) {
 				t.Error("the pane shows the field")
 			}
 		})
@@ -286,7 +299,7 @@ func TestRowsOfATable(t *testing.T) {
 
 	t.Run("under a condition typed but not entered", func(t *testing.T) {
 		p, queries, wait := tablePane(t, testDriver{}, 3)
-		p.table.draft = " id = 2 "
+		p.editor.Buffer.Set(" id = 2 ")
 		p.Reload()
 		wait()
 		t.Run("are read under it when they are read again", func(t *testing.T) {
@@ -362,7 +375,7 @@ func TestRowsOfATable(t *testing.T) {
 			wait()
 		})
 		t.Run("show the condition in its field, to change", func(t *testing.T) {
-			if got := a.tabs[a.active].pane.table.draft; got != `"id" = 2` {
+			if got := a.tabs[a.active].pane.editor.Buffer.String(); got != `WHERE "id" = 2` {
 				t.Errorf("the field holds %q", got)
 			}
 		})
@@ -376,3 +389,44 @@ type connDriver struct {
 }
 
 func (d connDriver) Open(context.Context, driver.Config) (driver.Conn, error) { return d.conn, nil }
+
+func TestConditionOfATable(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want string
+	}{
+		{name: "is what follows the word WHERE", text: "WHERE age > 20", want: "age > 20"},
+		{name: "takes the word in any case", text: "where age > 20", want: "age > 20"},
+		{name: "leaves out the space around it", text: "  WHERE\n age > 20 ", want: "age > 20"},
+		{name: "takes a parenthesis right after the word", text: "WHERE(age > 20)", want: "(age > 20)"},
+		{name: "is read as written when the word is left out", text: "age > 20", want: "age > 20"},
+		{name: "is none when only the word is written", text: "WHERE", want: ""},
+		{name: "keeps a column whose name starts with where", text: "where_from = 1", want: "where_from = 1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := condition(tt.text); got != tt.want {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+
+	t.Run("is completed as the end of the query of its table", func(t *testing.T) {
+		p, _, _ := tablePane(t, testDriver{}, 3)
+		var text string
+		var caret int
+		p.Complete = func(sql string, offset int, _ func(int, []editor.Completion)) { text, caret = sql, offset }
+		p.editor.Buffer.Set("WHERE na")
+		p.offer(len("WHERE na"))
+		want := `SELECT * FROM "public"."users" WHERE na`
+		if text != want || caret != len(want) {
+			t.Errorf("asked for %q at %d, want %q at its end", text, caret, want)
+		}
+		p.editor.Buffer.Set("na")
+		p.offer(len("na"))
+		if text != want {
+			t.Errorf("asked for %q without the word, want %q", text, want)
+		}
+	})
+}

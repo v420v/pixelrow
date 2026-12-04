@@ -734,18 +734,62 @@ func (msgs Messages) TableReloadTip() string {
 	return Catalog.Format(msgs.locale, "tableReloadTip", nil)
 }
 
-// TableFilter says "A condition in SQL, such as age > 20"
+// TableQuery says "Query"
 // in the language the app shows.
 //
-// The placeholder of the field after the word WHERE, where the user writes
-// the condition the rows of a table are read under.
-func TableFilter() string { return In(i18n.Locale()).TableFilter() }
+// The button at the end of the field of a table's condition, which shows
+// the whole query its rows were read with.
+func TableQuery() string { return In(i18n.Locale()).TableQuery() }
 
-// TableFilter says "A condition in SQL, such as age > 20"
+// TableQuery says "Query"
 // in the language of msgs.
 //
-// The placeholder of the field after the word WHERE, where the user writes
-// the condition the rows of a table are read under.
+// The button at the end of the field of a table's condition, which shows
+// the whole query its rows were read with.
+func (msgs Messages) TableQuery() string {
+	return Catalog.Format(msgs.locale, "tableQuery", nil)
+}
+
+// TableQueryTip says "The query these rows were read with"
+// in the language the app shows.
+//
+// The tooltip of the button that shows the query of a table's rows.
+func TableQueryTip() string { return In(i18n.Locale()).TableQueryTip() }
+
+// TableQueryTip says "The query these rows were read with"
+// in the language of msgs.
+//
+// The tooltip of the button that shows the query of a table's rows.
+func (msgs Messages) TableQueryTip() string {
+	return Catalog.Format(msgs.locale, "tableQueryTip", nil)
+}
+
+// TableQueryCopy says "Copy the query"
+// in the language the app shows.
+//
+// The button that copies the query of a table's rows.
+func TableQueryCopy() string { return In(i18n.Locale()).TableQueryCopy() }
+
+// TableQueryCopy says "Copy the query"
+// in the language of msgs.
+//
+// The button that copies the query of a table's rows.
+func (msgs Messages) TableQueryCopy() string {
+	return Catalog.Format(msgs.locale, "tableQueryCopy", nil)
+}
+
+// TableFilter says "WHERE age > 20"
+// in the language the app shows.
+//
+// The placeholder of the field where the user writes, in SQL, the condition
+// the rows of a table are read under. Keep the SQL as it is.
+func TableFilter() string { return In(i18n.Locale()).TableFilter() }
+
+// TableFilter says "WHERE age > 20"
+// in the language of msgs.
+//
+// The placeholder of the field where the user writes, in SQL, the condition
+// the rows of a table are read under. Keep the SQL as it is.
 func (msgs Messages) TableFilter() string {
 	return Catalog.Format(msgs.locale, "tableFilter", nil)
 }
@@ -901,13 +945,13 @@ func (msgs Messages) ResultShowingFirst(shown int, total int) string {
 // ResultRowsOrMore says "{count}+ rows"
 // in the language the app shows.
 //
-// The status line, while more rows wait on the server.
+// The status line, while a table may have more rows than were read.
 func ResultRowsOrMore(count int) string { return In(i18n.Locale()).ResultRowsOrMore(count) }
 
 // ResultRowsOrMore says "{count}+ rows"
 // in the language of msgs.
 //
-// The status line, while more rows wait on the server.
+// The status line, while a table may have more rows than were read.
 func (msgs Messages) ResultRowsOrMore(count int) string {
 	return Catalog.Format(msgs.locale, "resultRowsOrMore", map[string]any{"count": count})
 }
@@ -915,13 +959,15 @@ func (msgs Messages) ResultRowsOrMore(count int) string {
 // ResultStopped says "First {count} rows, reading stopped"
 // in the language the app shows.
 //
-// The status line, when the user stopped the reading of rows.
+// The status line, when rows of a table were left unread: more than are
+// kept, or after a page that failed.
 func ResultStopped(count int) string { return In(i18n.Locale()).ResultStopped(count) }
 
 // ResultStopped says "First {count} rows, reading stopped"
 // in the language of msgs.
 //
-// The status line, when the user stopped the reading of rows.
+// The status line, when rows of a table were left unread: more than are
+// kept, or after a page that failed.
 func (msgs Messages) ResultStopped(count int) string {
 	return Catalog.Format(msgs.locale, "resultStopped", map[string]any{"count": count})
 }

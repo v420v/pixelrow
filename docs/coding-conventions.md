@@ -18,7 +18,7 @@ Where the code and this file disagree, one of them is wrong: fix it in the same 
 - **Short, and a word where one will do**: `conn`, `result`, `browser`. A name is exported only when another package uses it.
 - **A receiver is one letter of its type**, the same in every method: `p *QueryPane`, `c *conn`, `r *results`.
 - **No `Get`.** What reports a state is named as the state: `busy()`, `alive()`, `unsaved()`.
-- **A constant is named for what it means**, and its comment gives the unit and the reason: `idleLimit`, `maxRows`, `tunnelStartLimit`.
+- **A constant is named for what it means**, and its comment gives the unit and the reason: `tablePage`, `maxRows`, `tunnelStartLimit`.
 - **A file is named for what it holds**, one screen or one concern: `query.go`, `sidebar.go`, `tunnel.go`.
 
 ## Comments
