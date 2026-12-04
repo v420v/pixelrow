@@ -50,9 +50,8 @@ type connections struct {
 	onSweep  func()
 	canSweep func() bool
 
-	loaded bool
-	nodes  []*connNode
-	// spaces holds the nodes as the sidebar pages them, and is never empty once loaded.
+	nodes []*connNode
+	// spaces holds the nodes as the sidebar pages them, and is never empty.
 	spaces []space
 	// pager is where the pages of the spaces are scrolled to, which is all that says which space shows.
 	pager ui.ScrollState
@@ -271,14 +270,6 @@ type connNode struct {
 
 func (s *connections) view(c *ui.Context) {
 	t := c.Theme()
-	if !s.loaded {
-		s.loaded = true
-		s.reload()
-	}
-	// A config file that could not be read yet leaves no spaces, and the sidebar still has a page to say so on.
-	if len(s.spaces) == 0 {
-		s.spaces = spacesOf(nil)
-	}
 
 	// What the tree and the buttons mark with a fill lets the panel's color through.
 	panel := ui.Themed(c, glass(c)).Fill().Background(t.Surface)
@@ -291,7 +282,7 @@ func (s *connections) view(c *ui.Context) {
 			ui.Spacer(c)
 			iconButton(c, iconSweep, locales.SidebarCloseTabs()).Tooltip(locales.SidebarCloseTabsTip()).Disabled(!s.canSweep()).OnClick(s.onSweep)
 			iconButton(c, iconFile, locales.SidebarOpenConfig()).Tooltip(locales.SidebarOpenConfigTip(s.path)).OnClick(s.openConfig)
-			iconButton(c, iconReload, locales.SidebarReload()).Tooltip(locales.SidebarReloadTip()).OnClick(s.reload)
+			iconButton(c, iconReload, locales.SidebarReload()).Tooltip(locales.SidebarReloadTip()).OnClick(s.reloadAsked)
 		})
 		// No room above: the heading's own bar already leaves as much as there is between the field and the tree.
 		ui.Row(c).FillWidth().Shrink(0).Padding(0, t.Space(2), t.Space(1.5), t.Space(2)).Children(func() {
@@ -538,14 +529,29 @@ func (s *connections) disconnect(n *connNode) {
 	s.closeTunnel(n.conf.Name)
 }
 
-// reload reads the config file again. Connections it changed or removed are disconnected.
-func (s *connections) reload() {
+// reload reads the config file again, on the thread of the caller.
+// It is for the start of the app, before there is a frame to keep waiting.
+func (s *connections) reload() { s.apply(s.read()) }
+
+// reloadAsked reads the config file again for the user, off the UI thread.
+func (s *connections) reloadAsked() {
+	go func() {
+		file, err := s.read()
+		s.update(func() { s.apply(file, err) })
+	}()
+}
+
+// read returns what the config file holds. It touches nothing but the file, so it can run off the UI thread.
+func (s *connections) read() (config.File, error) {
 	// A first run leaves an example to start from.
 	if err := config.Create(s.path); err != nil {
-		s.loadErr = err
-		return
+		return config.File{}, err
 	}
-	file, err := config.Load(s.path)
+	return config.Load(s.path)
+}
+
+// apply shows what read returned. Connections the file changed or removed are disconnected.
+func (s *connections) apply(file config.File, err error) {
 	s.loadErr = err
 	list := file.Connections
 	if err != nil {
