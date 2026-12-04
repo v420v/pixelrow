@@ -22,6 +22,8 @@ import (
 type Driver struct {
 	// Port is the port of a database that speaks PostgreSQL's protocol on one of its own, as CockroachDB does, or 0 for PostgreSQL's.
 	Port int
+	// NullsFirst is set for a database that sorts NULL before every value where PostgreSQL sorts it after, as CockroachDB does.
+	NullsFirst bool
 }
 
 var _ driver.Driver = Driver{}
@@ -108,8 +110,19 @@ func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(
 
 func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
 
+// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// PostgreSQL puts it there by itself, so only a database that does not is told.
 func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+	key := d.QuoteIdent(column)
+	switch {
+	case descending && d.NullsFirst:
+		key += " DESC NULLS FIRST"
+	case descending:
+		key += " DESC"
+	case d.NullsFirst:
+		key += " NULLS LAST"
+	}
+	return sqltext.OrderBy(tail, key)
 }
 
 type conn struct {

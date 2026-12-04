@@ -115,8 +115,14 @@ func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(
 
 func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
 
+// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// SQLite sorts NULL the other way unless told.
 func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	return sqltext.OrderBy(tail, d.QuoteIdent(column), descending)
+	key := d.QuoteIdent(column) + " NULLS LAST"
+	if descending {
+		key = d.QuoteIdent(column) + " DESC NULLS FIRST"
+	}
+	return sqltext.OrderBy(tail, key)
 }
 
 type conn struct {
