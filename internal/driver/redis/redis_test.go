@@ -871,3 +871,79 @@ func TestOrdering(t *testing.T) {
 		}
 	})
 }
+
+func TestStatements(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{
+			name: "are the commands of a text, one to a line",
+			text: "GET user:1\nDEL user:1",
+			want: []string{"GET user:1", "DEL user:1"},
+		},
+		{
+			name: "leave out the semicolon that ends a command",
+			text: "GET user:1;\nDEL user:1 ;",
+			want: []string{"GET user:1", "DEL user:1"},
+		},
+		{
+			name: "leave out the space around a command",
+			text: "  GET user:1  \r\n\tDEL user:1",
+			want: []string{"GET user:1", "DEL user:1"},
+		},
+		{
+			name: "pass over empty lines and comments",
+			text: "# the first user\n\nGET user:1\n-- and no more\n",
+			want: []string{"GET user:1"},
+		},
+		{
+			name: "keep a semicolon inside a line in its command",
+			text: "SET note a;b",
+			want: []string{"SET note a;b"},
+		},
+		{
+			name: "are none in an empty text",
+		},
+		{
+			name: "are none in a text of only a semicolon",
+			text: " ; ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, s := range (Driver{}).Statements(tt.text) {
+				got = append(got, tt.text[s.Start:s.End])
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReadingAPageAtATime(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		// want is set for a text whose rows are read a page at a time.
+		want bool
+	}{
+		{name: "reads the keys of SHOW KEYS", text: "SHOW KEYS", want: true},
+		{name: "reads the keys of a pattern in a database", text: "show keys user:* IN 1;", want: true},
+		{name: "refuses a command sent to the server", text: "GET user:1"},
+		{name: "refuses SELECT, which changes the database and reads nothing", text: "SELECT 1"},
+		{name: "refuses SHOW KEYS with a command after it", text: "SHOW KEYS\nGET user:1"},
+		{name: "refuses a command with a quote left open", text: `GET "user`},
+		{name: "refuses an empty text"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := (Driver{}).Reads(tt.text); got != tt.want {
+				t.Errorf("got %v want %v", got, tt.want)
+			}
+		})
+	}
+}

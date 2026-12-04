@@ -21,7 +21,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/v420v/pixelrow/internal/driver"
-	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
 type Driver struct{}
@@ -88,11 +87,31 @@ func (Driver) InsertDefaults(string) string { return "" }
 
 func (Driver) Placeholder(int) string { return "" }
 
-// ponytail: commands are told apart as the statements of SQL are, by the semicolon that may end each, which is all parse asks of the editor.
-func (Driver) Statements(text string) []driver.Span { return sqltext.Statements(text) }
+// Statements returns the commands of text, which are one to a line as parse reads them, without the semicolon that may end each.
+func (Driver) Statements(text string) []driver.Span {
+	var out []driver.Span
+	start := 0
+	for line := range strings.Lines(text) {
+		command := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), ";"))
+		if command != "" && !comment(command) {
+			at := start + strings.Index(line, command)
+			out = append(out, driver.Span{Start: at, End: at + len(command)})
+		}
+		start += len(line)
+	}
+	return out
+}
 
-// SHOW KEYS is what reads, as far as the reading of SQL knows the commands of Redis.
-func (Driver) Reads(text string) bool { return sqltext.Reads(text) }
+// comment reports whether a line, without the space around it, is one parse passes over.
+func comment(line string) bool {
+	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, "--")
+}
+
+// Reads reports whether text is SHOW KEYS alone, whose keys the server hands out a page at a time.
+func (Driver) Reads(text string) bool {
+	commands, show, err := parse(text)
+	return err == nil && len(commands) == 1 && show[0] != nil
+}
 
 // The keys of SHOW KEYS come in the order the server scans them, and no other can be asked for.
 func (Driver) OrderBy(string, string, bool) (string, bool) { return "", false }
@@ -338,10 +357,9 @@ type showKeys struct {
 // parse splits a query into its commands, one to a line. show[i] is set where line i is SHOW KEYS.
 func parse(query string) (commands [][]string, show []*showKeys, err error) {
 	for line := range strings.Lines(query) {
-		// A semicolon may end a command, which is how the editor tells where the one under the caret stops.
-		// A value that ends in one has to be quoted.
+		// A semicolon may end a command, as it ends a statement of SQL. A value that ends in one has to be quoted.
 		line = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), ";"))
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "--") {
+		if line == "" || comment(line) {
 			continue
 		}
 		args, err := words(line)

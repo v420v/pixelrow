@@ -160,7 +160,7 @@ database = "0"        # the number of the database to start in
 
 - The tree lists the numbered databases that hold a key, `db0` and up, and in each the ways its keys start: `user:*` stands for `user:1`, `user:2:name` and every other key that starts with `user:`. `*` is every key.
 - Opening one lists its keys with their type, the seconds they have left, how much they hold and the start of their value. The keys are read a page at a time with `SCAN`, never all at once.
-- A query is commands as `redis-cli` takes them, one to a line: `HGETALL user:7`. Quote what has spaces, and end a command with `;` to run the one under the caret alone.
+- A query is commands as `redis-cli` takes them, one to a line: `HGETALL user:7`. Quote what has spaces. <kbd>Cmd</kbd>+<kbd>Enter</kbd> runs the command on the line of the caret alone, and a `;` at the end of a command is allowed and left out.
 - `SHOW KEYS [pattern] [IN database]` is PixelRow's own: it is what opening an item of the tree runs.
 - A connection with `readonly = true` asks the server what each command does, and runs only those that read. Scripts are refused, as they can do anything.
 
