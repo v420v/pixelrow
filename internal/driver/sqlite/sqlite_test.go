@@ -14,6 +14,12 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
+// selectOf returns the query d reads the rows q asks for with.
+func selectOf(d Driver, q driver.Query) string {
+	sql, _ := d.Select(q)
+	return sql
+}
+
 func TestQuoting(t *testing.T) {
 	t.Run("of a name", func(t *testing.T) {
 		tests := []struct {
@@ -70,12 +76,12 @@ func TestStatements(t *testing.T) {
 	}{
 		{
 			name: "the query of a table reads every row of it",
-			got:  d.SelectAll("main", "notes"),
+			got:  selectOf(d, driver.Query{Schema: "main", Table: "notes"}),
 			want: `SELECT * FROM "main"."notes"`,
 		},
 		{
 			name: "the query of a table quotes the names that need it",
-			got:  d.SelectAll("my db", `a"b`),
+			got:  selectOf(d, driver.Query{Schema: "my db", Table: `a"b`}),
 			want: `SELECT * FROM "my db"."a""b"`,
 		},
 		{
@@ -448,11 +454,7 @@ func TestOrdering(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			order, ok := d.OrderBy("", "stars", tt.descending)
-			if !ok {
-				t.Fatal("the query takes no order")
-			}
-			res, err := conn.Query(ctx, d.SelectAll("main", "notes")+order)
+			res, err := conn.Query(ctx, selectOf(d, driver.Query{Schema: "main", Table: "notes", Order: "stars", Descending: tt.descending}))
 			if err != nil {
 				t.Fatal(err)
 			}

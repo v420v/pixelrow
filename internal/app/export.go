@@ -376,10 +376,17 @@ func (p *QueryPane) exportRows(r *result) (read func(ctx context.Context, out ro
 		return out.end()
 	}
 	whole := r.stream == nil && !r.stopped && r.total <= len(rows)
-	if whole || !p.reads(r.sql) {
+	sql := r.sql
+	switch q := r.query; {
+	case q != nil && (r.more || r.stopped):
+		// The rows of a table are asked for as they were, without the page that ends them.
+		all := *q
+		all.Limit, all.Offset = 0, 0
+		sql, _ = p.drv.Select(all)
+	case q != nil, whole, !p.reads(r.sql):
 		return fromMemory, len(rows), r.total
 	}
-	open, sql := p.open, r.sql
+	open := p.open
 	return func(ctx context.Context, out rowWriter, written *atomic.Int64) error {
 		conn, err := open(ctx)
 		if err != nil {

@@ -347,9 +347,9 @@ func TestBrowsingKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := (Driver{}).SelectAll(tt.schema, tt.table)
-			if got != tt.want {
-				t.Errorf("got %s, want %s", got, tt.want)
+			got, paged := (Driver{}).Select(driver.Query{Schema: tt.schema, Table: tt.table, Where: "id > 1", Order: "key", Limit: 100, Offset: 100})
+			if got != tt.want || paged {
+				t.Errorf("got %s, paged %v, want %s", got, paged, tt.want)
 			}
 			_, show, err := parse(got)
 			if err != nil || len(show) != 1 || show[0] == nil || show[0].pattern != tt.wantPattern || show[0].db != tt.wantDB {
@@ -860,14 +860,6 @@ func TestReplies(t *testing.T) {
 			if got, err := c.read(); err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("reply %d: got %#v, %v, want %#v", i, got, err, want)
 			}
-		}
-	})
-}
-
-func TestOrdering(t *testing.T) {
-	t.Run("is never asked of the server, which hands out keys in the order it scans them", func(t *testing.T) {
-		if got, ok := (Driver{}).OrderBy("", "key", false); ok || got != "" {
-			t.Errorf("got %q, %v", got, ok)
 		}
 	})
 }

@@ -11,6 +11,12 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
+// selectOf returns the query d reads the rows q asks for with.
+func selectOf(d Driver, q driver.Query) string {
+	sql, _ := d.Select(q)
+	return sql
+}
+
 func TestQuoting(t *testing.T) {
 	t.Run("of a name", func(t *testing.T) {
 		tests := []struct {
@@ -70,12 +76,12 @@ func TestStatements(t *testing.T) {
 	}{
 		{
 			name: "the query of a table reads every row of it",
-			got:  d.SelectAll("blog", "posts"),
+			got:  selectOf(d, driver.Query{Schema: "blog", Table: "posts"}),
 			want: "SELECT * FROM `blog`.`posts`",
 		},
 		{
 			name: "the query of a table quotes the names that need it",
-			got:  d.SelectAll("my db", "a`b"),
+			got:  selectOf(d, driver.Query{Schema: "my db", Table: "a`b"}),
 			want: "SELECT * FROM `my db`.`a``b`",
 		},
 		{
@@ -303,9 +309,9 @@ func TestOrdering(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := Driver{}.OrderBy("", "na`me", tt.descending)
-			if !ok || got != tt.want {
-				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			got := selectOf(Driver{}, driver.Query{Schema: "s", Table: "t", Order: "na`me", Descending: tt.descending})
+			if want := "SELECT * FROM `s`.`t`" + tt.want; got != want {
+				t.Errorf("got %q want %q", got, want)
 			}
 		})
 	}

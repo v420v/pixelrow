@@ -5,6 +5,7 @@
 package sqltext
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/v420v/pixelrow/internal/driver"
@@ -318,15 +319,29 @@ func isNameByte(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
 
-// OrderBy returns what a query takes at its end to read its rows in the order of key, which is what follows ORDER BY as the database writes it.
-// tail is what the query has after the part that reads every row of its table, and false is reported where it leaves no room for an order.
-func OrderBy(tail, key string) (string, bool) {
-	// A word that only looks like one of these sorts the rows read instead, which breaks nothing.
-	tail = strings.ToLower(tail)
-	for _, word := range []string{"order by", "limit", "offset", "fetch", "for ", "--", "/*"} {
-		if strings.Contains(tail, word) {
-			return "", false
+// Select writes the query of q over from, the table as the database names it.
+// order is what sorts by q.Order as the database writes it, or "" when q has none, and quote how it writes a name.
+func Select(from string, q driver.Query, order string, quote func(string) string) string {
+	sql := "SELECT * FROM " + from
+	if strings.TrimSpace(q.Where) != "" {
+		// The line ends a comment the condition may end in, which would take the parenthesis with it.
+		sql += " WHERE (" + q.Where + "\n)"
+	}
+	var keys []string
+	if order != "" {
+		keys = append(keys, order)
+	}
+	for _, key := range q.Keys {
+		if key != q.Order {
+			keys = append(keys, quote(key))
 		}
 	}
-	return " ORDER BY " + key, true
+	if len(keys) > 0 {
+		sql += " ORDER BY " + strings.Join(keys, ", ")
+	}
+	if q.Limit > 0 {
+		// ponytail: an offset costs the database every row before it. Read on from the last key instead when deep pages are slow.
+		sql += " LIMIT " + strconv.Itoa(q.Limit) + " OFFSET " + strconv.Itoa(q.Offset)
+	}
+	return sql
 }

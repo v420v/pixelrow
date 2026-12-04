@@ -38,8 +38,8 @@
 - **Running queries**: the selection or the statement at the caret with <kbd>Cmd</kbd>+<kbd>Enter</kbd>, everything with <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd>, each with a button above the editor too. Rows load as you scroll, and a running query can be cancelled.
 - **Several results**: a run of several statements shows the result of each behind a tab of its own.
 - **History**: the queries you ran on a connection since the app started, with what came of each, to put back in the editor. It is kept in memory alone, and gone when the app quits.
-- **Tables**: data, columns, indexes, foreign keys and DDL. Cells and rows can be edited where the table has a primary key.
-- **Sorting**: a click on the header of a column sorts the rows by it, and another the other way. A table with more rows than were read is sorted by its database, with an `ORDER BY` put to the query; any other result is sorted as it was read. Either way `NULL` comes after every value, and first going down.
+- **Tables**: data, columns, indexes, foreign keys and DDL. The rows are read a hundred at a time as you scroll, sorted by the columns of the primary key. Write a condition after `WHERE` above them, such as `age > 20`, and press <kbd>Enter</kbd> to read only the rows it holds for; the button above it, or <kbd>Cmd</kbd>+<kbd>Enter</kbd>, reads them again. Cells and rows can be edited where the table has a primary key.
+- **Sorting**: a click on the header of a column sorts the rows by it, and another the other way. The rows of a table are sorted by its database, which is asked for them again in that order; the result of a query is sorted as it was read. Either way `NULL` comes after every value, and first going down.
 - **Foreign keys**: in the rows of a table, point at a cell of a foreign key and press the arrow that shows to open the row it refers to.
 - **Value panel**: the whole value of a cell beside the rows, for what one line of the grid cuts short. JSON is laid out and highlighted.
 - **Copy and export**: copy the cells chosen with <kbd>Cmd</kbd>+<kbd>C</kbd> to paste into a spreadsheet, or as CSV or JSON from their menu. Export writes every row of a result to a CSV or JSON file, not only those loaded so far: it runs the query again on a session of its own.
@@ -159,7 +159,7 @@ database = "0"        # the number of the database to start in
 ```
 
 - The tree lists the numbered databases that hold a key, `db0` and up, and in each the ways its keys start: `user:*` stands for `user:1`, `user:2:name` and every other key that starts with `user:`. `*` is every key.
-- Opening one lists its keys with their type, the seconds they have left, how much they hold and the start of their value. The keys are read a page at a time with `SCAN`, never all at once.
+- Opening one lists its keys with their type, the seconds they have left, how much they hold and the start of their value. The keys are read with `SCAN`, the first thousand of them: an export writes them all.
 - A query is commands as `redis-cli` takes them, one to a line: `HGETALL user:7`. Quote what has spaces. <kbd>Cmd</kbd>+<kbd>Enter</kbd> runs the command on the line of the caret alone, and a `;` at the end of a command is allowed and left out.
 - `SHOW KEYS [pattern] [IN database]` is PixelRow's own: it is what opening an item of the tree runs.
 - A connection with `readonly = true` asks the server what each command does, and runs only those that read. Scripts are refused, as they can do anything.

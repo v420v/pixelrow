@@ -706,6 +706,50 @@ func (msgs Messages) QueryRunTip() string {
 	return Catalog.Format(msgs.locale, "queryRunTip", nil)
 }
 
+// TableReload says "Reload"
+// in the language the app shows.
+//
+// The button that reads the rows of a table again.
+func TableReload() string { return In(i18n.Locale()).TableReload() }
+
+// TableReload says "Reload"
+// in the language of msgs.
+//
+// The button that reads the rows of a table again.
+func (msgs Messages) TableReload() string {
+	return Catalog.Format(msgs.locale, "tableReload", nil)
+}
+
+// TableReloadTip says "Read the rows again from the first"
+// in the language the app shows.
+//
+// The tooltip of the button that reads the rows of a table again.
+func TableReloadTip() string { return In(i18n.Locale()).TableReloadTip() }
+
+// TableReloadTip says "Read the rows again from the first"
+// in the language of msgs.
+//
+// The tooltip of the button that reads the rows of a table again.
+func (msgs Messages) TableReloadTip() string {
+	return Catalog.Format(msgs.locale, "tableReloadTip", nil)
+}
+
+// TableFilter says "A condition in SQL, such as age > 20"
+// in the language the app shows.
+//
+// The placeholder of the field after the word WHERE, where the user writes
+// the condition the rows of a table are read under.
+func TableFilter() string { return In(i18n.Locale()).TableFilter() }
+
+// TableFilter says "A condition in SQL, such as age > 20"
+// in the language of msgs.
+//
+// The placeholder of the field after the word WHERE, where the user writes
+// the condition the rows of a table are read under.
+func (msgs Messages) TableFilter() string {
+	return Catalog.Format(msgs.locale, "tableFilter", nil)
+}
+
 // QueryReadOnly says "Read-only"
 // in the language the app shows.
 //

@@ -290,22 +290,16 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	if drv == nil {
 		return
 	}
-	sql := drv.SelectAll(schema, table)
-	// The query still starts with sql, so its rows stay rows of the table, to edit and to follow.
-	run := sql
-	if cond != "" {
-		run += " WHERE " + cond
-	}
 	key := schema + "\x00" + table
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.show(i)
-			// A pane with edits not yet committed runs nothing, so its text is left to say what its rows are of.
+			// A pane with edits not yet committed reads nothing, so its condition is left to say what its rows are of.
 			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
 				tb.view = 0
-				tb.pane.SetText(run)
+				tb.pane.table.where, tb.pane.table.draft = cond, cond
 			}
-			tb.pane.Run(run)
+			tb.pane.Reload()
 			return
 		}
 	}
@@ -337,9 +331,9 @@ func (a *App) openRows(conn, schema, table, cond string) {
 		}
 	}
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views
-	tb.pane.table = &tableRef{schema: schema, table: table, sql: sql, drv: drv}
-	tb.pane.SetText(run)
-	tb.pane.Run(run)
+	_, paged := drv.Select(driver.Query{Schema: schema, Table: table})
+	tb.pane.table = &tableRef{schema: schema, table: table, drv: drv, paged: paged, where: cond, draft: cond}
+	tb.pane.Reload()
 }
 
 func (a *App) openDiagram(conn, schema string) {

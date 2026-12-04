@@ -27,8 +27,10 @@ type Driver interface {
 	QuoteString(s string) string
 	// Placeholder is how the sql of Conn.Exec writes its nth parameter, counted from 1.
 	Placeholder(n int) string
-	// SelectAll is the query that reads everything of table in schema, which is what opening the table runs.
-	SelectAll(schema, table string) string
+	// Select is the query that reads the rows q asks for, which is what the tab of a table runs.
+	// It reports false for a database that takes no condition, order or page: its query reads what it can of the table, and the rest of q is left out.
+	// NULL comes after every value of the order, and before them all when descending, wherever the database would put it by itself: it is where the rows read are sorted to.
+	Select(q Query) (sql string, paged bool)
 	// InsertDefaults is the statement that adds to table, written as the sql names it, a row of defaults alone, which each database writes its own way.
 	InsertDefaults(table string) string
 	// DefaultPort is the port Open connects to when Config names none.
@@ -37,12 +39,22 @@ type Driver interface {
 	Statements(text string) []Span
 	// Reads reports whether text is a single statement that only reads, so that its rows can be read a page at a time.
 	Reads(text string) bool
-	// OrderBy returns what a query made of SelectAll and tail takes at its end to read its rows in the order of column.
-	// It reports false where tail leaves no room for an order, or the database has none to ask for.
-	// NULL comes after every value, and before them all when descending, wherever the database would put it by itself: it is where the rows read are sorted to.
-	OrderBy(tail, column string, descending bool) (string, bool)
 	// DefaultSchema is the schema a table named without one is looked up in, on a connection to database. It is "" when there is none.
 	DefaultSchema(database string) string
+}
+
+// Query is what the tab of a table reads of it.
+type Query struct {
+	Schema, Table string
+	// Where is a condition as the user wrote it, in the SQL of the database, or "" for every row.
+	Where string
+	// Order is the column the rows are sorted by, or "" for the order of Keys alone.
+	Order      string
+	Descending bool
+	// Keys are the columns of the primary key, which order the rows that Order leaves equal, so that no page repeats or misses a row.
+	Keys []string
+	// Limit is how many rows are read at most, or 0 for all of them, and Offset how many are passed over first.
+	Limit, Offset int
 }
 
 // Span is a range of bytes of a text.

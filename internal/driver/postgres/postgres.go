@@ -101,10 +101,6 @@ func (Driver) QuoteString(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
-func (d Driver) SelectAll(schema, table string) string {
-	return "SELECT * FROM " + d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
-}
-
 func (Driver) InsertDefaults(table string) string { return "INSERT INTO " + table + " DEFAULT VALUES" }
 
 func (Driver) Placeholder(n int) string { return "$" + strconv.Itoa(n) }
@@ -113,19 +109,22 @@ func (Driver) Statements(text string) []driver.Span { return dialect.Statements(
 
 func (Driver) Reads(text string) bool { return dialect.Reads(text) }
 
-// OrderBy asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
+// Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // PostgreSQL puts it there by itself, so only a database that does not is told.
-func (d Driver) OrderBy(tail, column string, descending bool) (string, bool) {
-	key := d.QuoteIdent(column)
-	switch {
-	case descending && d.NullsFirst:
-		key += " DESC NULLS FIRST"
-	case descending:
-		key += " DESC"
-	case d.NullsFirst:
-		key += " NULLS LAST"
+func (d Driver) Select(q driver.Query) (string, bool) {
+	order := ""
+	if q.Order != "" {
+		order = d.QuoteIdent(q.Order)
+		switch {
+		case q.Descending && d.NullsFirst:
+			order += " DESC NULLS FIRST"
+		case q.Descending:
+			order += " DESC"
+		case d.NullsFirst:
+			order += " NULLS LAST"
+		}
 	}
-	return sqltext.OrderBy(tail, key)
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
 }
 
 type conn struct {

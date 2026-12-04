@@ -11,17 +11,17 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-// sorted is the order the pane last asked the database for.
+// sorted is the order the pane last asked the database for the rows of its table in.
 type sorted struct {
-	// sql is the query that asked, and suffix what was put at its end to ask.
-	sql, suffix string
-	order       ui.SortOrder
-	// from is the result whose header asked, until the one that answers has taken its table over.
+	order ui.SortOrder
+	// from is the result the rows were asked again from, until the one that answers has taken its table over.
 	from *result
+	// stay is set where the rows that answer are left as far down as those of from were.
+	stay bool
 }
 
 // sortBy puts the rows of r in the order its header was clicked into.
-// Rows all read are sorted here, and those of the pane's table with more to read by the database, which knows them all.
+// The rows of the pane's table are read again in that order from its database, which knows them all, and any others are sorted here.
 func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 	col, err := strconv.Atoi(r.sort.Column)
 	// A page on its way would arrive out of order, and a commit ends by reading the rows again.
@@ -30,38 +30,22 @@ func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 		return
 	}
 	r.sortWas = r.sort
-	if s, ok := p.ordered(r, col); ok {
-		s.from = r
-		p.sorted = s
-		p.SetText(s.sql)
-		p.Run(s.sql)
-		return
+	if r.query != nil && p.table.paged {
+		// The order is the table's from here on: of the rows a commit reads again, and of those an export writes.
+		p.table.order, p.table.descending = r.cols[col].Name, r.sort.Descending
+		r.query.Order, r.query.Descending = p.table.order, p.table.descending
+		p.sorted.order = r.sort
+		// Edits not yet committed would be lost to the rows read again, so the rows read are sorted then.
+		if r.edits.count() == 0 {
+			p.loadTable(tablePage, false)
+			return
+		}
 	}
 	// Rows read after these would not be in their order.
 	p.stopStream()
+	r.more, r.stopped = false, r.stopped || r.more
 	r.sortRows(col, r.sort.Descending)
 	c.Invalidate()
-}
-
-// ordered returns the query that reads the rows of r in the order of its header, when the database can be asked for it:
-// r holds rows of the pane's table with more to read, nothing of it is edited, and its query can take an ORDER BY at its end.
-func (p *QueryPane) ordered(r *result, col int) (sorted, bool) {
-	if p.table == nil || r.stream == nil && !r.stopped || r.edits.count() > 0 {
-		return sorted{}, false
-	}
-	base := strings.TrimRight(strings.TrimSpace(r.sql), "; \t\r\n")
-	// The order asked for before is replaced, not added to.
-	if p.sorted.suffix != "" {
-		base = strings.TrimSuffix(base, p.sorted.suffix)
-	}
-	if !p.table.selects(base) {
-		return sorted{}, false
-	}
-	suffix, ok := p.table.drv.OrderBy(strings.TrimPrefix(base, p.table.sql), r.cols[col].Name, r.sort.Descending)
-	if !ok {
-		return sorted{}, false
-	}
-	return sorted{sql: base + suffix, suffix: suffix, order: r.sort}, true
 }
 
 // sortRows sorts the rows read by the values they were read with in col, and keeps the edits on the rows they were made to.
@@ -122,16 +106,24 @@ func compareValues(a, b driver.Value, number bool) int {
 	return strings.Compare(a.Text, b.Text)
 }
 
-// inherit gives r, the rows the database put in order, the header that asked for them.
-// It takes over the table they were asked from too, which keeps its columns as wide and as far sideways as the user left them.
+// inherit gives r, rows of the pane's table, the header of the order they were asked for in.
+// It takes over the table of the rows they replace too, which keeps its columns as wide and as far sideways as the user left them.
 func (p *QueryPane) inherit(r *result) {
-	if r.sort != (ui.SortOrder{}) || r.sql != p.sorted.sql {
+	if r.query == nil {
 		return
 	}
-	r.sort, r.sortWas = p.sorted.order, p.sorted.order
-	if old := p.sorted.from; old != nil && len(old.cols) == len(r.cols) {
-		r.id, r.table = old.id, old.table
-		r.table.ScrollTo(0, ui.Start)
+	if r.sort == (ui.SortOrder{}) {
+		r.sort, r.sortWas = p.sorted.order, p.sorted.order
 	}
-	p.sorted.from = nil
+	old := p.sorted.from
+	if old == nil || old == r {
+		return
+	}
+	if len(old.cols) == len(r.cols) {
+		r.id, r.table = old.id, old.table
+		if !p.sorted.stay {
+			r.table.ScrollTo(0, ui.Start)
+		}
+	}
+	p.sorted.from, p.sorted.stay = nil, false
 }

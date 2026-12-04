@@ -3,6 +3,8 @@ package sqltext
 import (
 	"slices"
 	"testing"
+
+	"github.com/v420v/pixelrow/internal/driver"
 )
 
 func TestReadingAPageAtATime(t *testing.T) {
@@ -359,37 +361,67 @@ func TestStatements(t *testing.T) {
 
 }
 
-func TestOrdering(t *testing.T) {
+func TestQueryOfATable(t *testing.T) {
+	quote := func(name string) string { return `"` + name + `"` }
 	tests := []struct {
 		name string
-		// tail is what the query has after the part that reads every row of its table.
-		tail string
-		// want is "" where the query takes no order at its end.
-		want string
+		q    driver.Query
+		// order is what sorts by the column of q, as the database writes it.
+		order string
+		want  string
 	}{
 		{
-			name: "is asked for at the end of a query of the whole table",
-			want: ` ORDER BY "name"`,
+			name: "reads every row when nothing more is asked",
+			want: "SELECT * FROM t",
 		},
 		{
-			name: "is asked for after a condition",
-			tail: " WHERE id > 1",
-			want: ` ORDER BY "name"`,
+			name: "reads the rows a condition holds for, kept apart in parentheses",
+			q:    driver.Query{Where: "id > 1 OR name = 'a'"},
+			want: "SELECT * FROM t WHERE (id > 1 OR name = 'a'\n)",
 		},
-		{name: "is not asked for after an order of the user's", tail: " ORDER BY id"},
-		{name: "is not asked for after an order written in lower case", tail: " order by id"},
-		{name: "is not asked for after a limit", tail: " LIMIT 5000"},
-		{name: "is not asked for after an offset", tail: " OFFSET 10"},
-		{name: "is not asked for after a FETCH FIRST", tail: " FETCH FIRST 5 ROWS ONLY"},
-		{name: "is not asked for after a lock on the rows", tail: " FOR UPDATE"},
-		{name: "is not asked for after a comment to the end of the line", tail: " -- every user"},
-		{name: "is not asked for after a comment in a block", tail: " /* every user */"},
+		{
+			name: "ends a comment at the end of a condition before its parenthesis",
+			q:    driver.Query{Where: "id > 1 -- old"},
+			want: "SELECT * FROM t WHERE (id > 1 -- old\n)",
+		},
+		{
+			name: "reads every row under a condition of only space",
+			q:    driver.Query{Where: "  "},
+			want: "SELECT * FROM t",
+		},
+		{
+			name: "sorts by the keys of the table, so that pages follow one another",
+			q:    driver.Query{Keys: []string{"a", "b"}},
+			want: `SELECT * FROM t ORDER BY "a", "b"`,
+		},
+		{
+			name:  "sorts by the column asked for first, and by the keys where it is equal",
+			q:     driver.Query{Order: "name", Keys: []string{"id"}},
+			order: `"name" DESC`,
+			want:  `SELECT * FROM t ORDER BY "name" DESC, "id"`,
+		},
+		{
+			name:  "sorts by a key once when it is the column asked for",
+			q:     driver.Query{Order: "id", Keys: []string{"id"}},
+			order: `"id"`,
+			want:  `SELECT * FROM t ORDER BY "id"`,
+		},
+		{
+			name: "reads a page of rows after those passed over",
+			q:    driver.Query{Limit: 100, Offset: 200},
+			want: "SELECT * FROM t LIMIT 100 OFFSET 200",
+		},
+		{
+			name:  "puts the condition, the order and the page in the order SQL takes them",
+			q:     driver.Query{Where: "id > 1", Order: "name", Keys: []string{"id"}, Limit: 100},
+			order: `"name"`,
+			want:  "SELECT * FROM t WHERE (id > 1\n) ORDER BY \"name\", \"id\" LIMIT 100 OFFSET 0",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := OrderBy(tt.tail, `"name"`)
-			if got != tt.want || ok != (tt.want != "") {
-				t.Errorf("got %q, %v\nwant %q", got, ok, tt.want)
+			if got := Select("t", tt.q, tt.order, quote); got != tt.want {
+				t.Errorf("got %q want %q", got, tt.want)
 			}
 		})
 	}
