@@ -899,6 +899,16 @@ func TestStatements(t *testing.T) {
 			want: []string{"GET user:1"},
 		},
 		{
+			name: "are found after a comment and an empty line between two",
+			text: "GET user:1\n# then\n\nDEL user:1",
+			want: []string{"GET user:1", "DEL user:1"},
+		},
+		{
+			name: "are found after a line in another script",
+			text: "SET 名前 山田\nGET 名前",
+			want: []string{"SET 名前 山田", "GET 名前"},
+		},
+		{
 			name: "keep a semicolon inside a line in its command",
 			text: "SET note a;b",
 			want: []string{"SET note a;b"},
@@ -936,7 +946,9 @@ func TestReadingAPageAtATime(t *testing.T) {
 		{name: "refuses a command sent to the server", text: "GET user:1"},
 		{name: "refuses SELECT, which changes the database and reads nothing", text: "SELECT 1"},
 		{name: "refuses SHOW KEYS with a command after it", text: "SHOW KEYS\nGET user:1"},
-		{name: "refuses a command with a quote left open", text: `GET "user`},
+		{name: "refuses SHOW KEYS with a quote left open", text: `SHOW KEYS "user`},
+		{name: "refuses SHOW KEYS of a database that is no number", text: "SHOW KEYS user:* IN abc"},
+		{name: "reads the keys of SHOW KEYS after a comment", text: "# every key\nSHOW KEYS", want: true},
 		{name: "refuses an empty text"},
 	}
 	for _, tt := range tests {
