@@ -29,6 +29,7 @@ How the code itself is written, its names, comments, errors, goroutines and test
 
 - **Tests need no database.** The `_test.go` files of the repository run on what they build themselves: `go test ./...`. Check a change against the databases of `compose.yaml` with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
 - **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
+- **A change is reviewed before it is called done.** Once the checks pass, have an agent that did not write the change review the diff alone (`/code-review` in Claude Code), fix what is plainly a mistake, and report the rest as a list for the user to decide.
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
 - **Text the user reads is written in English**, in the app, the README and error messages. `README.ja.md` is the README in Japanese, and the one file that is not. An error says what is wrong and what to do about it.
