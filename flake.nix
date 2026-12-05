@@ -15,7 +15,7 @@
     in
     {
       # The shell to work on the app in: nix develop, then the commands of the README.
-      # ponytail: Go alone, which is all the README asks for. On Linux the app also loads GTK and WebKitGTK when it runs, which this does not give yet.
+      # Go alone, which is all the README asks for. On Linux the app also loads GTK and WebKitGTK when it runs, which this does not give yet.
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = [ pkgs.go ];

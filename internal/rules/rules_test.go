@@ -117,7 +117,7 @@ func TestArchitecture(t *testing.T) {
 				allowed: func(pkg string, local bool) bool { return !local },
 				fix:     "internal/tools takes what it needs as arguments: pass the values in from internal/app",
 			},
-			// ponytail: this refuses the import of os/exec and nothing else, so os.StartProcess and syscall.ForkExec pass.
+			// This refuses the import of os/exec and nothing else, so os.StartProcess and syscall.ForkExec pass.
 			{
 				name:    "only the tools run a program",
 				except:  []string{"internal/tools/"},
@@ -194,7 +194,7 @@ func TestArchitecture(t *testing.T) {
 
 // calls returns the names of the functions that file calls: "panic", "log.Fatal".
 // A function of a package is always named by the package's real name, even when the file imports it under an alias.
-// ponytail: it reads names, not types, so it misses a function that is stored in a variable and called through it.
+// It reads names, not types, so it misses a function that is stored in a variable and called through it.
 func calls(file *ast.File) []string {
 	// packages maps the name a package has in this file to its real name.
 	packages := map[string]string{}

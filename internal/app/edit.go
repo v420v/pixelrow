@@ -457,7 +457,7 @@ func (p *QueryPane) apply(ctx context.Context, stmts []statement) error {
 	}
 	for _, s := range stmts {
 		n, err := p.conn.Exec(ctx, s.sql, s.args...)
-		// ponytail: a row gone since it was read changes no row and is not reported: MySQL also counts 0 for a row
+		// A row gone since it was read changes no row and is not reported: MySQL also counts 0 for a row
 		// that already had the values. Compare what was read in WHERE to catch edits made elsewhere.
 		if err == nil && n > 1 {
 			err = fmt.Errorf("%s would change %s rows instead of one", s.sql, strconv.FormatInt(n, 10))

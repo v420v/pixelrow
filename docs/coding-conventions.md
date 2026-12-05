@@ -53,7 +53,7 @@ A comment fails that test when it does any of these.
 - The comment of an exported name starts with the name. An unexported name needs no such sentence.
 - A field has a comment when its zero value, its unit or its owner is not plain: `// closing is set when the connection is to be closed once the running query ends.`
 - A mutex says what it guards: `// mu guards confs, tools and tunnels, which connections being opened read off the UI thread.`
-- A shortcut taken on purpose says so and names its limit, after `ponytail:`, so that it reads as a choice and not as a mistake.
+- A shortcut taken on purpose says so and names its limit, so that it reads as a choice and not as a mistake. It is a plain sentence, with no marker word such as `ponytail:` or `shortcut:` before it.
 
 ## Errors
 

@@ -2,7 +2,7 @@
 //
 // The text of the user is read only to tell its statements apart, so that the one at the caret can be run alone.
 // Nothing is decided by what a statement does: reading one wrong moves where it is cut, and never makes the app run it again.
-// ponytail: but for what a Dialect names, one reading for every database. Add a field to Dialect when a statement of one of them is cut in the wrong place.
+// But for what a Dialect names, one reading for every database. Add a field to Dialect when a statement of one of them is cut in the wrong place.
 package sqltext
 
 import (
@@ -99,7 +99,7 @@ func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\
 //
 // A semicolon ends a statement only outside strings, quoted names, comments and the dollar-quoted bodies of a database that has them.
 // A backslash escapes a quote only where the dialect says it does for every string.
-// ponytail: the modes of a MySQL server that turn its escapes off are not known here, and under them a statement after such a quote is not told apart.
+// The modes of a MySQL server that turn its escapes off are not known here, and under them a statement after such a quote is not told apart.
 func (d Dialect) Statements(sql string) []driver.Span {
 	var out []driver.Span
 	start, code := 0, false
@@ -232,7 +232,7 @@ func Select(from string, q driver.Query, order string, quote func(string) string
 		sql += " ORDER BY " + strings.Join(keys, ", ")
 	}
 	if q.Limit > 0 {
-		// ponytail: an offset costs the database every row before it. Read on from the last key instead when deep pages are slow.
+		// An offset costs the database every row before it. Read on from the last key instead when deep pages are slow.
 		sql += " LIMIT " + strconv.Itoa(q.Limit) + " OFFSET " + strconv.Itoa(q.Offset)
 	}
 	return sql
