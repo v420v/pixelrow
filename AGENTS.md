@@ -17,24 +17,25 @@ docker compose up -d --wait # databases to connect to, put back to the data of d
 go run ./dev/screenshots    # draw the pictures of the README again, from those databases
 ```
 
-`dev/pixelrow/config.toml` has the connections to those databases: run the app with `XDG_CONFIG_HOME="$PWD/dev"` to use it, after `chmod 600` on the file.
+`dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev"`.
 
-Every `docker compose up -d` drops what the servers hold and fills them again from `dev/db`, so anything done to them by hand is gone after the next one. The data is the same on every run: write it without `random()`, `now()` or anything else that changes. The schema `showcase` of the connection shop, and the database `showcase` of the connection blog, hold what is awkward to show: every type, NULLs, long values, names that need quoting, a table without a key, an empty one, a wide one and one of many rows. Add a case there when a change is about one.
+Every `docker compose up -d` drops what the servers hold and fills them again from `dev/db`, so anything done to them by hand is gone after the next one. The data must be the same on every run, so write it without `random()`, `now()` or anything else that changes. The schema `showcase` of the connection shop, and the database `showcase` of the connection blog, hold what is awkward to show: every type, NULLs, long values, names that need quoting, a table without a key, an empty one, a wide one and one of many rows. Add a case there when a change is about one.
 
-The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. That file is the user's own and holds real passwords: do not edit it or print what it holds.
+The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. That file is the user's own and holds real passwords, so do not edit it or print what it holds.
 
 ## Rules of this repository
 
 How the code itself is written, its names, comments, errors, goroutines and tests, is in the coding conventions. Read them before writing code: @docs/coding-conventions.md
 
-- **Tests need no database.** The `_test.go` files of the repository run on what they build themselves: `go test ./...`. Check a change against the databases of `compose.yaml` with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
+- **Rules that can be checked automatically are written as tests.** They live in `internal/rules`. Today they check which packages may import which, where the code may run or exit a program, that every catalog has all the messages of the English one, and that both READMEs have the same headings. If a test could have caught a mistake, add a case for it there, with a failure message that says what to write instead. CI (`.github/workflows/ci.yml`) runs these tests on every pull request, along with the build, `go vet`, `gofmt`, the race detector, and a check that `catalog_gen.go` is up to date.
+- **Tests need no database.** The `_test.go` files of the repository run on what they build themselves, so `go test ./...` works without one. Check a change against the databases of `compose.yaml` with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
 - **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
-- **A change is reviewed before it is called done.** Once the checks pass, have an agent that did not write the change review the diff alone (`/code-review` in Claude Code), fix what is plainly a mistake, and report the rest as a list for the user to decide.
+- **A change is reviewed before it is called done.** Once the checks pass, have an agent that did not write the change review the diff alone (`/code-review` in Claude Code), fix what is plainly a mistake, and report the rest as a list for the user to decide. The review reads the comments of the diff too, and judges each by the test in the coding conventions. A comment that fails it is a plain mistake, so delete it or cut it down to the sentence that passes.
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
 - **Text the user reads is written in English**, in the app, the README and error messages. `README.ja.md` is the README in Japanese, and the one file that is not. An error says what is wrong and what to do about it.
-- **What a screen says comes from the catalogs**, not from a string in the code: add the message to `locales/en.json` with a description for translators, its translation to every other catalog there, run `go tool mygo generate`, and say it with the function that writes (`locales.SidebarReload()`). Commit `catalog_gen.go` with the catalogs. A count is a plural of the catalog (`{count, plural, one {# row} other {# rows}}`), not a word with an s put to it in the code. The errors made with `fmt.Errorf` and `errors.New`, in `internal/app` as in `internal/config`, `internal/driver` and `internal/tools`, stay in English, as do the words of SQL the screens show (`NULL`, `DEFAULT`, `DDL`).
-- **Update the README** when a change adds or alters something its users see. Its pictures, `docs/query.png` and `docs/diagram.png`, are drawn by `dev/screenshots`, never by hand: run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
+- **What a screen says comes from the catalogs**, not from a string in the code. Add the message to `locales/en.json` with a description for translators, its translation to every other catalog there, run `go tool mygo generate`, and say it with the function that writes (`locales.SidebarReload()`). Commit `catalog_gen.go` with the catalogs. A count is a plural of the catalog (`{count, plural, one {# row} other {# rows}}`), not a word with an s put to it in the code. The errors made with `fmt.Errorf` and `errors.New`, in `internal/app` as in `internal/config`, `internal/driver` and `internal/tools`, stay in English, as do the words of SQL the screens show (`NULL`, `DEFAULT`, `DDL`).
+- **Update the README** when a change adds or alters something its users see. Its pictures, `docs/query.png` and `docs/diagram.png`, are drawn by `dev/screenshots`, never by hand. Run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
 
 ## Architecture
 
@@ -44,6 +45,7 @@ internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
+internal/rules    the rules of this file that a program can check, as tests of the repository itself
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```
 
@@ -51,10 +53,10 @@ locales           what the screens say, a JSON catalog per language, and the Go 
 
 ### The UI
 
-MyGo is an immediate-mode toolkit: `App.View` runs on the main thread for every frame and builds the whole window from the state in the structs. Nothing is kept between frames but that state.
+MyGo is an immediate-mode toolkit. `App.View` runs on the main thread for every frame and builds the whole window from the state in the structs. Nothing is kept between frames but that state.
 
 - Whatever blocks (a query, a connection, a program) runs in a goroutine, and hands its result back through the `update` function passed down from `main.go`, which runs it on the main thread and redraws. State the views read is written nowhere else. `connections.mu` guards the few fields that goroutines read directly.
-- Each thing that talks to a database has a session of its own, so that none waits for another: the tree of a connection (`browser`), and each tab (`QueryPane`).
+- Each thing that talks to a database has a session of its own, so that none waits for another. The tree of a connection (`browser`) has one, and so does each tab (`QueryPane`).
 - `App` owns the tabs and passes callbacks (`onTable`, `onDump`, …) to the sidebar, which knows nothing of tabs.
 - Looks come from `theme.go` (colors, shared sizes) and `icons.go`. Use the theme's colors, so that light and dark both work.
 - The diagrams are painted, not built from elements, and draw only what is in view, so that a schema of thousands of tables stays fast. Keep that property when changing them.
@@ -65,10 +67,10 @@ Before using a MyGo API, read it in the pinned source: `go list -m -f '{{.Dir}}'
 
 Dumps and SQL files go through the databases' own programs, and SSH tunnels through the system's `ssh`. `tools.Find` looks for them beyond `PATH`, as a desktop app does not get a shell's, and the `[tools]` table of the config file places them by hand.
 
-`ssh` cannot be given a passphrase, so it is told to ask a program for one, and that program is the app itself: `main` calls `tools.Askpass()` first, which answers and ends when the app was started for that. Nothing that opens a window or prints may come before that call.
+`ssh` cannot be given a passphrase, so it is told to ask a program for one, and that program is the app itself. `main` calls `tools.Askpass()` first, which answers and ends when the app was started for that. Nothing that opens a window or prints may come before that call.
 
 ### Safety
 
-- A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, but the external programs do not know of it: anything that runs one has to check `ReadOnly` itself.
+- A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, but the external programs do not know of it, so anything that runs one has to check `ReadOnly` itself.
 - The config file is read only with permissions `0600`.
 - Only the user opening a connection connects to it. Nothing else the app does on its own may.

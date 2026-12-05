@@ -429,7 +429,7 @@ func closeRows(ctx context.Context, rows *sql.Rows) error {
 	return wrapErr(ctx, err)
 }
 
-// ponytail: a cancel drops the connection rather than KILL the statement as Query does; the server then rolls back.
+// A cancel drops the connection rather than KILL the statement as Query does; the server then rolls back.
 func (c *conn) Exec(ctx context.Context, query string, args ...driver.Value) (int64, error) {
 	params := make([]any, len(args))
 	for i, a := range args {

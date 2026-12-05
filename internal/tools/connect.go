@@ -128,7 +128,7 @@ func mysqlTLS(t Target) []string {
 	}
 	switch mode {
 	case "true", "1":
-		// ponytail: these programs have no way to check a name other than the host they connect to, so through a tunnel only the chain is checked.
+		// These programs have no way to check a name other than the host they connect to, so through a tunnel only the chain is checked.
 		if t.ServerName != "" {
 			return append(args, "--ssl-mode=VERIFY_CA")
 		}
