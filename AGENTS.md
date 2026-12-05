@@ -27,6 +27,7 @@ The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `
 
 How the code itself is written, its names, comments, errors, goroutines and tests, is in the coding conventions. Read them before writing code: @docs/coding-conventions.md
 
+- **Rules that can be checked automatically are written as tests.** They live in `internal/rules`. Today they check which packages may import which, where the code may run or exit a program, that every catalog has all the messages of the English one, and that both READMEs have the same headings. If a test could have caught a mistake, add a case for it there, with a failure message that says what to write instead. CI (`.github/workflows/ci.yml`) runs these tests on every pull request, along with the build, `go vet`, `gofmt`, the race detector, and a check that `catalog_gen.go` is up to date.
 - **Tests need no database.** The `_test.go` files of the repository run on what they build themselves: `go test ./...`. Check a change against the databases of `compose.yaml` with a temporary test (`go test ./internal/<pkg>/ -run <Name>`), then delete the file before finishing.
 - **Comments state intent.** Write a comment for what the code cannot say: a reason, a contract with the caller, a threading rule, what a zero value means. Do not restate a name or a body ("load loads the tables"). English, concise, one sentence per line.
 - **A change is reviewed before it is called done.** Once the checks pass, have an agent that did not write the change review the diff alone (`/code-review` in Claude Code), fix what is plainly a mistake, and report the rest as a list for the user to decide.
@@ -44,6 +45,7 @@ internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
+internal/rules    the rules of this file that a program can check, as tests of the repository itself
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```
 
