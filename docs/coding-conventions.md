@@ -30,12 +30,27 @@ It does not restate a name or a body.
 // Bad: says what the name says.
 // load loads the tables.
 
-// Good: says what the caller must know.
-// dial opens a session on the connection named name. It runs off the UI thread.
+// Bad: the first sentence says what the name and the signature say.
+// within reports whether path is inside one of dirs.
+// Each of dirs ends with a slash, so that "internal/app/" does not match "internal/application".
+
+// Good: only what the caller must know.
+// Each of dirs ends with a slash, so that "internal/app/" does not match "internal/application".
 ```
 
+To judge a comment, delete it.
+If a reader who has the code would now decide something wrongly, or would have to look something up, the comment stays.
+If not, it goes.
+
+A comment fails that test when it does any of these.
+
+- **It says what the name and the code already say.** This is often the first sentence of a comment whose second sentence is the useful one. Keep the second.
+- **It would fit above any similar function.** A sentence that could be pasted elsewhere unchanged says nothing about this place.
+- **It was written to fill a slot.** Not every function, field or constant needs a comment. Most need none.
+- **It speaks to the reviewer of the change, not to the reader of the code.** What was fixed, added or asked for belongs in the commit message.
+
 - English, concise, one sentence per line.
-- The comment of an exported name starts with the name.
+- The comment of an exported name starts with the name. An unexported name needs no such sentence.
 - A field has a comment when its zero value, its unit or its owner is not plain: `// closing is set when the connection is to be closed once the running query ends.`
 - A mutex says what it guards: `// mu guards confs, tools and tunnels, which connections being opened read off the UI thread.`
 - A shortcut taken on purpose says so and names its limit, after `ponytail:`, so that it reads as a choice and not as a mistake.
