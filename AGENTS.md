@@ -63,6 +63,10 @@ MyGo is an immediate-mode toolkit. `App.View` runs on the main thread for every 
 
 Before using a MyGo API, read it in the pinned source: `go list -m -f '{{.Dir}}' github.com/egoist/mygo`. `.agents/skills/mygo-maintenance/SKILL.md` holds the rules of the toolkit on lifetimes, identity and threads; read it before a change to the UI that is more than a small one.
 
+### The icon
+
+`resources/icon.png` is the icon of the app. It is rendered from the SVG beside it, never edited by hand: `magick -background none resources/icon.svg resources/icon.png`. Everything in `resources` ships with the app.
+
 ### Programs the app runs
 
 Dumps and SQL files go through the databases' own programs, and SSH tunnels through the system's `ssh`. `tools.Find` looks for them beyond `PATH`, as a desktop app does not get a shell's, and the `[tools]` table of the config file places them by hand.
