@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelRow: a database client with a space for every project</title>
+<meta name="description" content="PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top"><img src="icon.svg" alt="" width="40" height="40">PixelRow</a>
+  <nav>
+    <a href="#start">Get started</a>
+    <a href="https://github.com/v420v/pixelrow">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <h1>A database client with a <span class="mark" data-sketch="hatch">space</span> for every project.</h1>
+  <p class="lead">PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.</p>
+  <p class="actions">
+    <a class="button" data-sketch="box" href="#start">Get started</a>
+    <a class="link" href="https://github.com/v420v/pixelrow"><span data-sketch="underline">View the source</span></a>
+  </p>
+  <div class="databases">
+    <h2>Supported databases</h2>
+    <ul>
+      <li><img src="logos/postgres.svg" alt="" width="28" height="28">PostgreSQL</li>
+      <li><img src="logos/mysql.svg" alt="" width="28" height="28">MySQL</li>
+      <li><img src="logos/mariadb.svg" alt="" width="28" height="28">MariaDB</li>
+      <li><img src="logos/cockroach.svg" alt="" width="28" height="28">CockroachDB</li>
+      <li><img src="logos/sqlite.svg" alt="" width="28" height="28">SQLite</li>
+      <li><img src="logos/redis.svg" alt="" width="28" height="28">Redis</li>
+    </ul>
+  </div>
+</section>
+
+<section class="spaces">
+  <div class="stage">
+    <div class="caption">
+      <h2>Swipe to switch <span class="mark" data-sketch="hatch">projects</span>.</h2>
+      <p>Each space has its own connections, tabs, and colors. Swipe the sidebar to switch between projects.</p>
+    </div>
+    <div class="window-place">
+      <div class="app">
+        <i class="scribble" data-sketch="scribble"></i>
+        <div class="window">
+          <i class="lights"></i>
+          <img class="on" src="shots/table.png" width="2600" height="1794" alt="PixelRow in the space Storefront, showing the rows of a table">
+          <img src="shots/slide-1.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-2.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-3.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-4.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-5.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-6.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/slide-7.png" width="1300" height="897" alt="" loading="lazy">
+          <img src="shots/support.png" width="2600" height="1794" alt="The space Support, with connections, tabs and colors of its own" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <h2>And everything else you expect from a database client.</h2>
+  <div class="tour">
+    <div class="app first">
+      <i class="scribble" data-sketch="scribble"></i>
+      <div class="window film">
+        <i class="lights"></i>
+        <img class="on" src="shots/query.png" width="2600" height="1794" alt="PixelRow running a SQL query against a PostgreSQL database: the schemas and tables of the connection on the left, the editor on the right, and the rows of the result below it">
+        <div class="reel" role="img" aria-label="PixelRow being used: a SQL query is written with its names completed and run, a table and its structure are opened, and a diagram of a schema is drawn">
+          <canvas aria-hidden="true"></canvas>
+          <i class="lights"></i>
+          <i class="pointer"></i>
+        </div>
+      </div>
+    </div>
+  <ul>
+    <li><h3>SQL editor</h3><p>Autocomplete, history, and results right below.</p></li>
+    <li><h3>Browse and edit rows</h3><p>Filter, sort, edit, then commit.</p></li>
+    <li><h3>ER diagrams</h3><p>Generated from your foreign keys.</p></li>
+    <li><h3>Export and dump</h3><p>CSV and JSON out, SQL files in.</p></li>
+    <li><h3>SSH tunnels</h3><p>Reach databases behind a bastion.</p></li>
+    <li><h3>Read-only connections</h3><p>Block every write to production.</p></li>
+  </ul>
+  </div>
+</section>
+
+<section class="start" id="start">
+  <h2>Run it from <span class="mark" data-sketch="hatch">source</span>.</h2>
+  <p class="lead">PixelRow is written in Go and requires Go 1.27 or later.</p>
+  <div class="terminal">
+    <i class="lights"></i>
+<pre><code><b>$</b> git clone https://github.com/v420v/pixelrow.git
+<b>$</b> cd pixelrow
+<b>$</b> go tool mygo dev      <span># run it, reloading as the code changes</span>
+<b>$</b> go tool mygo build    <span># build the app into build/</span></code></pre>
+  </div>
+  <p>On first launch, PixelRow creates <code>~/.config/pixelrow/config.toml</code> with example settings. Add a connection to the file, then click Reload.</p>
+  <p class="actions">
+    <a class="button" data-sketch="box" href="https://github.com/v420v/pixelrow#getting-started">Read the README</a>
+  </p>
+</section>
+
+</main>
+
+<footer>
+  <p><img src="icon.svg" alt="" width="56" height="56"></p>
+  <p>PixelRow is released under the <a href="https://github.com/v420v/pixelrow/blob/main/LICENSE">MIT License</a>. Built with <a href="https://claude.com/claude-code">Claude Code</a>.</p>
+  <p class="small">PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis logos are trademarks of their respective owners and are used solely to identify the supported database systems.</p>
+</footer>
+
+<script src="film/film.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

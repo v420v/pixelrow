@@ -1,4 +1,4 @@
-// Command screenshots draws the pictures of the README from the app as it is now.
+// Command screenshots draws the pictures of the README and of the website from the app as it is now.
 //
 //	docker compose up -d --wait
 //	go run ./dev/screenshots
@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"os"
@@ -84,10 +85,10 @@ kind = "sqlite"
 path = "notes.db"
 
 [spaces.Storefront]
-colors = ["#4a6fe3", "#c026d3"]
+colors = ["#8b6cf7", "#d16ba5"]
 
 [spaces.Support]
-colors = ["#0d9488", "#65a30d"]
+colors = ["#4f8ff7", "#5cc8d6"]
 `
 
 // query is what the query tab holds. Its first statement is the one that runs.
@@ -118,6 +119,8 @@ const (
 
 func main() {
 	out := flag.String("out", "docs", "the folder the pictures are written to")
+	site := flag.String("site", "website/shots", "the folder the pictures of the website are written to")
+	filmDir := flag.String("film", "website/film", "the folder the film of the website is written to")
 	iconPath := flag.String("icon", "resources/icon.png", "the icon of the app, which the first picture shows")
 	flag.Parse()
 	icon, err := readImage(*iconPath)
@@ -136,19 +139,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	s := &session{updates: make(chan func(), 256)}
-	a := app.New(app.Options{
-		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}, "mariadb": mysql.Driver{}, "redis": redis.Driver{}},
-		ConfigPath: config,
-		Update:     func(fn func()) { s.updates <- fn },
-		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
-		SaveFile: func(string) (string, error) { return "", nil },
-	})
-	defer a.Close()
-	s.tt = ui.NewTesterWith(a.View, width, height+barHeight, ui.TesterOptions{Dark: true})
-	s.tt.SetScale(float32(pixels) / width)
-	// The app draws its title bar itself, as in its own window, where the system tells it the room its buttons take: here the frame does.
-	s.tt.SetTitleBar(ui.TitleBar{Height: barHeight, Left: (lightX + 2*lightSpacing + 2*lightRadius) * width / pixels, Bottom: (lightY + lightRadius) * width / pixels})
+	s := open(config)
+	defer s.close()
 
 	// A table, a diagram and a table of a read-only connection, one of each kind of database, to fill the tab bar.
 	s.click("local")
@@ -197,6 +189,9 @@ func main() {
 	// The first picture of the README is the one that introduces the app, so it is the one with the Dock and the app's icon in it.
 	s.save(filepath.Join(*out, "query.png"), color.NRGBA{0x6d, 0x5e, 0xfc, 0xff}, color.NRGBA{0x22, 0xc1, 0xc3, 0xff}, icon)
 
+	// The website opens with the same window, without the frame.
+	s.shot(filepath.Join(*site, "query.png"), false)
+
 	// The other space gets tabs of its own, for the picture that goes from one space to the other.
 	s.space("Support")
 	s.click("helpdesk")
@@ -216,7 +211,7 @@ func main() {
 	s.settle()
 
 	s.space("Storefront")
-	from, to := color.NRGBA{0x4a, 0x6f, 0xe3, 0xff}, color.NRGBA{0x0d, 0x94, 0x88, 0xff}
+	from, to := color.NRGBA{0x8b, 0x6c, 0xf7, 0xff}, color.NRGBA{0x4f, 0x8f, 0xf7, 0xff}
 	s.tt.Move(-10, -10)
 	s.tt.Frame()
 	stills := []still{{img: s.still(from, to), stay: spaceStay}}
@@ -245,6 +240,21 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println("wrote", path)
+
+	// The website shows the slide to the other space alone, and plays it backward for the way home.
+	// It starts from the rows of a table, as its first picture is the query already.
+	s.click("customers")
+	s.until("the rows of customers", s.ran)
+	s.shot(filepath.Join(*site, "table.png"), false)
+	s.click("Support")
+	for i := range slideSteps - 1 {
+		s.tt.Advance(slideStep)
+		s.shot(filepath.Join(*site, fmt.Sprintf("slide-%d.png", i+1)), true)
+	}
+	s.tt.Advance(time.Second)
+	s.shot(filepath.Join(*site, "support.png"), false)
+
+	shootFilm(config, *filmDir)
 }
 
 const (
@@ -261,9 +271,29 @@ const (
 
 // session drives the app on one goroutine, which stands for the main thread: what the app hands to Update waits in updates until then.
 type session struct {
+	app     *app.App
 	tt      *ui.Tester
 	updates chan func()
 }
+
+// The app that open starts has a window of its own, drawn in memory, so that a film does not disturb the tabs of the pictures.
+func open(config string) *session {
+	s := &session{updates: make(chan func(), 256)}
+	s.app = app.New(app.Options{
+		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}, "mariadb": mysql.Driver{}, "redis": redis.Driver{}},
+		ConfigPath: config,
+		Update:     func(fn func()) { s.updates <- fn },
+		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
+		SaveFile: func(string) (string, error) { return "", nil },
+	})
+	s.tt = ui.NewTesterWith(s.app.View, width, height+barHeight, ui.TesterOptions{Dark: true})
+	s.tt.SetScale(float32(pixels) / width)
+	// The app draws its title bar itself, as in its own window, where the system tells it the room its buttons take: here the frame does.
+	s.tt.SetTitleBar(ui.TitleBar{Height: barHeight, Left: (lightX + 2*lightSpacing + 2*lightRadius) * width / pixels, Bottom: (lightY + lightRadius) * width / pixels})
+	return s
+}
+
+func (s *session) close() { s.app.Close() }
 
 func (s *session) must(err error) {
 	if err != nil {
@@ -298,6 +328,19 @@ func (s *session) until(what string, cond func() bool) {
 		}
 	}
 	s.settle()
+}
+
+// drain runs what the app's goroutines have handed back so far, without waiting for more.
+func (s *session) drain() {
+	for {
+		select {
+		case fn := <-s.updates:
+			fn()
+			s.tt.Frame()
+		default:
+			return
+		}
+	}
 }
 
 // settle runs what the app's goroutines hand back for a moment longer, as a result is often followed by another.
@@ -345,16 +388,37 @@ func readImage(path string) (image.Image, error) {
 	return img, nil
 }
 
+// shot writes the window as it is now without a frame, which the website draws around it.
+// small is for the stills of a slide, which pass too fast for their detail to be seen: they are written at half the size.
+func (s *session) shot(path string, small bool) {
+	s.tt.Move(-10, -10)
+	s.tt.Frame()
+	var img image.Image = s.tt.Image()
+	if small {
+		whole := image.NewNRGBA(img.Bounds())
+		draw.Draw(whole, whole.Bounds(), img, img.Bounds().Min, draw.Src)
+		img = halve(whole)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		log.Fatal(err)
+	}
+	write(path, img)
+}
+
 func (s *session) save(path string, from, to color.NRGBA, icon image.Image) {
 	// The pointer rests where it last clicked, and would light up what is under it.
 	s.tt.Move(-10, -10)
 	s.tt.Frame()
+	write(path, frame(s.tt.Image(), from, to, icon))
+}
+
+func write(path string, img image.Image) {
 	f, err := os.Create(path)
 	if err != nil {
 		log.Fatal(err)
 	}
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
-	if err := encoder.Encode(f, frame(s.tt.Image(), from, to, icon)); err != nil {
+	if err := encoder.Encode(f, img); err != nil {
 		log.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
