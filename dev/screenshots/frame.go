@@ -57,7 +57,7 @@ var lights = []color.NRGBA{{0xff, 0x5f, 0x57, 0xff}, {0xfe, 0xbc, 0x2e, 0xff}, {
 
 // frame puts content into the window of a Mac, on a background that runs from one color at the top left to another at the bottom right.
 // icon, if not nil, is drawn in a Dock below the window, as the app that was started from it, and the picture is as much taller as the Dock needs.
-func frame(content image.Image, from, to color.NRGBA, icon image.Image) image.Image {
+func frame(content image.Image, from, to color.NRGBA, icon image.Image) *image.NRGBA {
 	size := content.Bounds().Size()
 	w, h := size.X+2*margin, size.Y+2*margin
 	// The window, in the picture.

@@ -2,7 +2,7 @@
 
 Guidance for coding agents working in this repository.
 
-PixelRow is a desktop database client written in Go on [MyGo](https://github.com/egoist/mygo), a native UI toolkit. The README describes what it does for its users.
+PixelRow is a desktop database client written in Go on [MyGo](https://github.com/egoist/mygo), a native UI toolkit. The README says what it is for. The documents that describe what it does for its users are yet to be written.
 
 ## Commands
 
@@ -35,7 +35,7 @@ How the code itself is written, its names, comments, errors, goroutines and test
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
 - **Text the user reads is written in English**, in the app, the README and error messages. `README.ja.md` is the README in Japanese, and the one file that is not. An error says what is wrong and what to do about it.
 - **What a screen says comes from the catalogs**, not from a string in the code. Add the message to `locales/en.json` with a description for translators, its translation to every other catalog there, run `go tool mygo generate`, and say it with the function that writes (`locales.SidebarReload()`). Commit `catalog_gen.go` with the catalogs. A count is a plural of the catalog (`{count, plural, one {# row} other {# rows}}`), not a word with an s put to it in the code. The errors made with `fmt.Errorf` and `errors.New`, in `internal/app` as in `internal/config`, `internal/driver` and `internal/tools`, stay in English, as do the words of SQL the screens show (`NULL`, `DEFAULT`, `DDL`).
-- **Update the README** when a change adds or alters something its users see. Its pictures, `docs/query.png` and `docs/diagram.png`, are drawn by `dev/screenshots`, never by hand. Run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
+- **The README is the introduction** for someone who has not used the app, so it stays short. Update it when what the app is for changes, or something it names does, such as the kinds of database. A detail of a feature or of the config file does not go in it: the documents for that are yet to be written. Its pictures, `docs/query.png` and `docs/spaces.png`, are drawn by `dev/screenshots`, never by hand. The second is an animated one. Run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
 
 ## Architecture
 
