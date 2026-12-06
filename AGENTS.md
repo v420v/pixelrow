@@ -14,7 +14,8 @@ go tool mygo generate       # write locales/catalog_gen.go again, after a change
 gofmt -l .                  # must print nothing
 go run gotest.tools/gotestsum@latest --format testdox ./...  # read the tests as the specification
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
-go run ./dev/screenshots    # draw the pictures of the README again, from those databases
+go run ./dev/screenshots    # draw the pictures of the README and of the website again, from those databases
+python3 -m http.server -d website  # read the website at localhost:8000
 ```
 
 `dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev"`.
@@ -66,6 +67,10 @@ Before using a MyGo API, read it in the pinned source: `go list -m -f '{{.Dir}}'
 ### The icon
 
 `resources/icon.png` is the icon of the app. It is rendered from the SVG beside it, never edited by hand: `magick -background none resources/icon.svg resources/icon.png`. Everything in `resources` ships with the app.
+
+### The website
+
+`website` is the home page of the app: one page of plain HTML, CSS and JavaScript, with no build and nothing fetched from elsewhere, so that any static host serves the folder as it is. Its text is in English, and says only what the app does. The pictures in `website/shots` and the film in `website/film` are made by `dev/screenshots`, never by hand: change it and `main.js` together. `main.js` plays the pictures as the sidebar going from one space to the other and back. The film is the app being used, written by `dev/screenshots/film.go` as the parts of the window that changed, with where the pointer and the camera are at each moment, which `main.js` draws on a canvas: its text is as sharp as the pictures are, which a video of the same size would not keep. `website/icon.svg` is the icon of the app, and `website/logos` holds copies of `docs/logos`, as the folder is served alone.
 
 ### Programs the app runs
 
