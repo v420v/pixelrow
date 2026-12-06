@@ -25,10 +25,11 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/internal/driver/mysql"
 	"github.com/v420v/pixelrow/internal/driver/postgres"
+	"github.com/v420v/pixelrow/internal/driver/redis"
 )
 
 // connections are servers of compose.yaml under the names a reader expects to see, with the passwords compose.yaml gives them.
-// They are one space of three, with colors of its own, so that the pictures show the sidebar with spaces: those of the other two are never opened.
+// They are two spaces of three, each with colors of its own, so that the pictures show the sidebar with spaces: those of the third are never opened.
 const connections = `
 [connections.local]
 space = "Storefront"
@@ -60,10 +61,22 @@ database = "warehouse"
 color = "#d64545"
 readonly = true
 
-[connections.events]
-space = "Analytics"
-kind = "postgres"
+[connections.helpdesk]
+space = "Support"
+kind = "mariadb"
 host = "127.0.0.1"
+port = 53307
+user = "root"
+password = "mariadb"
+database = "helpdesk"
+
+[connections.cache]
+space = "Support"
+kind = "redis"
+host = "127.0.0.1"
+port = 56379
+password = "redis"
+database = "0"
 
 [connections.notes]
 space = "Side Project"
@@ -71,14 +84,11 @@ kind = "sqlite"
 path = "notes.db"
 
 [spaces.Storefront]
-colors = [` + queryColors + `]
-`
+colors = ["#4a6fe3", "#c026d3"]
 
-// The space has other colors in each picture, as each picture has a background of its own.
-const (
-	queryColors   = `"#4a6fe3", "#c026d3"`
-	diagramColors = `"#f97316", "#db2777"`
-)
+[spaces.Support]
+colors = ["#0d9488", "#65a30d"]
+`
 
 // query is what the query tab holds. Its first statement is the one that runs.
 const query = `SELECT c.country,
@@ -128,7 +138,7 @@ func main() {
 
 	s := &session{updates: make(chan func(), 256)}
 	a := app.New(app.Options{
-		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}},
+		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}, "mariadb": mysql.Driver{}, "redis": redis.Driver{}},
 		ConfigPath: config,
 		Update:     func(fn func()) { s.updates <- fn },
 		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
@@ -187,21 +197,67 @@ func main() {
 	// The first picture of the README is the one that introduces the app, so it is the one with the Dock and the app's icon in it.
 	s.save(filepath.Join(*out, "query.png"), color.NRGBA{0x6d, 0x5e, 0xfc, 0xff}, color.NRGBA{0x22, 0xc1, 0xc3, 0xff}, icon)
 
-	// The tab of the diagram has the name of its schema, as the tree has: its close button is the one thing only it has.
-	closeTab, ok := s.tt.Find("Close staging blog")
-	if !ok {
-		log.Fatal("the tab of the diagram is gone")
+	// The other space gets tabs of its own, for the picture that goes from one space to the other.
+	s.space("Support")
+	s.click("helpdesk")
+	s.until("helpdesk to connect", s.text("helpdesk: Connected"))
+	s.until("the tables of helpdesk", s.text("tickets"))
+	s.click("tickets")
+	s.until("the rows of tickets", s.ran)
+	s.click("helpdesk")
+	s.click("cache")
+	s.until("cache to connect", s.text("cache: Connected"))
+	// The users are the keys that do not expire, so the picture does not count their seconds down from one run to the next.
+	s.until("the keys of cache", s.text("user:*"))
+	s.click("user:*")
+	s.until("the keys of the users", s.ran)
+	// The server gives its keys in an order of its own, which another start of it changes.
+	s.click("key")
+	s.settle()
+
+	s.space("Storefront")
+	from, to := color.NRGBA{0x4a, 0x6f, 0xe3, 0xff}, color.NRGBA{0x0d, 0x94, 0x88, 0xff}
+	s.tt.Move(-10, -10)
+	s.tt.Frame()
+	stills := []still{{img: s.still(from, to), stay: spaceStay}}
+	for _, name := range []string{"Support", "Storefront"} {
+		s.click(name)
+		s.tt.Move(-10, -10)
+		for range slideSteps {
+			s.tt.Advance(slideStep)
+			stills = append(stills, still{img: s.still(from, to), stay: slideStay})
+		}
+		// The last still of a slide is the space at rest, which the pager takes a little longer to come to.
+		s.tt.Advance(time.Second)
+		stills[len(stills)-1] = still{img: s.still(from, to), stay: spaceStay}
 	}
-	s.tt.ClickAt(closeTab.X-20, closeTab.Y+closeTab.H/2)
-	// The config file is read again with the colors of this picture, which leaves the tabs and what is connected as they are.
-	if err := os.WriteFile(config, []byte(strings.Replace(connections, queryColors, diagramColors, 1)), 0o600); err != nil {
+	// The last still is the first again, which the first shows for as long already.
+	stills = stills[:len(stills)-1]
+	path := filepath.Join(*out, "spaces.png")
+	f, err := os.Create(path)
+	if err != nil {
 		log.Fatal(err)
 	}
-	s.click("Reload")
-	s.settle()
-	s.until("the diagram to show", s.contains("relations"))
-	s.save(filepath.Join(*out, "diagram.png"), color.NRGBA{0xf9, 0x73, 0x16, 0xff}, color.NRGBA{0xdb, 0x27, 0x77, 0xff}, nil)
+	if err := writeAPNG(f, stills); err != nil {
+		log.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("wrote", path)
 }
+
+const (
+	// spaceStay is how long the picture of the spaces rests on a space before it slides to the other: long enough to read the tabs.
+	spaceStay = 2200 * time.Millisecond
+	// slideStep is the time of the app between two stills of a slide.
+	// It is two of the frames the app draws, as a still can only be of one of them.
+	slideStep = time.Second / 30
+	// slideSteps of slideStep are a little longer than the slide of the app takes.
+	slideSteps = 8
+	// slideStay is how long a still of a slide stays: the slide plays at half its speed, to be seen.
+	slideStay = 2 * slideStep
+)
 
 // session drives the app on one goroutine, which stands for the main thread: what the app hands to Update waits in updates until then.
 type session struct {
@@ -216,6 +272,18 @@ func (s *session) must(err error) {
 }
 
 func (s *session) click(text string) { s.must(s.tt.Click(text)) }
+
+// space goes to the space of that name by its dot, and waits for the sidebar to get there.
+func (s *session) space(name string) {
+	s.click(name)
+	s.tt.Advance(time.Second)
+	s.settle()
+}
+
+// still returns the window as it is now, framed, at half the size of the other pictures: a picture that moves holds many.
+func (s *session) still(from, to color.NRGBA) image.Image {
+	return halve(frame(s.tt.Image(), from, to, nil))
+}
 
 // until runs what the app's goroutines hand back until cond holds.
 func (s *session) until(what string, cond func() bool) {
@@ -286,7 +354,7 @@ func (s *session) save(path string, from, to color.NRGBA, icon image.Image) {
 		log.Fatal(err)
 	}
 	encoder := png.Encoder{CompressionLevel: png.BestCompression}
-	if err := encoder.Encode(f, frame(image.Image(s.tt.Image()), from, to, icon)); err != nil {
+	if err := encoder.Encode(f, frame(s.tt.Image(), from, to, icon)); err != nil {
 		log.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
