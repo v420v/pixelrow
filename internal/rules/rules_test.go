@@ -7,6 +7,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"image"
+	_ "image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -356,6 +358,32 @@ func TestReadme(t *testing.T) {
 			got, want := outline(t, filepath.Join(root, tt.in)), outline(t, filepath.Join(root, tt.of))
 			if !slices.Equal(got, want) {
 				t.Errorf("the levels of the headings of %s: got %v want %v, those of %s: make the same change to both, section for section", tt.in, got, want, tt.of)
+			}
+		})
+	}
+}
+
+func TestIcons(t *testing.T) {
+	tests := []struct {
+		name string
+		// path is relative to root.
+		path string
+	}{
+		{name: "the icon of the app is a square of 1024 pixels", path: "resources/icon.png"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file, err := os.Open(filepath.Join(root, tt.path))
+			if err != nil {
+				t.Fatalf("%v: render it from its SVG", err)
+			}
+			defer file.Close()
+			got, _, err := image.DecodeConfig(file)
+			if err != nil {
+				t.Fatalf("%s: %v: write it as a PNG", tt.path, err)
+			}
+			if got.Width != 1024 || got.Height != 1024 {
+				t.Errorf("the size of %s: got %dx%d want 1024x1024: render it at that size, which is what the icons of every platform are made from", tt.path, got.Width, got.Height)
 			}
 		})
 	}
