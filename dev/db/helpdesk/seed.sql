@@ -132,7 +132,7 @@ CREATE TABLE satisfaction_ratings (
 
 INSERT INTO organizations (name, domain, plan, seats, created_at)
 SELECT
-    CONCAT(ELT(1 + seq % 10, 'Northwind', 'Acme', 'Globex', 'Initech', 'Umbrella', 'Hooli', 'Stark', 'Wayne', '富士', 'Müller'), ' ',
+    CONCAT(ELT(1 + seq % 10, 'Northwind', 'Apex', 'Globex', 'Initech', 'Umbrella', 'Hooli', 'Stark', 'Wayne', '富士', 'Müller'), ' ',
            ELT(1 + (seq * 3) % 6, 'Labs', 'Trading', 'Systems', 'Logistics', 'Studio', '商事'), ' ', seq),
     CONCAT('org', seq, '.example'),
     ELT(1 + seq % 7, 'free', 'free', 'team', 'team', 'business', 'business', 'enterprise'),

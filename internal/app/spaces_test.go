@@ -151,7 +151,7 @@ func TestSpaces(t *testing.T) {
 			canSweep: func() bool { return false },
 		}
 		// Enough connections without a space for their page to scroll.
-		specs := []string{"shop@Acme", "posts@Blog"}
+		specs := []string{"shop@Storefront", "posts@Blog"}
 		for _, r := range "abcdefghijklmnopqrstuvwxyz" {
 			specs = append(specs, "plain-"+string(r))
 		}
@@ -191,12 +191,12 @@ func TestSpaces(t *testing.T) {
 			}
 		})
 		t.Run("shows the page of a space when its dot is clicked", func(t *testing.T) {
-			if err := tester.Click("Acme"); err != nil {
+			if err := tester.Click("Storefront"); err != nil {
 				t.Fatal(err)
 			}
 			settle()
-			if s.shown() != 1 || !inView("ACME") || !inView("shop") || inView("posts") {
-				t.Errorf("the dot of Acme shows page %d at %v of %v: %q", s.shown(), s.pager.X, s.pager.MaxX, tester.Texts())
+			if s.shown() != 1 || !inView("STOREFRONT") || !inView("shop") || inView("posts") {
+				t.Errorf("the dot of Storefront shows page %d at %v of %v: %q", s.shown(), s.pager.X, s.pager.MaxX, tester.Texts())
 			}
 		})
 		t.Run("follows the fingers, and goes back when they leave having gone nowhere", func(t *testing.T) {
@@ -256,10 +256,10 @@ func TestSpaces(t *testing.T) {
 			s.search = ""
 		})
 		t.Run("shows one space without dots after a reload that leaves one", func(t *testing.T) {
-			s.nodes = nodesOf("shop@Acme")
+			s.nodes = nodesOf("shop@Storefront")
 			s.spaces = spacesOf(s.nodes)
 			settle()
-			if _, dot := tester.Find("Acme"); s.shown() != 0 || !inView("ACME") || !inView("shop") || dot {
+			if _, dot := tester.Find("Storefront"); s.shown() != 0 || !inView("STOREFRONT") || !inView("shop") || dot {
 				t.Errorf("one space shows page %d at %v of %v: %q", s.shown(), s.pager.X, s.pager.MaxX, tester.Texts())
 			}
 		})

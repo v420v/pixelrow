@@ -180,10 +180,10 @@ const template = `# Connections of PixelRow.
 
 # A space to keep the connections of a project together: the sidebar shows one space at a time, and a sideways swipe goes to the next.
 # [connections.production]
-# space = "Acme Shop"
+# space = "Side Project"
 
 # A color for a space, which tints the sidebar and the bars while it shows, or several for a gradient through them.
-# [spaces."Acme Shop"]
+# [spaces."Side Project"]
 # color = "#2f9461"
 # colors = ["#2f9461", "#4a6fe3"]
 

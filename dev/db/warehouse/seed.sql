@@ -138,7 +138,7 @@ SELECT
     (ARRAY['Organic', 'Classic', 'Family', 'Value', 'Select'])[1 + n % 5] || ' ' ||
     (ARRAY['Coffee', 'Olive Oil', 'Rice', 'Detergent', 'Notebook', 'Batteries', 'Shampoo', 'Green Tea'])[1 + (n * 3) % 8] || ' #' || n,
     (ARRAY['Grocery', 'Household', 'Stationery', 'Electronics', 'Personal Care'])[1 + (n * 3) % 5],
-    CASE WHEN n % 7 = 0 THEN NULL ELSE (ARRAY['Northwind', 'Acme', 'Umbrella', '富士'])[1 + n % 4] END,
+    CASE WHEN n % 7 = 0 THEN NULL ELSE (ARRAY['Northwind', 'Apex', 'Umbrella', '富士'])[1 + n % 4] END,
     round((0.80 + (n * 53) % 4000 / 100.0)::numeric, 2),
     round(((0.80 + (n * 53) % 4000 / 100.0) * 1.6)::numeric, 2)
 FROM generate_series(1, 400) AS n;
