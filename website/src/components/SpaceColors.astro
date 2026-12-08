@@ -1,0 +1,99 @@
+---
+// The space Storefront taking the colors its table of the config file gives it, one after another.
+// The lines are those dev/screenshots drew the pictures of public/shots with: change spaceColors of its main.go with them.
+import { Image } from "astro:assets";
+
+const steps = [
+  { key: "color", colors: ["#2f9461"], says: "green" },
+  { key: "color", colors: ["#e0663c"], says: "orange" },
+  { key: "colors", colors: ["#4a6fe3", "#c026d3", "#f97316"], says: "with a gradient from blue through magenta to orange" },
+];
+
+const shots = Object.entries(
+  import.meta.glob<{ default: ImageMetadata }>("../../public/shots/colors-*.png", { eager: true }),
+)
+  .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+  .map(([, file]) => file.default);
+---
+
+<div class="space-colors not-content">
+  {steps.map((step, i) => (
+    <figure class:list={{ on: i === 0 }}>
+      <pre><code>[spaces.Storefront]
+{step.key} = {step.colors.length > 1 && "["}{step.colors.map((color, n) => (
+  <>{n > 0 && ", "}<i style={`background: ${color}`} aria-hidden="true"></i><span>"{color}"</span></>
+))}{step.colors.length > 1 && "]"}</code></pre>
+      <Image src={shots[i]!} alt={`The space Storefront tinted ${step.says}`} loading="eager" />
+    </figure>
+  ))}
+</div>
+
+<style>
+  /* Without the script, or for a reader who asked for less motion, the steps follow one another down the page. */
+  .space-colors { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  figure { margin: 0; }
+  /* Where the script plays, the steps lie on one another and it shows one at a time.
+     A hidden step is not there to select either, or a drag over the line in view would copy another. */
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    figure {
+      grid-area: 1 / 1;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0s 0.5s;
+    }
+    figure.on {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.5s ease;
+    }
+  }
+  pre {
+    margin: 0 0 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-gray-6);
+    font-family: var(--__sl-font-mono, monospace);
+    font-size: var(--sl-text-code);
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+  pre i {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.35em;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(127 127 127 / 0.4);
+  }
+  pre span { color: var(--sl-color-text-accent); }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 24px 60px -24px rgb(30 29 38 / 0.5);
+  }
+</style>
+
+<script>
+  // stay is how long a step shows before the next, in milliseconds: long enough to read its line and find the color in the window.
+  const stay = 2500;
+
+  for (const stage of document.querySelectorAll<HTMLElement>(".space-colors")) {
+    // A reader who asked for less motion keeps the steps as the page lays them out, one under another.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
+    const steps = [...stage.querySelectorAll("figure")];
+    let step = 0, timer = 0;
+    // It plays only while it is seen.
+    new IntersectionObserver((entries) => {
+      clearInterval(timer);
+      timer = 0;
+      if (!entries.at(-1)!.isIntersecting) return;
+      timer = window.setInterval(() => {
+        steps[step]!.classList.remove("on");
+        step = (step + 1) % steps.length;
+        steps[step]!.classList.add("on");
+      }, stay);
+    }, { threshold: 0.4 }).observe(stage);
+  }
+</script>

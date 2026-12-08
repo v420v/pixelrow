@@ -70,7 +70,9 @@ database = "postgres"
 
 ## Documentation
 
-TODO
+The documentation covers spaces, the config file, queries, editing rows, diagrams, dumps, read-only connections and SSH tunnels. It is part of the website, and its pages are in [website/src/content/docs/docs](website/src/content/docs/docs).
+
+To read it as a site, run `npm --prefix website ci`, then `npm --prefix website run dev`.
 
 ## Contributing
 

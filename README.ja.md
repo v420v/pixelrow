@@ -70,7 +70,9 @@ database = "postgres"
 
 ## ドキュメント
 
-TODO
+スペース、設定ファイル、クエリ、行の編集、ER 図、ダンプ、読み取り専用の接続、SSH トンネルについてはドキュメントにまとめています。ドキュメントはウェブサイトの一部で、各ページは [website/src/content/docs/docs](website/src/content/docs/docs) にあります(英語)。
+
+サイトとして読むには `npm --prefix website ci` を実行してから `npm --prefix website run dev` を実行します。
 
 ## コントリビュート
 

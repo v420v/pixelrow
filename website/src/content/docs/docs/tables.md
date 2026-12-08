@@ -1,0 +1,67 @@
+---
+title: Browsing and editing rows
+description: Open a table, filter and sort its rows, edit them and commit, and follow foreign keys.
+---
+
+Click a table in the sidebar to open it in a tab. The tab has three views: **Data**, **Structure**, and **Relations**.
+
+![The rows of a table](../../../../public/shots/table.png)
+
+## Data
+
+Rows are loaded 100 at a time, ordered by primary key. The next 100 load when you scroll to the end.
+As long as the table may have more rows, the status line shows a count such as **100+ rows**.
+
+**Reload**, or <kbd>⌘</kbd><kbd>Enter</kbd>, reloads the rows from the beginning.
+
+### Filter
+
+The field above the rows takes a condition in the database's own SQL:
+
+```sql
+WHERE status = 'paid' AND total > 100
+```
+
+Press <kbd>Enter</kbd> to apply it. The word `WHERE` is optional.
+The field completes the columns of the table, and <kbd>Shift</kbd><kbd>Enter</kbd> starts a new line for a long condition.
+
+**Query**, at the end of the field, shows the full query used to load the rows, so that you can copy it.
+
+### Sort
+
+Click a header to sort by that column, and click again to sort descending.
+The database does the sorting, so the order applies to the whole table, not just the rows already loaded.
+While there are uncommitted edits, only the loaded rows are sorted, so that no edit is lost.
+
+### Edit
+
+Double-click a cell, or press <kbd>Enter</kbd> on it, to edit it. <kbd>Enter</kbd> confirms the new value and <kbd>Esc</kbd> cancels.
+Right-click a cell for **Set NULL**, **Add Row**, **Delete Row**, and **Restore Row**.
+
+Nothing is written until you commit. The bar below the rows shows the number of pending changes:
+
+- **Commit**, or <kbd>⌘</kbd><kbd>S</kbd>, writes them to the table in a single transaction: either all of them are applied, or none.
+- **Discard** throws them away.
+
+A new row uses the default for every column you leave untouched, shown as `DEFAULT`.
+
+Some data cannot be edited:
+
+- Tables without a primary key, because the app uses the key to find the row to change.
+- Binary columns.
+- Any table on a [read-only connection](../read-only/).
+
+### Follow a foreign key
+
+A foreign-key cell links to the row it references.
+Hover over the cell and click the arrow at its end, or right-click and choose **Open Referenced Row**. A `NULL` key has nothing to open.
+The referenced table opens with the key's condition in the filter field, where you can edit it.
+
+## Structure
+
+This view shows the table's columns with their types, defaults, and keys, along with its indexes, its foreign keys, and the DDL that creates it, when the database provides it.
+
+## Relations
+
+This view is a small diagram of the tables this one references and the tables that reference it. Click a table's name to open that table's **Relations** view.
+For all the tables in a schema at once, see [ER diagrams](../diagrams/).

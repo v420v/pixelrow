@@ -1,0 +1,40 @@
+---
+title: Keyboard shortcuts
+description: Every keyboard shortcut in PixelRow.
+---
+
+## Anywhere
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>⌘</kbd><kbd>T</kbd> | Opens a new query on the connection selected in the sidebar |
+
+## In a query
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>⌘</kbd><kbd>Enter</kbd> | Runs the selection, or the statement at the caret |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Enter</kbd> | Runs every statement in the editor |
+
+## In a table
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>⌘</kbd><kbd>Enter</kbd> | Reloads the rows from the beginning |
+| <kbd>Enter</kbd>, in the filter field | Applies the filter |
+| <kbd>Shift</kbd><kbd>Enter</kbd>, in the filter field | Starts a new line |
+| <kbd>Enter</kbd>, on a cell | Edits the cell |
+| <kbd>Enter</kbd>, while editing | Confirms the new value |
+| <kbd>Esc</kbd>, while editing | Cancels the edit |
+| <kbd>⌘</kbd><kbd>S</kbd> | Commits the changes to the table |
+
+## In any result
+
+| Keys | What it does |
+| --- | --- |
+| <kbd>⌘</kbd><kbd>C</kbd> | Copies the selected cells |
+
+## Gestures
+
+Swipe the sidebar sideways with two fingers to move to the next or previous [space](../spaces/).
+In a [diagram](../diagrams/), scroll with two fingers to pan, and pinch to zoom.
