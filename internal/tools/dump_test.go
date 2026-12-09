@@ -25,48 +25,48 @@ func TestDumping(t *testing.T) {
 		}{
 			{
 				name: "dumps the schema named, with no drops and no triggers",
-				want: []string{"--skip-add-drop-table", "--skip-triggers", "blog"},
+				want: []string{"--set-gtid-purged=OFF", "--skip-add-drop-table", "--skip-triggers", "blog"},
 			},
 			{
 				name: "asks for TCP with a port, which only counts over TCP",
 				port: 3306,
-				want: []string{"--port=3306", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "blog"},
+				want: []string{"--port=3306", "--protocol=TCP", "--set-gtid-purged=OFF", "--skip-add-drop-table", "--skip-triggers", "blog"},
 			},
 			{
 				name:    "encrypts as the connection asks",
 				options: map[string]string{"tls": "true"},
-				want:    []string{"--ssl-mode=VERIFY_IDENTITY", "--skip-add-drop-table", "--skip-triggers", "blog"},
+				want:    []string{"--set-gtid-purged=OFF", "--ssl-mode=VERIFY_IDENTITY", "--skip-add-drop-table", "--skip-triggers", "blog"},
 			},
 			{
 				name:    "dumps the structure alone when asked to",
 				content: StructureOnly,
-				want:    []string{"--no-data", "--skip-add-drop-table", "--skip-triggers", "blog"},
+				want:    []string{"--set-gtid-purged=OFF", "--no-data", "--skip-add-drop-table", "--skip-triggers", "blog"},
 			},
 			{
 				name:    "dumps the data alone when asked to",
 				content: DataOnly,
-				want:    []string{"--no-create-info", "--skip-add-drop-table", "--skip-triggers", "blog"},
+				want:    []string{"--set-gtid-purged=OFF", "--no-create-info", "--skip-add-drop-table", "--skip-triggers", "blog"},
 			},
 			{
 				name: "drops each table first when asked to",
 				drop: true,
-				want: []string{"--skip-triggers", "blog"},
+				want: []string{"--set-gtid-purged=OFF", "--skip-triggers", "blog"},
 			},
 			{
 				name:   "dumps routines, events and triggers when asked to",
 				extras: map[string]bool{"routines": true, "triggers": true},
-				want:   []string{"--skip-add-drop-table", "--routines", "--events", "blog"},
+				want:   []string{"--set-gtid-purged=OFF", "--skip-add-drop-table", "--routines", "--events", "blog"},
 			},
 			{
 				name:   "dumps the tables named alone",
 				tables: []string{"posts", "my table"},
-				want:   []string{"--skip-add-drop-table", "--skip-triggers", "blog", "posts", "my table"},
+				want:   []string{"--set-gtid-purged=OFF", "--skip-add-drop-table", "--skip-triggers", "blog", "posts", "my table"},
 			},
 			{
 				name:   "leaves out routines beside tables, as they belong to no table",
 				tables: []string{"posts"},
 				extras: map[string]bool{"routines": true, "triggers": true},
-				want:   []string{"--skip-add-drop-table", "blog", "posts"},
+				want:   []string{"--set-gtid-purged=OFF", "--skip-add-drop-table", "blog", "posts"},
 			},
 		}
 		for _, tt := range tests {
@@ -86,6 +86,20 @@ func TestDumping(t *testing.T) {
 					t.Errorf("env = %q", env)
 				}
 			})
+		}
+	})
+
+	t.Run("with mysqldump leaves out the GTIDs, whose read lock RDS refuses", func(t *testing.T) {
+		args, _ := mysqldump(DumpOptions{Target: Target{Host: "db", User: "me"}, Schema: "blog"})
+		if !slices.Contains(args, "--set-gtid-purged=OFF") {
+			t.Errorf("got %q, want --set-gtid-purged=OFF among them", args)
+		}
+	})
+
+	t.Run("with mariadb-dump gives no option for GTIDs, which it does not know", func(t *testing.T) {
+		args, _ := mariadbDump(DumpOptions{Target: Target{Host: "db", User: "me"}, Schema: "blog"})
+		if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--set-gtid-purged") }) {
+			t.Errorf("got %q, want no --set-gtid-purged", args)
 		}
 	})
 

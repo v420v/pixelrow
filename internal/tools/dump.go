@@ -72,12 +72,16 @@ var mysqlExtras = []Extra{
 	{Key: "triggers", Label: "Triggers", Default: true},
 }
 
-func mysqldump(o DumpOptions) (args, env []string) { return mysqlDumpArgs(o, mysqlTLS(o.Target)) }
+func mysqldump(o DumpOptions) (args, env []string) {
+	// Since mysqldump 8.0.32, it reads the GTIDs of a server that has them under FLUSH TABLES WITH READ LOCK, which RDS refuses to every user.
+	// So the dump holds no GTID_PURGED, and cannot seed a GTID replica.
+	return mysqlDumpArgs(o, append([]string{"--set-gtid-purged=OFF"}, mysqlTLS(o.Target)...))
+}
 
 func mariadbDump(o DumpOptions) (args, env []string) { return mysqlDumpArgs(o, mariadbTLS(o.Target)) }
 
-// mysqlDumpArgs is what mysqldump and mariadb-dump share, which is all but how they are told to encrypt.
-func mysqlDumpArgs(o DumpOptions, tls []string) (args, env []string) {
+// mysqlDumpArgs is what mysqldump and mariadb-dump share, which is all but own, the options only one of the two has.
+func mysqlDumpArgs(o DumpOptions, own []string) (args, env []string) {
 	args = []string{
 		"--host=" + o.Host, "--user=" + o.User,
 		// One transaction gives a consistent copy of InnoDB tables without locking them.
@@ -88,7 +92,7 @@ func mysqlDumpArgs(o DumpOptions, tls []string) (args, env []string) {
 		// A port only counts over TCP, and "localhost" alone means the socket file.
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
 	}
-	args = append(args, tls...)
+	args = append(args, own...)
 	switch o.Content {
 	case StructureOnly:
 		args = append(args, "--no-data")
