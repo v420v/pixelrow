@@ -1,0 +1,114 @@
+---
+title: Databases
+description: What differs between PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis in PixelRow.
+---
+
+PixelRow works the same way with every kind of database, wherever the database supports a feature.
+This page lists the differences.
+
+| Kind | `kind` | Default port | Dump and SQL files |
+| --- | --- | --- | --- |
+| PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql` |
+| MySQL | `"mysql"` | 3306 | `mysqldump`, `mysql` |
+| MariaDB | `"mariadb"` | 3306 | `mariadb-dump`, `mariadb` |
+| CockroachDB | `"cockroach"` | 26257 | `pg_dump`, `psql` |
+| SQLite | `"sqlite"` | none | `sqlite3` |
+| Redis | `"redis"` | 6379 | not available |
+
+## PostgreSQL
+
+```toml
+[connections.shop]
+kind = "postgres"
+host = "127.0.0.1"
+user = "postgres"
+password = "postgres"
+database = "shop"
+```
+
+- The tree lists the schemas of the database, with their tables, views, and materialized views.
+- A SQL file can run in one transaction, which is undone as a whole if the file fails.
+- `options` takes connection parameters such as `sslmode`, and session settings such as `search_path` and `statement_timeout`.
+
+## MySQL and MariaDB
+
+```toml
+[connections.blog]
+kind = "mysql"          # or "mariadb"
+host = "127.0.0.1"
+user = "root"
+password = "mysql"
+database = "blog"
+```
+
+- The schemas in the tree are the server's databases, so you can run a SQL file on one of them from its menu.
+- MariaDB has its own kind because it needs its own dump tool: `mysqldump` asks a MariaDB server for tables that the server does not have.
+- A dump can include triggers, as well as stored procedures, functions, and events.
+- `options` takes `tls`, `charset`, `timeout`, and the other parameters of the Go driver, as well as `ssl-ca`, `ssl-cert`, and `ssl-key` for certificate files.
+
+## CockroachDB
+
+```toml
+[connections.ledger]
+kind = "cockroach"
+host = "127.0.0.1"
+user = "root"
+database = "ledger"
+
+[connections.ledger.options]
+sslmode = "disable"     # for a server without TLS
+```
+
+- The app talks to CockroachDB the way it talks to PostgreSQL, and dumps and loads it with PostgreSQL's tools.
+- A dump cannot drop each object before creating it, and a SQL file cannot run in one transaction.
+
+## SQLite
+
+```toml
+[connections.notes]
+kind = "sqlite"
+path = "~/Documents/notes.db"
+```
+
+- A database is a file, set with `path` instead of `host`.
+- A relative path is relative to the folder that contains the config file.
+- `options` takes PRAGMAs, such as `foreign_keys` and `busy_timeout`.
+- A SQLite database cannot use an SSH tunnel.
+
+## Redis
+
+```toml
+[connections.cache]
+kind = "redis"
+host = "127.0.0.1"
+password = "secret"
+database = "0"
+```
+
+Redis has neither tables nor SQL, so the app maps it onto the same tree and tabs as the other databases.
+
+- **A schema** in the tree is one of the server's numbered databases: `db0`, `db1`, and so on.
+- **A table** is a group of keys that share the same prefix up to the first colon: `user:*` holds `user:1` and `user:2:name`. The table `*` holds every key.
+- **The rows** of a table are its keys, each shown with its `type`, its `ttl` in seconds, its `length`, and the beginning of its `value`.
+
+A query is a list of commands as you would type them in `redis-cli`, one per line:
+
+```
+GET session:42
+HGETALL user:1
+```
+
+`SHOW KEYS` is PixelRow's own command, and lists keys the way a table does:
+
+```
+SHOW KEYS user:* IN 0
+```
+
+Some things work differently:
+
+- Keys are changed with commands such as `SET` and `HSET`, not by editing cells.
+- A table of keys has no filter field, and clicking a header sorts only the keys already loaded.
+- Keys are scanned a page at a time, never all at once, since that would block the server. The scan stops at 1,000 keys, and the app tells you that it stopped.
+- A diagram of a Redis database is empty, and dumps and SQL files are not available.
+- A password alone is enough if the server has no users set up.
+- `options` accepts only `tls`.

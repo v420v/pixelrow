@@ -1,0 +1,285 @@
+/* The paper, the ink and the purple are those of the icon. The dark of the windows is the app's own background. */
+:root {
+  --paper: #fdfbf5;
+  --ink: #3b3a4a;
+  --muted: #666575;
+  --purple: #8b6cf7;
+  --app: #1e2024;
+  --app-text: #d6d9df;
+  --app-muted: #8a8f99;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --edge: clamp(20px, 5vw, 72px);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 clamp(17px, 1.25vw, 20px)/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: inherit; }
+
+h1, h2 {
+  margin: 0;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+h1 { font-size: clamp(2.8rem, 8vw, 7.4rem); }
+h2 { font-size: clamp(2.6rem, 6.4vw, 6rem); }
+
+code { font-family: var(--mono); font-size: 0.9em; }
+
+p code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: rgb(59 58 74 / 0.08);
+}
+
+.lead {
+  max-width: 34em;
+  margin: 1.6em 0 0;
+  font-size: clamp(1.15rem, 1.7vw, 1.6rem);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* What home.ts draws by hand goes behind the text it marks. */
+[data-sketch] { position: relative; isolation: isolate; }
+[data-sketch] > svg.sketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.mark { display: inline-block; padding: 0 0.12em; margin: 0 -0.06em; }
+/* Without the script the mark is a plain block of the purple. */
+html:not(.js) .mark { background: rgb(139 108 247 / 0.35); }
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px var(--edge);
+}
+.nav a { text-decoration: none; font-weight: 600; }
+.nav nav { display: flex; gap: 1.6em; }
+.nav nav a:hover { color: var(--purple); }
+.brand { display: flex; align-items: center; gap: 0.3em; font-size: 1.15em; letter-spacing: -0.02em; }
+
+.hero { padding: clamp(32px, 6vh, 80px) var(--edge) clamp(72px, 12vh, 140px); }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.8em; margin: 2.4em 0 0; }
+.button {
+  display: inline-block;
+  padding: 0.75em 1.4em;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 10px;
+}
+html:not(.js) .button { border: 3px solid var(--ink); }
+.button:hover { color: var(--purple); }
+.link { font-weight: 600; text-decoration: none; }
+.link span { display: inline-block; padding-bottom: 0.25em; }
+.link:hover { color: var(--purple); }
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  padding: clamp(24px, 6vh, 72px) 0 clamp(48px, 9vh, 110px) var(--edge);
+  overflow: hidden;
+}
+
+.caption h2 { font-size: clamp(2.2rem, 4.6vw, 4.8rem); }
+.caption p { margin: 1.2em 0 0; max-width: 24em; color: var(--muted); }
+
+/* The window is as wide as its place, or as its height in the stage lets it be, and runs off the right edge a little, as a window too large for the page. */
+.window-place { margin-right: calc(-1 * var(--edge)); }
+.app {
+  position: relative;
+  width: min(100%, 82vh * 2600 / 1794);
+  aspect-ratio: 2600 / 1794;
+}
+/* The strokes behind the window show at its left and its foot. */
+.scribble { position: absolute; inset: 12% -3% -5.5% -4.5%; }
+.window {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  height: 100%;
+  /* The corners are a share of each side, as the window cannot measure itself in cqw. */
+  border-radius: 1.3% / 1.884%;
+  overflow: hidden;
+  background: var(--app);
+  box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 40px 90px -20px rgb(30 29 38 / 0.55);
+}
+/* The pictures lie on one another, and slide.ts shows one at a time. */
+.window img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.window img.on { opacity: 1; }
+
+/* The film is drawn by home.ts on the picture that is there before it and without it.
+   The reel is the whole window as the camera sees it: home.ts moves and enlarges it inside the window, which cuts off what the camera does not look at. */
+.film .reel {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.film.playing .reel { opacity: 1; }
+/* The buttons of the window are the reel's own while it plays, as the camera moves them too. */
+.film.playing > .lights { opacity: 0; }
+.film canvas { display: block; width: 100%; height: 100%; }
+/* The pointer is the arrow of a Mac, whose tip is the place pointed at. */
+.pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.5cqw;
+  aspect-ratio: 12 / 19;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 19'%3E%3Cpath d='M1 1v14.5l3.6-3.3 2.4 5.6 2.2-.9-2.4-5.5H11z' fill='%23111' stroke='%23fff' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat 0 0 / contain;
+  z-index: 2;
+}
+/* A click shows as a ring that opens from the tip. */
+.pointer::after {
+  content: "";
+  position: absolute;
+  left: -1.1cqw;
+  top: -1.1cqw;
+  width: 2.2cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0.22cqw solid var(--purple);
+  opacity: 0;
+}
+.pointer.click::after { animation: click 0.4s ease-out; }
+@keyframes click {
+  from { opacity: 0.9; transform: scale(0.3); }
+  to { opacity: 0; transform: scale(1.3); }
+}
+
+/* The three buttons of a Mac's window, where frame.go of dev/screenshots draws them: the app leaves that corner of its title bar empty. */
+.lights, .lights::before, .lights::after {
+  position: absolute;
+  width: 1.365cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.lights { left: 1.49cqw; top: 1.26cqw; background: #ff5f57; z-index: 1; }
+.lights::before, .lights::after { content: ""; top: 0; }
+.lights::before { left: 2.154cqw; background: #febc2e; }
+.lights::after { left: 4.308cqw; background: #28c840; }
+
+.features { padding: clamp(48px, 9vh, 110px) var(--edge) 0; }
+.features h2 { max-width: 16em; font-size: clamp(2rem, 4.4vw, 4rem); }
+/* The film plays beside the list of what it shows, so that neither stands alone. */
+.tour {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 96px);
+  margin-top: clamp(48px, 8vh, 88px);
+}
+.app.first { width: 100%; }
+.features ul {
+  display: grid;
+  gap: clamp(20px, 3vh, 34px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.features h3, .databases h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.features p { margin: 0.35em 0 0; color: var(--muted); }
+
+.databases { margin-top: clamp(40px, 6vh, 64px); }
+.start { padding: clamp(96px, 18vh, 220px) var(--edge) 0; }
+
+.databases ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2em 2.4em;
+  margin: 1.4em 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+.databases li { display: flex; align-items: center; gap: 0.55em; }
+.databases img { width: 28px; height: 28px; }
+
+.terminal {
+  position: relative;
+  max-width: 980px;
+  margin: clamp(40px, 7vh, 72px) 0 2em;
+  padding: 56px 28px 28px;
+  border-radius: 14px;
+  background: var(--app);
+  color: var(--app-text);
+  box-shadow: 0 30px 70px -24px rgb(30 29 38 / 0.5);
+  overflow-x: auto;
+}
+.terminal .lights, .terminal .lights::before, .terminal .lights::after { width: 12px; }
+.terminal .lights { left: 18px; top: 18px; }
+.terminal .lights::before { left: 20px; }
+.terminal .lights::after { left: 40px; }
+.terminal pre { margin: 0; font: 0.9em/1.9 var(--mono); }
+.terminal b { color: var(--purple); font-weight: 400; user-select: none; }
+.terminal span { color: var(--app-muted); }
+.start > p:not(.lead):not(.actions) { max-width: 38em; color: var(--muted); }
+
+footer {
+  margin-top: clamp(120px, 22vh, 260px);
+  padding: 0 var(--edge) 64px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+footer p { max-width: 52em; margin: 0.6em 0; }
+footer .small { font-size: 0.85em; }
+footer a:hover { color: var(--purple); }
+
+/* On a narrow window the app goes above its caption. */
+@media (max-width: 860px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+    padding: 20px var(--edge) 56px;
+  }
+  /* A window as wide as a phone could not be read, so it is wider, and shows its left side: the sidebar, which is what slides. */
+  .window-place { order: -1; margin-right: 0; }
+  .app { width: min(165%, 46svh * 2600 / 1794); }
+  .tour { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+  .features ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

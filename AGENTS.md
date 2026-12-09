@@ -2,7 +2,7 @@
 
 Guidance for coding agents working in this repository.
 
-PixelRow is a desktop database client written in Go on [MyGo](https://github.com/egoist/mygo), a native UI toolkit. The README says what it is for. The documents that describe what it does for its users are yet to be written.
+PixelRow is a desktop database client written in Go on [MyGo](https://github.com/egoist/mygo), a native UI toolkit. The README says what it is for. The documents that describe what it does for its users are pages of the website, under `website/src/content/docs/docs`.
 
 ## Commands
 
@@ -15,7 +15,10 @@ gofmt -l .                  # must print nothing
 go run gotest.tools/gotestsum@latest --format testdox ./...  # read the tests as the specification
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
 go run ./dev/screenshots    # draw the pictures of the README and of the website again, from those databases
-python3 -m http.server -d website  # read the website at localhost:8000
+npm --prefix website ci             # once, and after a change to its package-lock.json
+npm --prefix website run dev        # read the website and the documents at localhost:4321, redrawn as they change
+npm --prefix website run check      # the types of its scripts and pages
+npm --prefix website run build      # write the site to website/dist, as CI does
 ```
 
 `dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev"`.
@@ -35,8 +38,9 @@ How the code itself is written, its names, comments, errors, goroutines and test
 - **Branches start from `main`.** One branch per piece of work, named `feat/…`, `fix/…`, `docs/…`. Never stack a branch on another that is not merged.
 - **Commit messages follow `.gitmessage`**: `<prefix>: <what the commit does>` in lower case within 72 characters, then bullets when one line is not enough. Commit and push only when asked.
 - **Text the user reads is written in English**, in the app, the README and error messages. `README.ja.md` is the README in Japanese, and the one file that is not. An error says what is wrong and what to do about it.
+- **The documents say what the app does now.** A change to what a user sees or writes, such as a key of the config file, a menu, a shortcut or a limit, changes the page of `website/src/content/docs/docs` that describes it, in the same change. A page names a button as the English catalog does, and says nothing the code or a test does not bear out.
 - **What a screen says comes from the catalogs**, not from a string in the code. Add the message to `locales/en.json` with a description for translators, its translation to every other catalog there, run `go tool mygo generate`, and say it with the function that writes (`locales.SidebarReload()`). Commit `catalog_gen.go` with the catalogs. A count is a plural of the catalog (`{count, plural, one {# row} other {# rows}}`), not a word with an s put to it in the code. The errors made with `fmt.Errorf` and `errors.New`, in `internal/app` as in `internal/config`, `internal/driver` and `internal/tools`, stay in English, as do the words of SQL the screens show (`NULL`, `DEFAULT`, `DDL`).
-- **The README is the introduction** for someone who has not used the app, so it stays short. Update it when what the app is for changes, or something it names does, such as the kinds of database. A detail of a feature or of the config file does not go in it: the documents for that are yet to be written. Its pictures, `docs/query.png` and `docs/spaces.png`, are drawn by `dev/screenshots`, never by hand. The second is an animated one. Run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
+- **The README is the introduction** for someone who has not used the app, so it stays short. Update it when what the app is for changes, or something it names does, such as the kinds of database. A detail of a feature or of the config file does not go in it, but in the documents of the website. Its pictures, `docs/query.png` and `docs/spaces.png`, are drawn by `dev/screenshots`, never by hand. The second is an animated one. Run it when a change shows in them. It draws the app's own view in memory and clicks through it, so it opens no window, and what it does is in its `main.go`. Make the same change to `README.ja.md`, section for section, so that the two say the same.
 
 ## Architecture
 
@@ -70,7 +74,15 @@ Before using a MyGo API, read it in the pinned source: `go list -m -f '{{.Dir}}'
 
 ### The website
 
-`website` is the home page of the app: one page of plain HTML, CSS and JavaScript, with no build and nothing fetched from elsewhere, so that any static host serves the folder as it is. Its text is in English, and says only what the app does. The pictures in `website/shots` and the film in `website/film` are made by `dev/screenshots`, never by hand: change it and `main.js` together. `main.js` plays the pictures as the sidebar going from one space to the other and back. The film is the app being used, written by `dev/screenshots/film.go` as the parts of the window that changed, with where the pointer and the camera are at each moment, which `main.js` draws on a canvas: its text is as sharp as the pictures are, which a video of the same size would not keep. `website/icon.svg` is the icon of the app, and `website/logos` holds copies of `docs/logos`, as the folder is served alone.
+`website` is the home page of the app and its documents, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) into `website/dist`: static files with nothing fetched from elsewhere, so that any static host serves that folder as it is. Its text is in English, and says only what the app does. Node is needed for the website alone, never to build or test the app.
+
+- `src/pages/index.astro` is the home page, with `src/styles/home.css` and `src/scripts/home.ts`. It names its files by relative paths, so that it also works under a folder of a host.
+- `src/content/docs/docs` holds the documents, a Markdown file for each page, served under `/docs/`. Their order in the sidebar is in `astro.config.mjs`, and their colors, which are those of the home page, in `src/styles/docs.css`. A page links to another by a relative path (`../spaces/`), and shows a picture of `public/shots` by its path from the file. A page that shows a component of `src/components` is an `.mdx` file: the page of the spaces shows `SpaceSwipe.astro`, the window going from one space to the other, and `SpaceColors.astro`, a space taking the colors that lines of the config file give it.
+- `public` is served as it is. The pictures in `public/shots` and the film in `public/film` are made by `dev/screenshots`, never by hand. Change it together with what shows them: `home.ts` plays the film, and `index.astro` and `SpaceSwipe.astro` name the stills of the slide, which `slide.ts` plays. `SpaceColors.astro` writes the lines of `spaceColors` in its `main.go` beside the pictures drawn with them. `public/icon.svg` is the icon of the app, and `public/logos` holds copies of `docs/logos`, as the folder is served alone.
+
+`src/scripts/slide.ts` plays the pictures as the sidebar going from one space to the other and back, on the home page and in the documents. The film is the app being used, written by `dev/screenshots/film.go` as the parts of the window that changed, with where the pointer and the camera are at each moment, which `home.ts` draws on a canvas: its text is as sharp as the pictures are, which a video of the same size would not keep.
+
+The site is served from the root of its host. To serve it from a folder, build with `BASE_PATH=/folder`, and with `SITE_URL` set to the address of the host for a sitemap.
 
 ### Programs the app runs
 

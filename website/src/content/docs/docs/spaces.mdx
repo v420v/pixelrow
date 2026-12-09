@@ -1,0 +1,76 @@
+---
+title: Spaces
+description: Keep the connections and tabs of each project together, and switch between projects with a swipe.
+---
+
+import SpaceSwipe from "../../../components/SpaceSwipe.astro";
+import SpaceColors from "../../../components/SpaceColors.astro";
+
+A space is a page in the sidebar that holds the connections for one project.
+The sidebar shows one space at a time, and the window's tabs and colors follow the current space.
+
+<SpaceSwipe />
+
+## Put a connection in a space
+
+Set `space` on the connection. A space is created as soon as a connection names it.
+
+```toml
+[connections.shop]
+space = "Storefront"
+host = "127.0.0.1"
+database = "shop"
+
+[connections.cache]
+space = "Storefront"
+kind = "redis"
+host = "127.0.0.1"
+
+[connections.helpdesk]
+space = "Support"
+kind = "mariadb"
+host = "127.0.0.1"
+database = "helpdesk"
+```
+
+Connections without a `space` share a default space, titled **Connections**, which comes first.
+The other spaces follow in the order in which they first appear in the file.
+
+## Switch between spaces
+
+- Swipe the sidebar sideways with two fingers. Each swipe moves one space.
+- Or click one of the dots at the bottom of the sidebar. There is one dot per space.
+
+With only one space, the sidebar shows no dots.
+
+## Tabs belong to a space
+
+A tab appears in its connection's space.
+
+- Switching to a space brings back its tabs, with the same tab in front as before.
+- Opening a tab for a connection switches the sidebar to that connection's space.
+- A space with no tabs shows **No query open**. The tabs of the other spaces are unaffected.
+- The broom button above the sidebar, **Close Tabs**, closes only the tabs of the current space. It keeps any tab with uncommitted edits.
+
+The sidebar's search field searches only the current space.
+
+## Color a space
+
+A `[spaces.<name>]` table sets a space's appearance.
+A single color tints the sidebar, the tab bar, and the status line while the space is showing. Several colors make a gradient.
+
+```toml
+[spaces.Storefront]
+color = "#2f9461"
+
+[spaces.Support]
+colors = ["#4a6fe3", "#c026d3", "#f97316"]
+```
+
+Change the colors, click **Reload** above the sidebar, and the window follows:
+
+<SpaceColors />
+
+A color is written as `#rgb` or `#rrggbb`.
+Use `color` for one color and `colors` for two or more. The file is rejected if a space has both, or if `colors` holds a single color.
+Quote names that contain spaces: `[spaces."Side Project"]`.

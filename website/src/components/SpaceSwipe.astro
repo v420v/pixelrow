@@ -1,0 +1,45 @@
+---
+// The window going from the space Storefront to the space Support and back, as the sidebar does under a swipe.
+// The pictures are those of the home page, which dev/screenshots draws.
+import { Image } from "astro:assets";
+import table from "../../public/shots/table.png";
+import support from "../../public/shots/support.png";
+
+const slides = Object.entries(
+  import.meta.glob<{ default: ImageMetadata }>("../../public/shots/slide-*.png", { eager: true }),
+)
+  .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
+  .map(([, file]) => file.default);
+---
+
+<div class="space-swipe not-content">
+  <Image class="on" src={table} alt="PixelRow in the space Storefront, showing the rows of a table" loading="eager" />
+  {slides.map((slide) => <Image src={slide} alt="" />)}
+  <Image src={support} alt="The space Support, with its own connections, tabs, and colors" />
+</div>
+
+<style>
+  .space-swipe {
+    position: relative;
+    aspect-ratio: 2600 / 1794;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 24px 60px -24px rgb(30 29 38 / 0.5);
+  }
+  /* The pictures lie on one another, and slide.ts shows one at a time. */
+  .space-swipe img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .space-swipe img.on { opacity: 1; }
+</style>
+
+<script>
+  import { playSlide } from "../scripts/slide";
+
+  // A space stays for a few seconds, as the page is read and not only looked at.
+  for (const stage of document.querySelectorAll<HTMLElement>(".space-swipe")) playSlide(stage, 2500);
+</script>

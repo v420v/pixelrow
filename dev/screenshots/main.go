@@ -27,6 +27,7 @@ import (
 	"github.com/v420v/pixelrow/internal/driver/mysql"
 	"github.com/v420v/pixelrow/internal/driver/postgres"
 	"github.com/v420v/pixelrow/internal/driver/redis"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // connections are servers of compose.yaml under the names a reader expects to see, with the passwords compose.yaml gives them.
@@ -84,12 +85,24 @@ space = "Side Project"
 kind = "sqlite"
 path = "notes.db"
 
-[spaces.Storefront]
-colors = ["#8b6cf7", "#d16ba5"]
-
 [spaces.Support]
 colors = ["#4f8ff7", "#5cc8d6"]
 `
+
+// storefront colors the first space in every picture but those of spaceColors.
+const storefront = `colors = ["#8b6cf7", "#d16ba5"]`
+
+// spaceColors are what the space Storefront is given in turn, for the pictures of the documents.
+// SpaceColors.astro of the website writes the same lines beside the pictures.
+var spaceColors = []string{
+	`color = "#2f9461"`,
+	`color = "#e0663c"`,
+	`colors = ["#4a6fe3", "#c026d3", "#f97316"]`,
+}
+
+func configFile(colors string) []byte {
+	return []byte(connections + "\n[spaces.Storefront]\n" + colors + "\n")
+}
 
 // query is what the query tab holds. Its first statement is the one that runs.
 const query = `SELECT c.country,
@@ -119,8 +132,8 @@ const (
 
 func main() {
 	out := flag.String("out", "docs", "the folder the pictures are written to")
-	site := flag.String("site", "website/shots", "the folder the pictures of the website are written to")
-	filmDir := flag.String("film", "website/film", "the folder the film of the website is written to")
+	site := flag.String("site", "website/public/shots", "the folder the pictures of the website are written to")
+	filmDir := flag.String("film", "website/public/film", "the folder the film of the website is written to")
 	iconPath := flag.String("icon", "resources/icon.png", "the icon of the app, which the first picture shows")
 	flag.Parse()
 	icon, err := readImage(*iconPath)
@@ -135,7 +148,7 @@ func main() {
 	defer os.RemoveAll(dir)
 	// The app reads a config file only with these permissions, which a file of the repository would not keep.
 	config := filepath.Join(dir, "config.toml")
-	if err := os.WriteFile(config, []byte(connections), 0o600); err != nil {
+	if err := os.WriteFile(config, configFile(storefront), 0o600); err != nil {
 		log.Fatal(err)
 	}
 
@@ -160,6 +173,7 @@ func main() {
 	s.must(s.tt.RightClick("blog"))
 	s.must(s.tt.ChooseMenuItem("ER Diagram"))
 	s.until("the diagram of blog", s.contains("relations"))
+	s.shot(filepath.Join(*site, "diagram.png"), false)
 	s.click("staging")
 
 	s.click("production")
@@ -253,6 +267,20 @@ func main() {
 	}
 	s.tt.Advance(time.Second)
 	s.shot(filepath.Join(*site, "support.png"), false)
+
+	// The file is changed and read again as a user would, so that the pictures differ in the colors alone.
+	s.space("Storefront")
+	for i, colors := range spaceColors {
+		s.must(os.WriteFile(config, configFile(colors), 0o600))
+		// The corner of the window is the first color of the space.
+		// A click that reached another button of that name would leave it as it was, and no picture is written of that.
+		before := s.tt.Image().At(10, 10)
+		s.click(locales.SidebarReload())
+		s.until("the space to take its colors", func() bool { return s.tt.Image().At(10, 10) != before })
+		s.shot(filepath.Join(*site, fmt.Sprintf("colors-%d.png", i+1)), false)
+	}
+	// The film starts from the same file as the pictures did.
+	s.must(os.WriteFile(config, configFile(storefront), 0o600))
 
 	shootFilm(config, *filmDir)
 }

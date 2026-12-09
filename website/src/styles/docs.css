@@ -1,0 +1,44 @@
+/* The documents wear the colors of the home page: the paper, the ink and the purple of the icon, and in the dark the app's own background. */
+:root {
+  --sl-color-accent-low: #2b2157;
+  --sl-color-accent: #8b6cf7;
+  --sl-color-accent-high: #d6ccfd;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eceef2;
+  --sl-color-gray-2: #c2c5cd;
+  --sl-color-gray-3: #8a8f99;
+  --sl-color-gray-4: #555962;
+  --sl-color-gray-5: #353840;
+  --sl-color-gray-6: #25272c;
+  --sl-color-black: #1e2024;
+  --sl-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --sl-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e4dcfd;
+  --sl-color-accent: #6a48e0;
+  --sl-color-accent-high: #35237a;
+  --sl-color-white: #3b3a4a;
+  --sl-color-gray-1: #3b3a4a;
+  --sl-color-gray-2: #4d4c5c;
+  --sl-color-gray-3: #666575;
+  --sl-color-gray-4: #9b9aa6;
+  --sl-color-gray-5: #d6d4cd;
+  --sl-color-gray-6: #efece3;
+  --sl-color-gray-7: #f7f4ec;
+  --sl-color-black: #fdfbf5;
+}
+
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+h1#_top {
+  letter-spacing: -0.03em;
+}
+
+/* A picture of the app is a window on the page, as on the home page. */
+.sl-markdown-content img {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 24px 60px -24px rgb(30 29 38 / 0.5);
+}

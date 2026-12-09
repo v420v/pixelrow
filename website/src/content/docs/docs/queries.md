@@ -1,0 +1,71 @@
+---
+title: Running queries
+description: Write SQL with completion, run one statement or all of them, and read, sort, and copy the results.
+---
+
+Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> to open a query on the connection selected in the sidebar.
+The tab has an editor, with the results shown below it.
+
+![A query in the editor, with its rows below](../../../../public/shots/query.png)
+
+## Run
+
+| Button | Keys | Runs |
+| --- | --- | --- |
+| **Run** | <kbd>⌘</kbd><kbd>Enter</kbd> | The selection, or the statement at the caret |
+| **Run All** | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Enter</kbd> | Every statement in the editor, in order |
+
+Statements are separated by semicolons, so you can keep several in one editor and run them one at a time.
+While a query runs, **Cancel** stops it on the server.
+
+Each tab has its own database session, so a slow query in one tab does not block another.
+
+## Completion
+
+The editor completes names as you type, using the connection's schemas:
+
+- Tables after `FROM`, `JOIN`, `INTO`, and `UPDATE`.
+- The columns of the tables named in the statement, even when the tables come after the caret.
+- The columns of an alias after its dot, and the tables of a schema after its dot.
+
+A name that needs quoting, such as a keyword or a name with uppercase letters or a space, is inserted with its quotes.
+
+## Results
+
+The status line shows how many rows were read and how long the query took, or what the statement did, such as `UPDATE 3`.
+
+- Running several statements gives one tab per result: **Result 1**, **Result 2**, and so on.
+- The app keeps the first 1,000 rows of a result, and tells you if the query returned more: **Showing first 1,000 of 52,340 rows**.
+- A database error is shown as the database reported it, with its detail and hint when it provides them.
+
+Click a header to sort the rows by that column, and click again to sort descending. `NULL` comes after every value, or before every value when descending.
+
+The rows of a query cannot be edited. To change rows, open the table: see [Browsing and editing rows](../tables/).
+
+## Read a whole value
+
+A cell shows only the beginning of a long value.
+Click **Value**, or right-click a cell and choose **View Value**, to open a panel with the full value of the selected cell.
+JSON is formatted across multiple lines, and the panel shows how many characters and lines the value has.
+
+## Copy
+
+Select cells and press <kbd>⌘</kbd><kbd>C</kbd>, or right-click for more:
+
+| Item | Copies |
+| --- | --- |
+| **Copy** | The cells, one line per row, with tabs between the columns |
+| **Copy with Headers** | The same, under a line of column names |
+| **Copy as CSV** | The cells as CSV, under a line of column names |
+| **Copy as JSON** | The cells as an array with one object per row, keyed by column name |
+
+A single cell is copied as just its value.
+To write every row to a file, use **Export**: see [Exports, dumps, and SQL files](../files/).
+
+## History
+
+**History** lists the queries run on the connection since the app started, newest first, each with its outcome.
+Choosing one puts it in the editor without running it.
+
+The history is shared by the tabs of a connection, and holds the last 200 queries.
+It is kept in memory until the app quits and is never written to disk, since a query can contain sensitive values.

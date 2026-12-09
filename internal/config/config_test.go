@@ -62,8 +62,8 @@ func TestReadingTheConfigFile(t *testing.T) {
 			},
 			{
 				name: "reads the space of a connection, without the blanks around its name",
-				text: "[connections.a]\nhost = \"h\"\nspace = \"Acme Shop\"\n[connections.b]\nhost = \"h\"\nspace = \"  Acme  \"\n",
-				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Space: "Acme Shop"}, {Name: "b", Kind: "postgres", Host: "h", Space: "Acme"}},
+				text: "[connections.a]\nhost = \"h\"\nspace = \"Side Project\"\n[connections.b]\nhost = \"h\"\nspace = \"  Storefront  \"\n",
+				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Space: "Side Project"}, {Name: "b", Kind: "postgres", Host: "h", Space: "Storefront"}},
 			},
 			{
 				name: "takes a space of blanks as no space",
