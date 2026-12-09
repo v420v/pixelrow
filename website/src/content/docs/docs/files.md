@@ -62,6 +62,10 @@ Dumps and SQL files use the databases' own command-line tools, which must be ins
 | SQLite | `sqlite3` | `sqlite3` |
 | Redis | not available | not available |
 
+A MySQL connection needs MySQL's own `mysqldump`, not the one MariaDB installs under that name.
+Its dumps hold no GTIDs, so that a server such as Amazon RDS, which refuses the lock that reading them takes, can be dumped.
+mysqldump 8.0.32 takes that lock all the same, so use 8.0.33 or later to dump such a server.
+
 The app looks for them in its own `PATH`, and then in the places where Homebrew, Postgres.app, the MySQL installer, and Nix install them, because a desktop app does not inherit your shell's `PATH`.
 If a tool is not found, the dialog asks for its path. To make a path permanent, set it under `[tools]` in the [config file](../config-file/#tools):
 
