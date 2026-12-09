@@ -77,7 +77,8 @@ html:not(.js) .mark { background: rgb(139 108 247 / 0.35); }
   padding: 18px var(--edge);
 }
 .nav a { text-decoration: none; font-weight: 600; }
-.nav nav { display: flex; gap: 1.6em; }
+.nav nav { display: flex; align-items: center; gap: 1.6em; }
+.nav .github { display: flex; padding: 11px; margin: -11px; }
 .nav nav a:hover { color: var(--purple); }
 .brand { display: flex; align-items: center; gap: 0.3em; font-size: 1.15em; letter-spacing: -0.02em; }
 
@@ -278,6 +279,12 @@ footer a:hover { color: var(--purple); }
   .app { width: min(165%, 46svh * 2600 / 1794); }
   .tour { grid-template-columns: minmax(0, 1fr); gap: 56px; }
   .features ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
+}
+
+/* On a phone the bar keeps only what the hero does not show: its button already says Get started. */
+@media (max-width: 480px) {
+  .nav nav { gap: 1.1em; }
+  .nav nav a[href="#start"] { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
