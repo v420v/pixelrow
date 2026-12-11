@@ -108,6 +108,10 @@ func (e *connEditor) edit(name string) {
 
 func (e *connEditor) open(f *connForm) {
 	f.drivers, f.dir, f.cleared = e.connections.drivers, filepath.Dir(e.connections.dataPath), map[string]bool{}
+	// The picker keeps how see-through a color is, so one picked from the zero value, which is wholly so, would not show.
+	if !f.colored {
+		f.color = lightTheme.Accent
+	}
 	e.form, e.editing = f, true
 }
 
@@ -388,35 +392,35 @@ func (e *connEditor) dialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c, &e.editing, func() {
-		ui.Column(c).Width(480).Gap(t.Space(3)).Children(func() {
-			title := locales.ConnFormNewTitle()
-			if f.old != "" {
-				title = locales.ConnFormEditTitle(f.old)
+	dialog(c, &e.editing, 480, func() {
+		title := locales.ConnFormNewTitle()
+		if f.old != "" {
+			title = locales.ConnFormEditTitle(f.old)
+		}
+		ui.Text(c, title).FontSize(16).Bold()
+		// The fields give way to a low window, so that the buttons under them stay in it.
+		ui.Scroll(c).FillWidth().MaxHeight(480).Shrink(1).MinHeight(0).Children(func() {
+			// The room at the end is the scrollbar's, which a field without a border would run under.
+			ui.Column(c).Gap(t.Space(2)).PaddingEnd(t.Space(3)).Children(func() { e.fields(c) })
+		})
+		if f.err != "" {
+			ui.Text(c, f.err).TextColor(t.Danger).Selectable()
+		}
+		if f.tested != "" {
+			color := t.Success
+			switch {
+			case f.testing:
+				color = t.TextMuted
+			case f.failed:
+				color = t.Danger
 			}
-			ui.Text(c, title).FontSize(16).Bold()
-			ui.Scroll(c).FillWidth().MaxHeight(480).Children(func() {
-				ui.Column(c).Gap(t.Space(2)).Children(func() { e.fields(c) })
-			})
-			if f.err != "" {
-				ui.Text(c, f.err).TextColor(t.Danger).Selectable()
-			}
-			if f.tested != "" {
-				color := t.Success
-				switch {
-				case f.testing:
-					color = t.TextMuted
-				case f.failed:
-					color = t.Danger
-				}
-				ui.Text(c, f.tested).TextColor(color).Selectable()
-			}
-			ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-				ui.Button(c, locales.ConnFormTest()).Disabled(f.testing).OnClick(e.test)
-				ui.Spacer(c)
-				ui.Button(c, locales.CommonCancel()).OnClick(func() { e.editing = false })
-				ui.PrimaryButton(c, locales.ConnFormSave()).Disabled(e.busy).OnClick(e.save)
-			})
+			ui.Text(c, f.tested).TextColor(color).Selectable()
+		}
+		ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
+			button(c, locales.ConnFormTest()).Disabled(f.testing).OnClick(e.test)
+			ui.Spacer(c)
+			button(c, locales.CommonCancel()).OnClick(func() { e.editing = false })
+			primaryButton(c, locales.ConnFormSave()).Disabled(e.busy).OnClick(e.save)
 		})
 	})
 }
@@ -424,19 +428,21 @@ func (e *connEditor) dialog(c *ui.Context) {
 func (e *connEditor) fields(c *ui.Context) {
 	f := e.form
 	t := c.Theme()
-	ui.Field(c, locales.ConnFormName(), func() { ui.TextInput(c, &f.name) })
-	ui.Field(c, locales.ConnFormKind(), func() { ui.Select(c, &f.kind, slices.Sorted(maps.Keys(f.drivers))) })
+	labeled(c, locales.ConnFormName(), func() ui.Element { return input(c, &f.name) })
+	labeled(c, locales.ConnFormKind(), func() ui.Element {
+		return choice(c, &f.kind, slices.Sorted(maps.Keys(f.drivers)), logo)
+	})
 	if f.file() {
-		ui.Field(c, locales.ConnFormPath(), func() { e.fileInput(c, &f.path) })
+		labeled(c, locales.ConnFormPath(), func() ui.Element { return e.fileInput(c, &f.path) })
 	} else {
 		placeholder := ""
 		if drv := f.drivers[f.kind]; drv != nil {
 			placeholder = portText(drv.DefaultPort())
 		}
 		e.hostPort(c, &f.host, &f.port, placeholder)
-		ui.Field(c, locales.ConnFormUser(), func() { ui.TextInput(c, &f.user) })
+		labeled(c, locales.ConnFormUser(), func() ui.Element { return input(c, &f.user) })
 		f.secretField(c, locales.ConnFormPassword(), "password", &f.secrets.Password)
-		ui.Field(c, locales.ConnFormDatabase(), func() { ui.TextInput(c, &f.database) })
+		labeled(c, locales.ConnFormDatabase(), func() ui.Element { return input(c, &f.database) })
 	}
 	spaces := []string{}
 	for _, sp := range e.connections.spaces {
@@ -444,33 +450,35 @@ func (e *connEditor) fields(c *ui.Context) {
 			spaces = append(spaces, sp.name)
 		}
 	}
-	ui.Field(c, locales.ConnFormSpace(), func() { ui.Autocomplete(c, &f.space, spaces) })
+	labeled(c, locales.ConnFormSpace(), func() ui.Element {
+		return field(c, ui.Autocomplete(c, &f.space, spaces))
+	})
 	ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 		// Unchecked, the connection has no color, which the picker alone could not say.
-		ui.Checkbox(c, &f.colored, locales.ConnFormColor())
+		check(c, &f.colored, locales.ConnFormColor())
 		if f.colored {
-			ui.ColorWell(c, &f.color).Label(locales.ConnFormColor())
+			pressable(c, ui.ColorWell(c, &f.color).Label(locales.ConnFormColor()))
 		}
 	})
-	ui.Checkbox(c, &f.readOnly, locales.ConnFormReadOnly())
+	check(c, &f.readOnly, locales.ConnFormReadOnly())
 	if !f.file() {
-		ui.Collapsible(c, locales.ConnFormSSH(), &f.sshOpen, func() {
+		section(c, locales.ConnFormSSH(), &f.sshOpen, func() {
 			ui.Column(c).Gap(t.Space(2)).Children(func() {
 				e.hostPort(c, &f.sshHost, &f.sshPort, "22")
-				ui.Field(c, locales.ConnFormUser(), func() { ui.TextInput(c, &f.sshUser) })
-				ui.Field(c, locales.ConnFormSSHKey(), func() { e.fileInput(c, &f.sshKey) })
+				labeled(c, locales.ConnFormUser(), func() ui.Element { return input(c, &f.sshUser) })
+				labeled(c, locales.ConnFormSSHKey(), func() ui.Element { return e.fileInput(c, &f.sshKey) })
 				f.secretField(c, locales.ConnFormSSHPassphrase(), "ssh-passphrase", &f.secrets.SSH.Passphrase)
 				f.secretField(c, locales.ConnFormPassword(), "ssh-password", &f.secrets.SSH.Password)
 			})
 		})
 	}
-	ui.Collapsible(c, locales.ConnFormOptions(), &f.optionsOpen, func() {
+	section(c, locales.ConnFormOptions(), &f.optionsOpen, func() {
 		ui.Column(c).Gap(t.Space(1)).Children(func() {
 			for i := range f.options {
 				c.Key(i)
 				ui.Row(c).Gap(t.Space(1)).AlignItems(ui.Center).Children(func() {
-					ui.TextInput(c, &f.options[i].key).Label(locales.ConnFormOptionKey()).Placeholder(locales.ConnFormOptionKey()).Grow(1)
-					ui.TextInput(c, &f.options[i].value).Label(locales.ConnFormOptionValue()).Placeholder(locales.ConnFormOptionValue()).Grow(1)
+					input(c, &f.options[i].key).Label(locales.ConnFormOptionKey()).Placeholder(locales.ConnFormOptionKey()).Grow(1)
+					input(c, &f.options[i].value).Label(locales.ConnFormOptionValue()).Placeholder(locales.ConnFormOptionValue()).Grow(1)
 					iconButton(c, iconMinus, locales.ConnFormRemoveOption()).OnClick(func() { f.options = slices.Delete(f.options, i, i+1) })
 				})
 			}
@@ -482,15 +490,15 @@ func (e *connEditor) fields(c *ui.Context) {
 // The port shows placeholder, its default, while it is empty.
 func (e *connEditor) hostPort(c *ui.Context, host, port *string, placeholder string) {
 	ui.Row(c).Gap(c.Theme().Space(2)).Children(func() {
-		ui.Field(c, locales.ConnFormHost(), func() { ui.TextInput(c, host) }).Grow(1)
-		ui.Field(c, locales.ConnFormPort(), func() { ui.TextInput(c, port).Placeholder(placeholder) }).Width(96)
+		labeled(c, locales.ConnFormHost(), func() ui.Element { return input(c, host) }).Grow(1)
+		labeled(c, locales.ConnFormPort(), func() ui.Element { return input(c, port).Placeholder(placeholder) }).Width(96)
 	})
 }
 
-func (e *connEditor) fileInput(c *ui.Context, path *string) {
+func (e *connEditor) fileInput(c *ui.Context, path *string) (in ui.Element) {
 	ui.Row(c).Gap(c.Theme().Space(1)).AlignItems(ui.Center).Children(func() {
-		ui.TextInput(c, path).Grow(1)
-		ui.Button(c, locales.ConnFormChooseFile()).OnClick(func() {
+		in = input(c, path).Grow(1)
+		iconButton(c, iconFolder, locales.ConnFormChooseFile()).OnClick(func() {
 			chosen, err := e.chooseFile()
 			if err != nil {
 				e.form.err = err.Error()
@@ -501,19 +509,31 @@ func (e *connEditor) fileInput(c *ui.Context, path *string) {
 			}
 		})
 	})
+	return in
 }
 
 // secretField builds the field of the secret of key, typed into value: what is saved never shows in it.
 func (f *connForm) secretField(c *ui.Context, label, key string, value *string) {
-	saved := f.saved[key] && !f.cleared[key]
-	ui.Field(c, label, func() {
+	labeled(c, label, func() (in ui.Element) {
 		ui.Row(c).Gap(c.Theme().Space(1)).AlignItems(ui.Center).Children(func() {
-			input := ui.TextInput(c, value).Password().Grow(1)
-			if saved {
-				input.Placeholder(locales.ConnFormKeepSecret())
-				ui.Button(c, locales.ConnFormClearSecret()).OnClick(func() { f.cleared[key], *value = true, "" })
+			in = input(c, value).Password().Grow(1)
+			if !f.saved[key] {
+				return
 			}
+			in.Placeholder(locales.ConnFormKeepSecret())
+			if f.cleared[key] {
+				in.Placeholder(locales.ConnFormSecretRemoved())
+			}
+			toggleButton(c, iconTrash, locales.ConnFormClearSecret(), f.cleared[key]).OnClick(func() {
+				if f.cleared[key] {
+					// Deleted rather than set to false: save takes any key of cleared as a change.
+					delete(f.cleared, key)
+					return
+				}
+				f.cleared[key], *value = true, ""
+			})
 		})
+		return in
 	})
 }
 
@@ -522,20 +542,18 @@ func (e *connEditor) deleteDialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c, &e.deleting, func() {
-		ui.Column(c).Width(400).Gap(t.Space(3)).Children(func() {
-			ui.Text(c, locales.ConnDeleteTitle(e.doomed)).FontSize(16).Bold()
-			// Without a keychain the password is in connections.toml, and goes with the connection.
-			if e.connections.secrets != nil {
-				ui.Text(c, locales.ConnDeleteBody()).TextColor(t.TextMuted)
-			}
-			if e.deleteErr != "" {
-				ui.Text(c, e.deleteErr).TextColor(t.Danger).Selectable()
-			}
-			ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
-				ui.Button(c, locales.CommonCancel()).OnClick(func() { e.deleting = false })
-				ui.PrimaryButton(c, locales.ConnDeleteConfirm()).Disabled(e.busy).OnClick(e.confirmDelete)
-			})
+	dialog(c, &e.deleting, 400, func() {
+		ui.Text(c, locales.ConnDeleteTitle(e.doomed)).FontSize(16).Bold()
+		// Without a keychain the password is in connections.toml, and goes with the connection.
+		if e.connections.secrets != nil {
+			ui.Text(c, locales.ConnDeleteBody()).TextColor(t.TextMuted)
+		}
+		if e.deleteErr != "" {
+			ui.Text(c, e.deleteErr).TextColor(t.Danger).Selectable()
+		}
+		ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
+			button(c, locales.CommonCancel()).OnClick(func() { e.deleting = false })
+			primaryButton(c, locales.ConnDeleteConfirm()).Disabled(e.busy).OnClick(e.confirmDelete)
 		})
 	})
 }

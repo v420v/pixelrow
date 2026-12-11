@@ -77,10 +77,31 @@ const (
 	tinyText  = 11
 	// itemRadius rounds what a panel fills: the search field, the items of the tree and the buttons under the pointer or chosen, and the tabs.
 	itemRadius = 7
+	// searchHeight is how tall the search field of the sidebar is.
+	// inputHeight is shared by every field of a dialog, typed in or chosen from, and is taller: a form is filled in where the sidebar is glanced at.
+	searchHeight = 28
+	inputHeight  = 32
 	// fieldHeight and fieldRadius shape the field of a table's condition, a pill as the address of a browser is.
 	fieldHeight = 34
 	fieldRadius = 11
+	// dialogRadius rounds a dialog, more than what it holds, as a window is rounded more than its panels' items.
+	dialogRadius = 14
+	// markSize is the side of the box of a check box and of a radio button, which is that of the toolkit's own.
+	markSize = 16
+	// The shades of the text that fill a control with no color of its own: at rest, lit (typed in, or under the pointer) and pressed.
+	shadeRest, shadeLit, shadePressed = 0.07, 0.12, 0.17
 )
+
+// listShadow is under a list that opens over a dialog, darker than the toolkit's own: the list is the color of the dialog, and is told from it by its edge and this.
+var listShadow = ui.RGBA(0, 0, 0, 0.28)
+
+// What lies over the window, a dialog or a list, is told from the panels under it by being lighter than they are.
+func lifted(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return t.Surface.Mix(t.Text, 0.06)
+	}
+	return t.Background
+}
 
 // monospace is the font of data: the cells of a result, and names read as code.
 const monospace = "monospace"
@@ -91,6 +112,16 @@ func heading(c *ui.Context, text string) ui.Element {
 
 func hairline(c *ui.Context) ui.Element {
 	return ui.Column(c).FillWidth().Height(1).Shrink(0).Background(c.Theme().Border)
+}
+
+// quiet fills a field with a shade of the text rather than the theme's own color: the color of a space shows through it, where a field of its own color would sit on the panel as a slab.
+// The toolkit borders a field in the accent while it is typed in, which no color given here replaces: without a border, the deeper shade of lit tells it instead.
+func quiet(c *ui.Context, e ui.Element, lit bool) ui.Element {
+	shade := float32(shadeRest)
+	if lit {
+		shade = shadeLit
+	}
+	return e.Background(c.Theme().Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 }
 
 const (

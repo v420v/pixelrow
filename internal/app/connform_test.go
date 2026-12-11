@@ -236,11 +236,88 @@ func TestTheConnectionDialog(t *testing.T) {
 			t.Errorf("the form starts in space %q, want %q", got, "work")
 		}
 	})
+	t.Run("puts the caret in the name as the dialog opens", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.tester.Type("x")
+		e.tester.Frame()
+		if got := e.a.editor.form.name; got != "x" {
+			t.Errorf("the name is %q, want %q", got, "x")
+		}
+	})
+	t.Run("changes the fields to those of the kind chosen from the list", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.click("postgres")
+		e.click("sqlite")
+		if !e.tester.HasText(locales.ConnFormPath()) || e.tester.HasText(locales.ConnFormHost()) {
+			t.Errorf("the window shows %q", e.tester.Texts())
+		}
+	})
+	t.Run("keeps the form open when Enter follows a kind chosen from the list", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.click("postgres")
+		e.click("sqlite")
+		e.tester.Key(0, ui.KeyEnter)
+		e.tester.Frame()
+		if !e.a.editor.editing {
+			t.Error("the dialog closed")
+		}
+	})
+	t.Run("keeps the buttons of the dialog in a window too low for its fields", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.tester.SetSize(700, 420)
+		e.click(locales.SidebarAddConnection())
+		if at, ok := e.tester.Find(locales.ConnFormSave()); !ok || at.Y+at.H > 420 {
+			t.Errorf("Save is at %v, found %v, in a window 420 high", at, ok)
+		}
+	})
+	t.Run("starts the color of a connection without one as a color that shows", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.click(locales.ConnFormColor())
+		if got := e.a.editor.form.color; got.A != 255 {
+			t.Errorf("the color is %v, which the picker keeps as see-through whatever is picked", got)
+		}
+	})
+	t.Run("closes without saving when the dialog is closed", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.fill(locales.ConnFormName(), "added")
+		e.click(locales.CommonCancel())
+		e.idle()
+		if e.a.editor.editing || e.tester.HasText("added") {
+			t.Errorf("the window shows %q", e.tester.Texts())
+		}
+	})
+	t.Run("returns the focus to the button that opened the dialog when it closes", func(t *testing.T) {
+		e := editorApp(t, "", "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		e.tester.Key(0, ui.KeyEscape)
+		e.tester.Frame()
+		if !e.tester.Focused(locales.SidebarAddConnection()) {
+			t.Error("the focus is elsewhere")
+		}
+	})
 	t.Run("keeps the saved password when its field is left empty", func(t *testing.T) {
 		e := editorApp(t, conf, mine, 0o600, stored())
 		if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
 			t.Fatal(err)
 		}
+		e.click(locales.ConnFormSave())
+		e.next()
+		if p := e.secrets.items["made"]["password"]; p != "kept" {
+			t.Errorf("the keychain holds password %q, want %q", p, "kept")
+		}
+	})
+	t.Run("keeps the saved password when its removal is taken back", func(t *testing.T) {
+		e := editorApp(t, conf, mine, 0o600, stored())
+		if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.ConnFormClearSecret())
+		e.click(locales.ConnFormClearSecret())
 		e.click(locales.ConnFormSave())
 		e.next()
 		if p := e.secrets.items["made"]["password"]; p != "kept" {

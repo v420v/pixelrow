@@ -305,14 +305,8 @@ func (s *connections) view(c *ui.Context) {
 		})
 		// No room above: the heading's own bar already leaves as much as there is between the field and the tree.
 		ui.Row(c).FillWidth().Shrink(0).Padding(0, t.Space(2), t.Space(1.5), t.Space(2)).Children(func() {
-			// A shade of the text rather than the theme's field: the color of the space shows through it, where a field of its own color would sit on the sidebar as a slab.
-			// The toolkit borders a field in the accent while it is typed in, which no color given here replaces: without a border, a deeper shade tells it instead.
-			shade := float32(0.07)
-			if s.searchBox.FocusWithin(c) {
-				shade = 0.12
-			}
-			ui.SearchField(c, &s.search).Bind(&s.searchBox).Label(locales.SidebarSearch()).Grow(1).MinWidth(0).Height(28).Padding(0, t.Space(2)).
-				Background(t.Text.Alpha(shade)).BorderWidth(0, 0, 0, 0).Radius(itemRadius)
+			field := ui.SearchField(c, &s.search).Bind(&s.searchBox).Label(locales.SidebarSearch()).Grow(1).MinWidth(0).Height(searchHeight).Padding(0, t.Space(2))
+			quiet(c, field, s.searchBox.FocusWithin(c))
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
 		// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.

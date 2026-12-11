@@ -77,42 +77,38 @@ func (r *fileRunner) dialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c, &r.asking, func() {
-		ui.Column(c).Width(480).Gap(t.Space(3)).Children(func() {
-			ui.Text(c, locales.SqlFileTitle()).FontSize(16).Bold()
-			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				ui.Row(c).Gap(t.Space(3)).Children(func() {
-					ui.Text(c, locales.SqlFileFile()).TextColor(t.TextMuted).Width(70)
-					ui.Text(c, filepath.Base(f.path)+" · "+formatBytes(f.size)).Tooltip(f.path).Selectable()
-				})
-				ui.Row(c).Gap(t.Space(3)).Children(func() {
-					ui.Text(c, locales.SqlFileRunsOn()).TextColor(t.TextMuted).Width(70)
-					if f.conf.Color != "" {
-						colorDot(c, ui.Hex(f.conf.Color))
-					}
-					ui.Text(c, f.target()).Bold().Selectable()
-				})
+	dialog(c, &r.asking, 480, func() {
+		ui.Text(c, locales.SqlFileTitle()).FontSize(16).Bold()
+		ui.Column(c).Gap(t.Space(1)).Children(func() {
+			ui.Row(c).Gap(t.Space(3)).Children(func() {
+				ui.Text(c, locales.SqlFileFile()).TextColor(t.TextMuted).Width(70)
+				ui.Text(c, filepath.Base(f.path)+" · "+formatBytes(f.size)).Tooltip(f.path).Selectable()
 			})
-			ui.Text(c, locales.SqlFileWarning()).TextColor(t.TextMuted)
-
-			ui.Field(c, f.client.Name, func() {
-				ui.TextInput(c, &f.program).Placeholder("/path/to/" + f.client.Name)
-			}).Description(locales.ToolSetHint(f.client.Name))
-
-			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				ui.Checkbox(c, &f.keepGoing, locales.SqlFileKeepGoing())
-				if f.client.SingleTransaction {
-					ui.Checkbox(c, &f.single, locales.SqlFileSingle())
+			ui.Row(c).Gap(t.Space(3)).Children(func() {
+				ui.Text(c, locales.SqlFileRunsOn()).TextColor(t.TextMuted).Width(70)
+				if f.conf.Color != "" {
+					colorDot(c, ui.Hex(f.conf.Color))
 				}
+				ui.Text(c, f.target()).Bold().Selectable()
 			})
+		})
+		ui.Text(c, locales.SqlFileWarning()).TextColor(t.TextMuted)
 
-			if f.err != "" {
-				ui.Text(c, f.err).TextColor(t.Danger).Selectable()
+		programField(c, f.client.Name, &f.program)
+
+		ui.Column(c).Gap(t.Space(1)).Children(func() {
+			check(c, &f.keepGoing, locales.SqlFileKeepGoing())
+			if f.client.SingleTransaction {
+				check(c, &f.single, locales.SqlFileSingle())
 			}
-			ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
-				ui.Button(c, locales.CommonCancel()).OnClick(func() { r.asking = false })
-				ui.PrimaryButton(c, locales.QueryRun()).OnClick(r.start)
-			})
+		})
+
+		if f.err != "" {
+			ui.Text(c, f.err).TextColor(t.Danger).Selectable()
+		}
+		ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
+			button(c, locales.CommonCancel()).OnClick(func() { r.asking = false })
+			primaryButton(c, locales.QueryRun()).OnClick(r.start)
 		})
 	})
 }

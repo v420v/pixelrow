@@ -40,6 +40,7 @@
   "connFormSSHPassphrase": "パスフレーズ",
   "connFormKeepSecret": "保存済み: 空のままにすると変わりません",
   "connFormClearSecret": "削除",
+  "connFormSecretRemoved": "保存すると削除されます",
   "connFormTest": "テスト",
   "connFormTesting": "接続しています…",
   "connFormTestOK": "接続できました",

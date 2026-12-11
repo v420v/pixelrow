@@ -343,11 +343,11 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	}
 	// Each view of the table ends its bar with the switch to the others.
 	views := func(c *ui.Context) {
-		for view, button := range []struct {
+		for view, v := range []struct {
 			icon  *ui.SVG
 			label string
 		}{{iconRows, locales.TabsData()}, {iconFields, locales.TabsStructure()}, {iconLinks, locales.TabsRelations()}} {
-			toggleButton(c, button.icon, button.label, tb.view == view).OnClick(func() { tb.view = view })
+			toggleButton(c, v.icon, v.label, tb.view == view).OnClick(func() { tb.view = view })
 		}
 	}
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views

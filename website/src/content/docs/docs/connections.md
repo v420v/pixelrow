@@ -16,7 +16,7 @@ Click **+** (**New Connection**) above the sidebar. The form has these fields:
 
 **Test** connects with what the form holds and says whether it worked. **Save** never connects: the app connects only when you open the connection.
 
-Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click **Remove** to clear it. Deleting asks you to confirm.
+Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click the trash button (**Remove**) beside it to remove it on save. Click it again to keep it after all. Deleting asks you to confirm.
 
 ### Where they are saved
 

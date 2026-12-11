@@ -559,13 +559,15 @@ func (msgs Messages) ConnFormRemoveOption() string {
 // ConnFormChooseFile says "Choose…"
 // in the language the app shows.
 //
-// The button beside a field of a file, which asks the system for one.
+// What the folder button beside a field of a file is called, which asks the
+// system for one.
 func ConnFormChooseFile() string { return In(i18n.Locale()).ConnFormChooseFile() }
 
 // ConnFormChooseFile says "Choose…"
 // in the language of msgs.
 //
-// The button beside a field of a file, which asks the system for one.
+// What the folder button beside a field of a file is called, which asks the
+// system for one.
 func (msgs Messages) ConnFormChooseFile() string {
 	return Catalog.Format(msgs.locale, "connFormChooseFile", nil)
 }
@@ -617,17 +619,33 @@ func (msgs Messages) ConnFormKeepSecret() string {
 // ConnFormClearSecret says "Remove"
 // in the language the app shows.
 //
-// The button beside a password field that removes the saved password on
-// save.
+// What the trash button beside a password field is called, which removes
+// the saved password on save, and takes that back when clicked again.
 func ConnFormClearSecret() string { return In(i18n.Locale()).ConnFormClearSecret() }
 
 // ConnFormClearSecret says "Remove"
 // in the language of msgs.
 //
-// The button beside a password field that removes the saved password on
-// save.
+// What the trash button beside a password field is called, which removes
+// the saved password on save, and takes that back when clicked again.
 func (msgs Messages) ConnFormClearSecret() string {
 	return Catalog.Format(msgs.locale, "connFormClearSecret", nil)
+}
+
+// ConnFormSecretRemoved says "Removed when you save"
+// in the language the app shows.
+//
+// The placeholder of a password field whose saved password the user asked
+// to remove.
+func ConnFormSecretRemoved() string { return In(i18n.Locale()).ConnFormSecretRemoved() }
+
+// ConnFormSecretRemoved says "Removed when you save"
+// in the language of msgs.
+//
+// The placeholder of a password field whose saved password the user asked
+// to remove.
+func (msgs Messages) ConnFormSecretRemoved() string {
+	return Catalog.Format(msgs.locale, "connFormSecretRemoved", nil)
 }
 
 // ConnFormTest says "Test"
