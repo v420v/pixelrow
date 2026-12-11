@@ -53,7 +53,9 @@ go tool mygo dev      # run with automatic reloading
 go tool mygo build    # build the app into build/
 ```
 
-On first launch, PixelRow creates `~/.config/pixelrow/config.toml` with example configurations. Add a connection and click Reload:
+Click + above the sidebar to add a connection. Connections made there are saved apart from the config file, and on macOS their passwords go to the keychain.
+
+Or write one in `~/.config/pixelrow/config.toml`, which PixelRow creates on first launch with example configurations, and click Reload:
 
 ```toml
 [connections.local]
@@ -66,7 +68,7 @@ database = "postgres"
 ```
 
 > [!WARNING]
-> Passwords are stored in plain text in this file. PixelRow creates the file with permissions set to `0600` (owner-readable and writable only) and refuses to load it if the permissions are different.
+> A password written in this file is stored in plain text. PixelRow creates the file with permissions set to `0600` (owner-readable and writable only) and, when the file holds a password or passphrase, refuses to load it if the permissions are different.
 
 ## Documentation
 

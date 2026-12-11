@@ -23,6 +23,8 @@ type dumper struct {
 	jobs        *jobs
 	// saveFile asks where to save a file named name, and returns "" when the user cancels.
 	saveFile func(name string) (string, error)
+	// run is (*tools.Dumper).Run, which a test replaces so as to start no program.
+	run func(tool *tools.Dumper, ctx context.Context, program, path string, o tools.DumpOptions, written *atomic.Int64) (int64, error)
 
 	// asking is set while the dialog shows, and form holds what it edits.
 	asking bool
@@ -108,66 +110,63 @@ func (d *dumper) dialog(c *ui.Context) {
 		return
 	}
 	t := c.Theme()
-	ui.Modal(c, &d.asking, func() {
-		ui.Column(c).Width(480).Gap(t.Space(3)).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, locales.DumpTitle(f.target())).FontSize(16).Bold()
-				ui.Text(c, f.conf.Name+" · "+address(f.conf)).TextColor(t.TextMuted).FontSize(12)
-			})
+	dialog(c, &d.asking, 480, func() {
+		ui.Column(c).Gap(2).Children(func() {
+			ui.Text(c, locales.DumpTitle(f.target())).FontSize(16).Bold()
+			ui.Text(c, f.conf.Name+" · "+address(f.conf)).TextColor(t.TextMuted).FontSize(12)
+		})
 
-			ui.Field(c, f.tool.Name, func() {
-				ui.TextInput(c, &f.program).Placeholder("/path/to/" + f.tool.Name)
-			}).Description(locales.ToolSetHint(f.tool.Name))
+		programField(c, f.tool.Name, &f.program)
 
-			ui.RadioGroup(c, func() {
-				ui.Radio(c, &f.content, tools.StructureAndData, locales.DumpStructureAndData())
-				ui.Radio(c, &f.content, tools.StructureOnly, locales.DumpStructureOnly())
-				ui.Radio(c, &f.content, tools.DataOnly, locales.DumpDataOnly())
-			}).Label(locales.DumpContent())
+		ui.RadioGroup(c, func() {
+			radio(c, &f.content, tools.StructureAndData, locales.DumpStructureAndData())
+			radio(c, &f.content, tools.StructureOnly, locales.DumpStructureOnly())
+			radio(c, &f.content, tools.DataOnly, locales.DumpDataOnly())
+		}).Label(locales.DumpContent())
 
-			ui.Column(c).Gap(t.Space(1)).Children(func() {
-				if !f.tool.NoDrop {
-					ui.Checkbox(c, &f.drop, locales.DumpDrop())
-				}
-				for i, extra := range f.tool.Extras {
-					if extra.WholeSchema && f.table != "" {
-						continue
-					}
-					ui.Checkbox(c, &f.extras[i], extra.Label)
-				}
-			})
-
-			if f.table == "" {
-				f.tablesView(c)
+		ui.Column(c).Gap(t.Space(1)).Children(func() {
+			if !f.tool.NoDrop {
+				check(c, &f.drop, locales.DumpDrop())
 			}
-			if f.err != "" {
-				ui.Text(c, f.err).TextColor(t.Danger).Selectable()
+			for i, extra := range f.tool.Extras {
+				if extra.WholeSchema && f.table != "" {
+					continue
+				}
+				check(c, &f.extras[i], extra.Label)
 			}
-			ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
-				ui.Button(c, locales.CommonCancel()).OnClick(func() { d.asking = false })
-				ui.PrimaryButton(c, locales.DumpStart()).Disabled(f.loading).OnClick(d.start)
-			})
+		})
+
+		if f.table == "" {
+			f.tablesView(c)
+		}
+		if f.err != "" {
+			ui.Text(c, f.err).TextColor(t.Danger).Selectable()
+		}
+		ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
+			button(c, locales.CommonCancel()).OnClick(func() { d.asking = false })
+			primaryButton(c, locales.DumpStart()).Disabled(f.loading).OnClick(d.start)
 		})
 	})
 }
 
 func (f *dumpForm) tablesView(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Gap(t.Space(1)).Children(func() {
-		ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
+	// The list gives way to a low window, so that the buttons under it stay in it.
+	ui.Column(c).Gap(t.Space(1)).Shrink(1).MinHeight(0).Children(func() {
+		ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Shrink(0).Children(func() {
 			ui.Text(c, locales.DumpTables()).Bold()
 			ui.Spacer(c)
-			ui.Button(c, locales.DumpAll()).OnClick(func() { f.checkAll(true) })
-			ui.Button(c, locales.DumpNone()).OnClick(func() { f.checkAll(false) })
+			button(c, locales.DumpAll()).OnClick(func() { f.checkAll(true) })
+			button(c, locales.DumpNone()).OnClick(func() { f.checkAll(false) })
 		})
 		if f.loading {
 			ui.Text(c, locales.CommonLoading()).TextColor(t.TextMuted)
 			return
 		}
-		ui.Scroll(c).FillWidth().Height(160).Children(func() {
+		ui.Scroll(c).FillWidth().Height(160).Shrink(1).MinHeight(0).Children(func() {
 			ui.Column(c).Gap(t.Space(1)).Children(func() {
 				for i, table := range f.tables {
-					ui.Checkbox(c, &f.checked[i], table.Name)
+					check(c, &f.checked[i], table.Name)
 				}
 			})
 		})
@@ -259,11 +258,10 @@ func (d *dumper) start() {
 		func() (string, float64) { return formatBytes(written.Load()), -1 },
 		locales.DumpCanceled(label),
 		func(ctx context.Context) (string, string, error) {
-			var err error
-			if o.Host, o.Port, err = d.connections.endpoint(ctx, f.conf); err != nil {
+			if err := d.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
-			n, err := f.tool.Run(ctx, f.program, path, o, &written)
+			n, err := d.run(f.tool, ctx, f.program, path, o, &written)
 			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
 		}, nil)
 }

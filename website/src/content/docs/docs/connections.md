@@ -1,20 +1,49 @@
 ---
 title: Connections
-description: The sidebar, the tree of a connection, and the settings a connection can have in the config file.
+description: Add, edit and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
 ---
 
-A connection is one `[connections.<name>]` table in the [config file](../config-file/).
+A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
 The sidebar lists the connections in the current space, in file order.
+
+## Add, edit and delete a connection
+
+Click **+** (**New Connection**) above the sidebar. The form has these fields:
+
+- **Name**, **Kind**, **Host**, **Port**, **User**, **Password** and **Database**. For SQLite, **File** takes the place of the host and the rest.
+- **Space**, **Color** and **Read-only**.
+- **SSH tunnel** and **Options**, which fold away until you open them.
+
+**Test** connects with what the form holds and says whether it worked. **Save** never connects: the app connects only when you open the connection.
+
+Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click the trash button (**Remove**) beside it to remove it on save. Click it again to keep it after all. Deleting asks you to confirm.
+
+### Where they are saved
+
+Connections made in the app are saved to `~/.local/share/pixelrow/connections.toml`, or `$XDG_DATA_HOME/pixelrow/connections.toml` when that variable is set. The file always has permissions `0600`.
+
+Their passwords, SSH passphrases and SSH passwords go to the macOS keychain, under the service `PixelRow`, or to the Windows Credential Manager, which has not been tested yet.
+When `XDG_DATA_HOME` points elsewhere than `~/.local/share`, they go under the service `PixelRow (<path of connections.toml>)` instead, so that a second copy of the app, such as one run for development, keeps its secrets apart.
+On other systems they are written into `connections.toml`.
+On macOS and Windows, a password written by hand into `connections.toml` is not used, and the next save drops it.
+
+### Connections in the config file
+
+A `[connections]` table in `config.toml` still works, but the app cannot edit it: **Edit…** and **Delete…** are disabled for those connections, and their tooltip tells you to edit the file.
+A name that is in both files is an error. Rename one of them.
+
+To stop keeping a password of `config.toml` in plain text, delete that connection from the file, and make it again with **+**.
 
 ## The buttons above the sidebar
 
 | Button | What it does |
 | --- | --- |
+| **+** (**New Connection**) | Opens the form of a new connection |
 | **Close Tabs** (the broom) | Closes the tabs of the current space |
 | **Open Config File** | Opens the config file in your system's default editor |
 | **Reload** | Reads the config file again |
 
-The app reads the file when it starts, and again only when you click **Reload**.
+The app reads the config file when it starts, and again only when you click **Reload**.
 If the file has an error, the sidebar shows what is wrong, with the line number for a syntax error. Connections that were already loaded stay as they were.
 
 ## The tree of a connection
@@ -28,7 +57,7 @@ Right-click an item in the tree for more:
 
 | Right-click | Menu items |
 | --- | --- |
-| A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect** |
+| A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL and MariaDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 

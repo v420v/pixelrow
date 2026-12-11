@@ -10,6 +10,7 @@ import (
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/tools"
 	"github.com/v420v/pixelrow/locales"
 )
 
@@ -22,6 +23,7 @@ type App struct {
 
 	connections  *connections
 	dumper       *dumper
+	editor       *connEditor
 	fileRunner   *fileRunner
 	jobs         *jobs
 	sidebarWidth float32
@@ -69,6 +71,10 @@ type Options struct {
 	// Drivers maps a connection's kind to its driver.
 	Drivers    map[string]driver.Driver
 	ConfigPath string
+	// DataPath is the file of the connections made in the app, and "" reads none.
+	DataPath string
+	// Secrets keeps the secrets of the connections made in the app, and nil keeps them in the file of DataPath.
+	Secrets Secrets
 	// Update runs a function on the UI thread and redraws, as Window.Update does.
 	Update   func(fn func())
 	OpenFile func(path string) error
@@ -82,6 +88,15 @@ type Options struct {
 	Askpass string
 }
 
+// Secrets is a credential store of the system, as tools.Store is.
+// Its methods wait on the system, so they are called off the UI thread.
+type Secrets interface {
+	// Get gives "" and no error when the store holds nothing for conn and key.
+	Get(ctx context.Context, conn, key string) (string, error)
+	Set(ctx context.Context, conn, key, value string) error
+	Delete(ctx context.Context, conn string) error
+}
+
 func New(o Options) *App {
 	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260}
 	a.connections = &connections{
@@ -90,6 +105,8 @@ func New(o Options) *App {
 		update:       o.Update,
 		openFile:     o.OpenFile,
 		askpass:      o.Askpass,
+		dataPath:     o.DataPath,
+		secrets:      o.Secrets,
 		onQuery:      a.newQuery,
 		onTable:      a.openTable,
 		onDisconnect: a.disconnected,
@@ -98,7 +115,9 @@ func New(o Options) *App {
 		spaces: spacesOf(nil),
 	}
 	a.jobs = &jobs{update: o.Update}
-	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile}
+	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
+	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
+	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run}
 	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
@@ -132,6 +151,7 @@ func (a *App) View(c *ui.Context) {
 	}).Fill()
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
+	a.editor.dialog(c)
 }
 
 // titleStrip builds the part of the title bar at the top of a panel, in a window whose title bar the app draws under the window's buttons.
@@ -323,11 +343,11 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	}
 	// Each view of the table ends its bar with the switch to the others.
 	views := func(c *ui.Context) {
-		for view, button := range []struct {
+		for view, v := range []struct {
 			icon  *ui.SVG
 			label string
 		}{{iconRows, locales.TabsData()}, {iconFields, locales.TabsStructure()}, {iconLinks, locales.TabsRelations()}} {
-			toggleButton(c, button.icon, button.label, tb.view == view).OnClick(func() { tb.view = view })
+			toggleButton(c, v.icon, v.label, tb.view == view).OnClick(func() { tb.view = view })
 		}
 	}
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views

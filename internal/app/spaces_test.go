@@ -267,9 +267,9 @@ func TestSpaces(t *testing.T) {
 }
 
 func TestSidebarWithoutConfig(t *testing.T) {
-	t.Run("shows why a config file that anyone can read was refused", func(t *testing.T) {
+	t.Run("shows why a config file with a password that anyone can read was refused", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "config.toml")
-		if err := os.WriteFile(path, []byte("[connections.a]\nhost = \"h\"\n"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte("[connections.a]\nhost = \"h\"\npassword = \"p\"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		a := New(Options{Drivers: map[string]driver.Driver{"postgres": testDriver{}}, ConfigPath: path, Update: func(fn func()) { fn() }})

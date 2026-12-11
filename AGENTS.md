@@ -21,11 +21,11 @@ npm --prefix website run check      # the types of its scripts and pages
 npm --prefix website run build      # write the site to website/dist, as CI does
 ```
 
-`dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev"`.
+`dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev" XDG_DATA_HOME="$PWD/dev"`, so that connections made in the app land in `dev/pixelrow/connections.toml`. Their passwords go to the keychain under a service of their own, `PixelRow (<that path>)`, so a dev run never touches the secrets of the user's connections.
 
 Every `docker compose up -d` drops what the servers hold and fills them again from `dev/db`, so anything done to them by hand is gone after the next one. The data must be the same on every run, so write it without `random()`, `now()` or anything else that changes. The schema `showcase` of the connection shop, and the database `showcase` of the connection blog, hold what is awkward to show: every type, NULLs, long values, names that need quoting, a table without a key, an empty one, a wide one and one of many rows. Add a case there when a change is about one.
 
-The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`. That file is the user's own and holds real passwords, so do not edit it or print what it holds.
+The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`, and from `$XDG_DATA_HOME/pixelrow/connections.toml`, or `~/.local/share/pixelrow/connections.toml`, where it saves those made in the app. The passwords of the latter are in the macOS keychain, or the Windows Credential Manager, as items of the service `PixelRow`. These files and items are the user's own and hold real passwords, so do not edit them or print what they hold, and do not run `security` on those items.
 
 ## Rules of this repository
 
@@ -47,9 +47,9 @@ How the code itself is written, its names, comments, errors, goroutines and test
 ```
 cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
 internal/app      every screen, and the state behind them
-internal/config   reads and checks the config file
+internal/config   reads and checks the config file, and reads and writes connections.toml
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
-internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh
+internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh, and the credential stores (security on macOS, advapi32 on Windows)
 internal/rules    the rules of this file that a program can check, as tests of the repository itself
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```
@@ -93,5 +93,5 @@ Dumps and SQL files go through the databases' own programs, and SSH tunnels thro
 ### Safety
 
 - A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, but the external programs do not know of it, so anything that runs one has to check `ReadOnly` itself.
-- The config file is read only with permissions `0600`.
+- `config.toml` is read only with permissions 0600 when it holds a password or passphrase, and `connections.toml` always.
 - Only the user opening a connection connects to it. Nothing else the app does on its own may.

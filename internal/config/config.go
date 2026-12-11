@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,24 +20,24 @@ import (
 // Connection is one [connections.<name>] table of the config file.
 type Connection struct {
 	Name     string `toml:"-"`
-	Kind     string `toml:"kind"`
-	Host     string `toml:"host"`
-	Port     int    `toml:"port"`
-	User     string `toml:"user"`
-	Password string `toml:"password"`
-	Database string `toml:"database"`
+	Kind     string `toml:"kind,omitempty"`
+	Host     string `toml:"host,omitempty"`
+	Port     int    `toml:"port,omitzero"`
+	User     string `toml:"user,omitempty"`
+	Password string `toml:"password,omitempty"`
+	Database string `toml:"database,omitempty"`
 	// Path is the file of a database that is one, as SQLite's is, in place of Host. It is absolute once loaded.
-	Path string `toml:"path"`
+	Path string `toml:"path,omitempty"`
 	// SSH is the SSH server to reach Host through. Its zero value connects directly.
-	SSH SSH `toml:"ssh"`
+	SSH SSH `toml:"ssh,omitempty"`
 	// Color marks the connection wherever it shows, as "#rgb" or "#rrggbb", or is "" for none.
-	Color string `toml:"color"`
+	Color string `toml:"color,omitempty"`
 	// Space is the name of the space of the sidebar the connection shows in, or "" for the one without a name.
-	Space string `toml:"space"`
+	Space string `toml:"space,omitempty"`
 	// ReadOnly keeps the app from writing to the database.
 	ReadOnly bool `toml:"readonly"`
 	// Options are the connection parameters of the kind's own driver, such as sslmode for PostgreSQL and tls for MySQL.
-	Options Options `toml:"options"`
+	Options Options `toml:"options,omitempty"`
 }
 
 // Options is the options table of a connection. Numbers and booleans are kept as the text the drivers take.
@@ -67,15 +68,15 @@ var hexColor = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 // SSH is the server an SSH tunnel goes through: the ssh table of a connection, or a string that is its host alone.
 type SSH struct {
 	// Host is the server, as the ssh command takes it: a name, an address, or a Host of ~/.ssh/config.
-	Host string
-	User string
+	Host string `toml:"host,omitempty"`
+	User string `toml:"user,omitempty"`
 	// Port is 0 for the port ssh would use by itself.
-	Port int
+	Port int `toml:"port,omitzero"`
 	// Key is the path of the private key to sign in with, or "" for the keys ssh would try by itself.
-	Key string
+	Key string `toml:"key,omitempty"`
 	// Passphrase unlocks the key, and Password signs in to the server. Either can be empty.
-	Passphrase string
-	Password   string
+	Passphrase string `toml:"passphrase,omitempty"`
+	Password   string `toml:"password,omitempty"`
 }
 
 func (s SSH) Destination() string {
@@ -131,7 +132,7 @@ const DefaultKind = "postgres"
 // template is written when there is no config file yet.
 const template = `# Connections of PixelRow.
 # Each [connections.<name>] table is one connection. Quote names with spaces: [connections."My DB"].
-# This file holds passwords in plain text, so keep it readable by you alone.
+# Connections are made with the + button of the sidebar, which keeps their passwords in the password store of the system. They can also be written here, as below.
 
 # The language of the app: "en" or "ja". Without it, the app follows the language of the system.
 # It goes here, above the first table.
@@ -142,7 +143,7 @@ const template = `# Connections of PixelRow.
 # host = "127.0.0.1"
 # port = 5432
 # user = "postgres"
-# password = "postgres"
+# A password written here makes the app read this file only while it is readable by you alone (chmod 600).
 # database = "postgres"
 
 # A database that only an SSH server reaches: host is the database as that server sees it.
@@ -150,7 +151,6 @@ const template = `# Connections of PixelRow.
 # [connections.production]
 # host = "db.internal"
 # user = "app"
-# password = "secret"
 # database = "app"
 #
 # [connections.production.ssh]
@@ -158,14 +158,11 @@ const template = `# Connections of PixelRow.
 # user = "me"
 # port = 22
 # key = "~/.ssh/id_ed25519"
-# passphrase = "the passphrase of the key"
-# password = "the password of the server, where it asks for one"
 
 # Redis: database is the number of one of its databases, and a password alone is enough where the server has no users.
 # [connections.cache]
 # kind = "redis"
 # host = "127.0.0.1"
-# password = "secret"
 # database = "0"
 
 # A SQLite database is a file, named by path in place of host. A path that does not start at / or ~ starts at this file's folder.
@@ -257,10 +254,10 @@ type File struct {
 // knownTools are the programs a [tools] table can place.
 var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
 
-// fileMode is the only mode a config file is read with, as it holds passwords in plain text.
+// fileMode is the only mode a config file that holds a password is read with.
 const fileMode fs.FileMode = 0o600
 
-// A missing file is an empty one. A file with any mode but fileMode is not read.
+// A missing file is an empty one. A file with any mode but fileMode is not read when it holds a password.
 func Load(path string) (File, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -274,10 +271,6 @@ func Load(path string) (File, error) {
 	info, err := f.Stat()
 	if err != nil {
 		return File{}, err
-	}
-	// Windows has no such modes: every file there reports the same one.
-	if mode := info.Mode().Perm(); mode != fileMode && runtime.GOOS != "windows" {
-		return File{}, fmt.Errorf("its permissions are %04o but must be %04o, as it holds passwords: run chmod 600 %s", mode, fileMode, shellQuote(path))
 	}
 	data, err := io.ReadAll(f)
 	if err != nil {
@@ -329,51 +322,85 @@ func Load(path string) (File, error) {
 		}
 		out.Spaces[strings.TrimSpace(name)] = Space{Colors: colors}
 	}
+	out.Connections, err = checked(md, file.Connections, filepath.Dir(path))
+	if err != nil {
+		return File{}, err
+	}
+	// Windows has no such modes: every file there reports the same one.
+	if mode := info.Mode().Perm(); mode != fileMode && runtime.GOOS != "windows" && secretsIn(out.Connections) {
+		return File{}, fmt.Errorf("its permissions are %04o but must be %04o, as it holds passwords: run chmod 600 %s", mode, fileMode, shellQuote(path))
+	}
+	return out, nil
+}
+
+// checked runs Check on each connection, in the order the file lists them.
+func checked(md toml.MetaData, conns map[string]Connection, dir string) ([]Connection, error) {
+	var out []Connection
 	for _, key := range md.Keys() {
 		if len(key) != 2 || key[0] != "connections" {
 			continue
 		}
-		conn := file.Connections[key[1]]
+		conn := conns[key[1]]
 		conn.Name = key[1]
-		if conn.Kind == "" {
-			conn.Kind = DefaultKind
+		conn, err := Check(conn, dir)
+		if err != nil {
+			return nil, err
 		}
-		conn.Space = strings.TrimSpace(conn.Space)
-		switch {
-		case conn.Path != "" && conn.Host != "":
-			return File{}, fmt.Errorf("connection %q has both host and path: a database is a server or a file", conn.Name)
-		case conn.Path != "" && conn.SSH.Host != "":
-			return File{}, fmt.Errorf("connection %q has both path and ssh: a file is opened on this machine", conn.Name)
-		case conn.Path != "":
-			conn.Path, err = absolute(conn.Path, filepath.Dir(path))
-			if err != nil {
-				return File{}, err
-			}
-		case strings.TrimSpace(conn.Host) == "":
-			return File{}, fmt.Errorf("connection %q has no host, nor path for a database that is a file", conn.Name)
-		}
-		if conn.Port < 0 || conn.Port > 65535 {
-			return File{}, fmt.Errorf("connection %q has an invalid port %d", conn.Name, conn.Port)
-		}
-		if conn.Color != "" && !hexColor.MatchString(conn.Color) {
-			return File{}, fmt.Errorf("connection %q has an invalid color %q: write it as #rgb or #rrggbb", conn.Name, conn.Color)
-		}
-		for key, value := range conn.Options {
-			if slices.Contains(ownKeys, key) {
-				return File{}, fmt.Errorf("connection %q sets %s in options: set it on the connection itself", conn.Name, key)
-			}
-			// The options that name files are read by programs that do not know "~".
-			if rest, ok := strings.CutPrefix(value, "~/"); ok {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					return File{}, err
-				}
-				conn.Options[key] = filepath.Join(home, rest)
-			}
-		}
-		out.Connections = append(out.Connections, conn)
+		out = append(out, conn)
 	}
 	return out, nil
+}
+
+// Check applies the defaults and the rules of the config file to conn, which has its Name set.
+// A relative path starts at dir.
+func Check(conn Connection, dir string) (Connection, error) {
+	var err error
+	if conn.Kind == "" {
+		conn.Kind = DefaultKind
+	}
+	conn.Space = strings.TrimSpace(conn.Space)
+	switch {
+	case conn.Path != "" && conn.Host != "":
+		return Connection{}, fmt.Errorf("connection %q has both host and path: a database is a server or a file", conn.Name)
+	case conn.Path != "" && conn.SSH.Host != "":
+		return Connection{}, fmt.Errorf("connection %q has both path and ssh: a file is opened on this machine", conn.Name)
+	case conn.Path != "":
+		conn.Path, err = absolute(conn.Path, dir)
+		if err != nil {
+			return Connection{}, err
+		}
+	case strings.TrimSpace(conn.Host) == "":
+		return Connection{}, fmt.Errorf("connection %q has no host, nor path for a database that is a file", conn.Name)
+	}
+	if conn.Port < 0 || conn.Port > 65535 {
+		return Connection{}, fmt.Errorf("connection %q has an invalid port %d", conn.Name, conn.Port)
+	}
+	if conn.Color != "" && !hexColor.MatchString(conn.Color) {
+		return Connection{}, fmt.Errorf("connection %q has an invalid color %q: write it as #rgb or #rrggbb", conn.Name, conn.Color)
+	}
+	// Cloned so that the caller's map is not rewritten by the expansion below.
+	conn.Options = maps.Clone(conn.Options)
+	for key, value := range conn.Options {
+		if slices.Contains(ownKeys, key) {
+			return Connection{}, fmt.Errorf("connection %q sets %s in options: set it on the connection itself", conn.Name, key)
+		}
+		// The options that name files are read by programs that do not know "~".
+		if rest, ok := strings.CutPrefix(value, "~/"); ok {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return Connection{}, err
+			}
+			conn.Options[key] = filepath.Join(home, rest)
+		}
+	}
+	return conn, nil
+}
+
+// Options are not looked into: a secret written there, such as sslpassword, does not make the file need 0600.
+func secretsIn(conns []Connection) bool {
+	return slices.ContainsFunc(conns, func(c Connection) bool {
+		return c.Password != "" || c.SSH.Passphrase != "" || c.SSH.Password != ""
+	})
 }
 
 // absolute resolves a path of the config file: "~/" is the home folder, and a relative path starts at dir, the folder of the file.

@@ -39,6 +39,19 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		data, err := config.DataPath()
+		if err != nil {
+			log.Fatal(err)
+		}
+		service, err := config.SecretsService(data)
+		if err != nil {
+			log.Fatal(err)
+		}
+		// An interface holding a nil Store would not be nil: without a keychain, Secrets stays nil itself.
+		var secrets app.Secrets
+		if store := tools.OSStore(service); store != nil {
+			secrets = store
+		}
 		drivers := map[string]driver.Driver{
 			"postgres": postgres.Driver{},
 			// CockroachDB speaks PostgreSQL's protocol, on a port of its own.
@@ -51,6 +64,8 @@ func main() {
 		a := app.New(app.Options{
 			Drivers:    drivers,
 			ConfigPath: path,
+			DataPath:   data,
+			Secrets:    secrets,
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,
 			Askpass:    executable,
