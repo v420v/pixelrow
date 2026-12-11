@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="resources/icon.png" alt="" width="96" height="96">
+</p>
+
 <h1 align="center">PixelRow</h1>
 
 <p align="center">
@@ -6,6 +10,13 @@
 
 <p align="center">
   <a href="README.md">English</a> | <b>日本語</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/v420v/pixelrow/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/v420v/pixelrow/ci.yml?branch=main&style=flat&label=CI" alt="CI" height="28"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/v420v/pixelrow?style=flat&color=4a6fe3" alt="License: MIT" height="28"></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/v420v/pixelrow?style=flat&color=4a6fe3" alt="Go version" height="28"></a>
+  <a href="https://awesomemygo.dev/apps/pixelrow"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo" height="28"></a>
 </p>
 
 <p align="center">
