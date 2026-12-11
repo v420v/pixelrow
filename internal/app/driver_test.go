@@ -10,9 +10,17 @@ import (
 )
 
 // testDriver writes SQL as PostgreSQL does, and opens nothing.
-type testDriver struct{}
+type testDriver struct {
+	// opened, if not nil, is set to the config of each Open.
+	opened *driver.Config
+}
 
-func (testDriver) Open(context.Context, driver.Config) (driver.Conn, error) { return nil, nil }
+func (d testDriver) Open(_ context.Context, conf driver.Config) (driver.Conn, error) {
+	if d.opened != nil {
+		*d.opened = conf
+	}
+	return nil, nil
+}
 func (testDriver) QuoteIdent(name string) string {
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }

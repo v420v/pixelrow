@@ -310,7 +310,9 @@ func open(config string) *session {
 	s.app = app.New(app.Options{
 		Drivers:    map[string]driver.Driver{"postgres": postgres.Driver{}, "mysql": mysql.Driver{}, "mariadb": mysql.Driver{}, "redis": redis.Driver{}},
 		ConfigPath: config,
-		Update:     func(fn func()) { s.updates <- fn },
+		// A file that is never written, given so that the sidebar shows + as the app's does.
+		DataPath: filepath.Join(filepath.Dir(config), "connections.toml"),
+		Update:   func(fn func()) { s.updates <- fn },
 		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
 		SaveFile: func(string) (string, error) { return "", nil },
 	})

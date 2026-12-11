@@ -40,7 +40,11 @@ type connections struct {
 	onRefresh func(conn string)
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
 	onRunFile func(conn, database string)
-	footer    func(c *ui.Context)
+	// onAdd opens the form of a new connection in space, and onEdit and onDelete act on a connection made in the app.
+	onAdd    func(space string)
+	onEdit   func(conn string)
+	onDelete func(conn string)
+	footer   func(c *ui.Context)
 	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
 	onLanguage func(tag string)
 	// language is what onLanguage was last called with, once languageSet.
@@ -73,10 +77,21 @@ type connections struct {
 	search    string
 	searchBox ui.Handle
 
-	// mu guards confs, tools and tunnels, which connections being opened read off the UI thread.
+	// mu guards confs, tools, tunnels and what follows them, which connections being opened read off the UI thread.
+	// The UI thread alone writes all of them but tunnels, so it reads those without the lock.
 	mu      sync.RWMutex
 	confs   map[string]config.Connection
 	tunnels map[string]*tunnel
+	// dataPath is the file of the connections made in the app, and "" reads none.
+	dataPath string
+	// secrets keeps the secrets of the connections made in the app, and nil leaves them in the file of dataPath.
+	secrets Secrets
+	// mine holds the names of the connections that show from the file of dataPath.
+	mine map[string]bool
+	// mineList is that file's connections as last read, in its order and without their secrets, even when config.toml failed and they do not show.
+	mineList []config.Connection
+	// mineErr is why that file could not be read, or nil.
+	mineErr error
 }
 
 // space is the connections the config file puts under one name, which the sidebar shows as one page.
@@ -283,6 +298,10 @@ func (s *connections) view(c *ui.Context) {
 			iconButton(c, iconSweep, locales.SidebarCloseTabs()).Tooltip(locales.SidebarCloseTabsTip()).Disabled(!s.canSweep()).OnClick(s.onSweep)
 			iconButton(c, iconFile, locales.SidebarOpenConfig()).Tooltip(locales.SidebarOpenConfigTip(s.path)).OnClick(s.openConfig)
 			iconButton(c, iconReload, locales.SidebarReload()).Tooltip(locales.SidebarReloadTip()).OnClick(s.reloadAsked)
+			// Without a file to save to, a new connection would fail on Save.
+			if s.dataPath != "" {
+				iconButton(c, iconPlus, locales.SidebarAddConnection()).Tooltip(locales.SidebarAddConnectionTip()).OnClick(func() { s.onAdd(s.space()) })
+			}
 		})
 		// No room above: the heading's own bar already leaves as much as there is between the field and the tree.
 		ui.Row(c).FillWidth().Shrink(0).Padding(0, t.Space(2), t.Space(1.5), t.Space(2)).Children(func() {
@@ -334,6 +353,9 @@ func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.El
 		found := false
 		for _, n := range nodes {
 			found = found || s.found(n, query)
+		}
+		if s.mineErr != nil {
+			ui.Text(c, locales.SidebarConnectionsReadFailed(s.mineErr.Error())).TextColor(t.Danger).Padding(t.Space(2)).Selectable()
 		}
 		switch {
 		case s.loadErr != nil:
@@ -466,6 +488,20 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 		if m.Item(locales.SidebarDisconnect()).Disabled(n.browser == nil).Chosen() {
 			disconnect = true
 		}
+		m.Separator()
+		// The app writes connections.toml alone: config.toml is the user's, comments and all.
+		mine := s.mine[name]
+		edit, remove := m.Item(locales.SidebarEditConnection()).Disabled(!mine), m.Item(locales.SidebarDeleteConnection()).Disabled(!mine)
+		if !mine {
+			edit.Tooltip(locales.SidebarEditInConfig(s.path))
+			remove.Tooltip(locales.SidebarEditInConfig(s.path))
+		}
+		if edit.Chosen() {
+			s.onEdit(name)
+		}
+		if remove.Chosen() {
+			s.onDelete(name)
+		}
 	})
 	switch {
 	case disconnect:
@@ -536,24 +572,53 @@ func (s *connections) reload() { s.apply(s.read()) }
 // reloadAsked reads the config file again for the user, off the UI thread.
 func (s *connections) reloadAsked() {
 	go func() {
-		file, err := s.read()
-		s.update(func() { s.apply(file, err) })
+		file, mine, mineErr, err := s.read()
+		s.update(func() { s.apply(file, mine, mineErr, err) })
 	}()
 }
 
-// read returns what the config file holds. It touches nothing but the file, so it can run off the UI thread.
-func (s *connections) read() (config.File, error) {
+// read returns what the config file holds, and the connections made in the app with why they could not be read.
+// It touches nothing but the files, so it can run off the UI thread.
+func (s *connections) read() (file config.File, mine []config.Connection, mineErr, err error) {
+	if s.dataPath != "" {
+		mine, mineErr = config.LoadConnections(s.dataPath)
+	}
 	// A first run leaves an example to start from.
 	if err := config.Create(s.path); err != nil {
-		return config.File{}, err
+		return config.File{}, mine, mineErr, err
 	}
-	return config.Load(s.path)
+	file, err = config.Load(s.path)
+	return file, mine, mineErr, err
 }
 
-// apply shows what read returned. Connections the file changed or removed are disconnected.
-func (s *connections) apply(file config.File, err error) {
+// apply shows what read returned. Connections the files changed or removed are disconnected.
+func (s *connections) apply(file config.File, mine []config.Connection, mineErr, err error) {
+	s.mu.Lock()
+	s.mineErr = mineErr
+	if mineErr == nil {
+		// Kept whatever else fails, as what the connections made in the app are saved from.
+		// Without a keychain the file is where the secrets stay, so they are kept to be saved again.
+		s.mineList = slices.Clone(mine)
+		if s.secrets != nil {
+			for i := range s.mineList {
+				for _, field := range secretsOf(&s.mineList[i]) {
+					*field = ""
+				}
+			}
+		}
+	}
+	s.mu.Unlock()
+	// A file that cannot be read again keeps the connections it last gave, as config.toml does, so that their tabs stay open.
+	if mineErr != nil {
+		mine = nil
+		for _, n := range s.nodes {
+			if s.mine[n.conf.Name] {
+				mine = append(mine, n.conf)
+			}
+		}
+	}
+
 	s.loadErr = err
-	list := file.Connections
 	if err != nil {
 		// The connections already open stay as they are until the file reads again.
 		return
@@ -569,6 +634,16 @@ func (s *connections) apply(file config.File, err error) {
 		s.language, s.languageSet = lang, true
 		s.onLanguage(lang)
 	}
+
+	names := map[string]bool{}
+	for _, conf := range mine {
+		names[conf.Name] = true
+		if slices.ContainsFunc(file.Connections, func(c config.Connection) bool { return c.Name == conf.Name }) {
+			s.loadErr = fmt.Errorf("connection %q is in both config.toml and connections.toml: rename one of them", conf.Name)
+			return
+		}
+	}
+	list := slices.Concat(file.Connections, mine)
 
 	old := map[string]*connNode{}
 	for _, n := range s.nodes {
@@ -587,7 +662,7 @@ func (s *connections) apply(file config.File, err error) {
 		nodes[i] = n
 	}
 	s.mu.Lock()
-	s.confs, s.tools = confs, file.Tools
+	s.confs, s.tools, s.mine = confs, file.Tools, names
 	s.mu.Unlock()
 	s.nodes, s.spaces = nodes, spacesOf(nodes)
 	for i, sp := range s.spaces {
@@ -638,6 +713,10 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 	if !ok {
 		return nil, fmt.Errorf("connection %q is no longer in the config file", name)
 	}
+	conf, err := s.reveal(ctx, conf)
+	if err != nil {
+		return nil, err
+	}
 	drv := s.drivers[conf.Kind]
 	if drv == nil {
 		return nil, fmt.Errorf("unknown kind %q of connection %q", conf.Kind, conf.Name)
@@ -646,7 +725,12 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 	if err != nil {
 		return nil, err
 	}
-	return drv.Open(ctx, driver.Config{
+	return drv.Open(ctx, driverConfig(conf, host, port))
+}
+
+// driverConfig is what a driver opens conf with, which has its secrets revealed, at host and port: the database's own, or its tunnel's.
+func driverConfig(conf config.Connection, host string, port int) driver.Config {
+	return driver.Config{
 		Host:       host,
 		Port:       port,
 		User:       conf.User,
@@ -656,7 +740,43 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 		ReadOnly:   conf.ReadOnly,
 		Options:    conf.Options,
 		ServerName: tlsName(conf),
-	})
+	}
+}
+
+// reveal returns conf with the secrets the keychain keeps for it, when it is a connection made in the app and there is a keychain.
+// It runs off the UI thread, as the keychain may wait on the user.
+func (s *connections) reveal(ctx context.Context, conf config.Connection) (config.Connection, error) {
+	s.mu.RLock()
+	store, mine := s.secrets, s.mine[conf.Name]
+	s.mu.RUnlock()
+	if store == nil || !mine {
+		return conf, nil
+	}
+	for key, field := range secretsOf(&conf) {
+		value, err := store.Get(ctx, conf.Name, key)
+		if err != nil {
+			return config.Connection{}, err
+		}
+		*field = value
+	}
+	return conf, nil
+}
+
+// secretsOf points at the fields of conf that a keychain keeps, by their keys of tools.SecretKeys.
+func secretsOf(conf *config.Connection) map[string]*string {
+	return map[string]*string{"password": &conf.Password, "ssh-passphrase": &conf.SSH.Passphrase, "ssh-password": &conf.SSH.Password}
+}
+
+// reach reveals the secrets of conf into o, with where its database is reached through its tunnel, if it has one.
+// It runs off the UI thread, for the programs of the jobs.
+func (s *connections) reach(ctx context.Context, conf config.Connection, o *tools.Target) error {
+	conf, err := s.reveal(ctx, conf)
+	if err != nil {
+		return err
+	}
+	o.Password = conf.Password
+	o.Host, o.Port, err = s.endpoint(ctx, conf)
+	return err
 }
 
 // target is the database of conf as a dump or a SQL file reaches it, before its tunnel moves the host and the port.
@@ -685,7 +805,7 @@ type tunnel struct {
 }
 
 // endpoint returns where to connect to reach the database of conf: the database itself, or the local end of its SSH tunnel, opened if needed.
-// It runs off the UI thread.
+// conf has its secrets revealed. It runs off the UI thread.
 func (s *connections) endpoint(ctx context.Context, conf config.Connection) (host string, port int, err error) {
 	if conf.SSH.Host == "" {
 		return conf.Host, conf.Port, nil
@@ -699,7 +819,6 @@ func (s *connections) endpoint(ctx context.Context, conf config.Connection) (hos
 		t = &tunnel{}
 		s.tunnels[conf.Name] = t
 	}
-	program := s.tools["ssh"]
 	s.mu.Unlock()
 
 	t.mu.Lock()
@@ -709,29 +828,42 @@ func (s *connections) endpoint(ctx context.Context, conf config.Connection) (hos
 		t.open = nil
 	}
 	if t.open == nil {
-		ssh, err := tools.Find("ssh", program)
+		opened, err := s.openTunnel(ctx, conf)
 		if err != nil {
 			return "", 0, err
-		}
-		remote := conf.Port
-		if remote == 0 {
-			remote = s.drivers[conf.Kind].DefaultPort()
-		}
-		server := tools.Server{
-			Destination: conf.SSH.Destination(),
-			Port:        conf.SSH.Port,
-			Key:         conf.SSH.Key,
-			Passphrase:  conf.SSH.Passphrase,
-			Password:    conf.SSH.Password,
-			Askpass:     s.askpass,
-		}
-		opened, err := tools.OpenTunnel(ctx, ssh, server, conf.Host, remote)
-		if err != nil {
-			return "", 0, fmt.Errorf("SSH tunnel through %s: %w", conf.SSH.Destination(), err)
 		}
 		t.open, t.conf = opened, conf
 	}
 	return "127.0.0.1", t.open.Port, nil
+}
+
+// openTunnel starts an SSH tunnel of its own to the database of conf, which has its secrets revealed, where endpoint shares one.
+// It runs off the UI thread.
+func (s *connections) openTunnel(ctx context.Context, conf config.Connection) (*tools.Tunnel, error) {
+	s.mu.RLock()
+	program := s.tools["ssh"]
+	s.mu.RUnlock()
+	ssh, err := tools.Find("ssh", program)
+	if err != nil {
+		return nil, err
+	}
+	remote := conf.Port
+	if remote == 0 {
+		remote = s.drivers[conf.Kind].DefaultPort()
+	}
+	server := tools.Server{
+		Destination: conf.SSH.Destination(),
+		Port:        conf.SSH.Port,
+		Key:         conf.SSH.Key,
+		Passphrase:  conf.SSH.Passphrase,
+		Password:    conf.SSH.Password,
+		Askpass:     s.askpass,
+	}
+	opened, err := tools.OpenTunnel(ctx, ssh, server, conf.Host, remote)
+	if err != nil {
+		return nil, fmt.Errorf("SSH tunnel through %s: %w", conf.SSH.Destination(), err)
+	}
+	return opened, nil
 }
 
 // Sessions through the tunnel are cut.

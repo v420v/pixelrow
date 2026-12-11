@@ -320,41 +320,65 @@ func TestReadingTheConfigFile(t *testing.T) {
 	})
 
 	t.Run("by its permissions", func(t *testing.T) {
-		const text = "[connections.a]\nhost = \"h\"\n"
+		const open = "[connections.a]\nhost = \"h\"\n"
+		const secret = "[connections.a]\nhost = \"h\"\npassword = \"p\"\n"
 		tests := []struct {
 			name string
+			text string
 			mode os.FileMode
 			// want is a part of what the error says, and "" for a file that is read.
 			want string
 		}{
 			{
 				name: "reads a file that its owner alone can read and write",
+				text: secret,
 				mode: 0o600,
 			},
 			{
-				name: "refuses a file that everyone can read, and says what to run",
+				name: "reads a file of mode 0644 that holds no password",
+				text: open,
+				mode: 0o644,
+			},
+			{
+				name: "refuses a file that everyone can read and holds a password, and says what to run",
+				text: secret,
 				mode: 0o644,
 				want: "its permissions are 0644 but must be 0600",
 			},
 			{
-				name: "refuses a file that its group can read",
+				name: "refuses a file of mode 0644 that holds the passphrase of an SSH key",
+				text: "[connections.a]\nhost = \"h\"\n[connections.a.ssh]\nhost = \"s\"\npassphrase = \"p\"\n",
+				mode: 0o644,
+				want: "its permissions are 0644 but must be 0600",
+			},
+			{
+				name: "refuses a file of mode 0644 that holds the password of an SSH server",
+				text: "[connections.a]\nhost = \"h\"\n[connections.a.ssh]\nhost = \"s\"\npassword = \"p\"\n",
+				mode: 0o644,
+				want: "its permissions are 0644 but must be 0600",
+			},
+			{
+				name: "refuses a file that its group can read and holds a password",
+				text: secret,
 				mode: 0o640,
 				want: "its permissions are 0640 but must be 0600",
 			},
 			{
-				name: "refuses a file that its owner cannot write",
+				name: "refuses a file that its owner cannot write and holds a password",
+				text: secret,
 				mode: 0o400,
 				want: "its permissions are 0400 but must be 0600",
 			},
 			{
-				name: "refuses a file that can be run",
+				name: "refuses a file that can be run and holds a password",
+				text: secret,
 				mode: 0o700,
 				want: "its permissions are 0700 but must be 0600",
 			},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				path := write(t, text)
+				path := write(t, tt.text)
 				if err := os.Chmod(path, tt.mode); err != nil {
 					t.Fatal(err)
 				}

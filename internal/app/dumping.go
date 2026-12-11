@@ -23,6 +23,8 @@ type dumper struct {
 	jobs        *jobs
 	// saveFile asks where to save a file named name, and returns "" when the user cancels.
 	saveFile func(name string) (string, error)
+	// run is (*tools.Dumper).Run, which a test replaces so as to start no program.
+	run func(tool *tools.Dumper, ctx context.Context, program, path string, o tools.DumpOptions, written *atomic.Int64) (int64, error)
 
 	// asking is set while the dialog shows, and form holds what it edits.
 	asking bool
@@ -259,11 +261,10 @@ func (d *dumper) start() {
 		func() (string, float64) { return formatBytes(written.Load()), -1 },
 		locales.DumpCanceled(label),
 		func(ctx context.Context) (string, string, error) {
-			var err error
-			if o.Host, o.Port, err = d.connections.endpoint(ctx, f.conf); err != nil {
+			if err := d.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
-			n, err := f.tool.Run(ctx, f.program, path, o, &written)
+			n, err := d.run(f.tool, ctx, f.program, path, o, &written)
 			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
 		}, nil)
 }

@@ -186,16 +186,644 @@ func (msgs Messages) SidebarConfigReadFailed(reason string) string {
 	return Catalog.Format(msgs.locale, "sidebarConfigReadFailed", map[string]any{"reason": reason})
 }
 
-// SidebarNoConnections says "No connections yet. Add a [connections.<name>] table to the config file, then reload."
+// SidebarConnectionsReadFailed says "The connections made in the app could not be read from connections.toml: {reason}"
 // in the language the app shows.
 //
-// In place of the tree, while the config file has no connection.
-func SidebarNoConnections() string { return In(i18n.Locale()).SidebarNoConnections() }
+// Above the tree, when the file of the connections made in the app cannot
+// be read. The connections of the config file still show below it. The
+// reason is in English.
+func SidebarConnectionsReadFailed(reason string) string {
+	return In(i18n.Locale()).SidebarConnectionsReadFailed(reason)
+}
 
-// SidebarNoConnections says "No connections yet. Add a [connections.<name>] table to the config file, then reload."
+// SidebarConnectionsReadFailed says "The connections made in the app could not be read from connections.toml: {reason}"
 // in the language of msgs.
 //
-// In place of the tree, while the config file has no connection.
+// Above the tree, when the file of the connections made in the app cannot
+// be read. The connections of the config file still show below it. The
+// reason is in English.
+func (msgs Messages) SidebarConnectionsReadFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "sidebarConnectionsReadFailed", map[string]any{"reason": reason})
+}
+
+// SidebarAddConnection says "New Connection"
+// in the language the app shows.
+//
+// The button above the tree that opens the form for a new connection.
+func SidebarAddConnection() string { return In(i18n.Locale()).SidebarAddConnection() }
+
+// SidebarAddConnection says "New Connection"
+// in the language of msgs.
+//
+// The button above the tree that opens the form for a new connection.
+func (msgs Messages) SidebarAddConnection() string {
+	return Catalog.Format(msgs.locale, "sidebarAddConnection", nil)
+}
+
+// SidebarAddConnectionTip says "Make a connection, kept apart from the config file"
+// in the language the app shows.
+//
+// The tooltip of the button that opens the form for a new connection, which
+// is saved to a file of the app rather than to the config file.
+func SidebarAddConnectionTip() string { return In(i18n.Locale()).SidebarAddConnectionTip() }
+
+// SidebarAddConnectionTip says "Make a connection, kept apart from the config file"
+// in the language of msgs.
+//
+// The tooltip of the button that opens the form for a new connection, which
+// is saved to a file of the app rather than to the config file.
+func (msgs Messages) SidebarAddConnectionTip() string {
+	return Catalog.Format(msgs.locale, "sidebarAddConnectionTip", nil)
+}
+
+// SidebarEditConnection says "Edit…"
+// in the language the app shows.
+//
+// The item of a connection's context menu that opens its form.
+func SidebarEditConnection() string { return In(i18n.Locale()).SidebarEditConnection() }
+
+// SidebarEditConnection says "Edit…"
+// in the language of msgs.
+//
+// The item of a connection's context menu that opens its form.
+func (msgs Messages) SidebarEditConnection() string {
+	return Catalog.Format(msgs.locale, "sidebarEditConnection", nil)
+}
+
+// SidebarDeleteConnection says "Delete…"
+// in the language the app shows.
+//
+// The item of a connection's context menu that asks to delete it.
+func SidebarDeleteConnection() string { return In(i18n.Locale()).SidebarDeleteConnection() }
+
+// SidebarDeleteConnection says "Delete…"
+// in the language of msgs.
+//
+// The item of a connection's context menu that asks to delete it.
+func (msgs Messages) SidebarDeleteConnection() string {
+	return Catalog.Format(msgs.locale, "sidebarDeleteConnection", nil)
+}
+
+// SidebarEditInConfig says "Written in {path}: edit it there"
+// in the language the app shows.
+//
+// The tooltip of Edit and Delete, disabled for a connection of the config
+// file, which the app does not write.
+func SidebarEditInConfig(path string) string { return In(i18n.Locale()).SidebarEditInConfig(path) }
+
+// SidebarEditInConfig says "Written in {path}: edit it there"
+// in the language of msgs.
+//
+// The tooltip of Edit and Delete, disabled for a connection of the config
+// file, which the app does not write.
+func (msgs Messages) SidebarEditInConfig(path string) string {
+	return Catalog.Format(msgs.locale, "sidebarEditInConfig", map[string]any{"path": path})
+}
+
+// ConnFormNewTitle says "New connection"
+// in the language the app shows.
+//
+// The title of the form for a new connection.
+func ConnFormNewTitle() string { return In(i18n.Locale()).ConnFormNewTitle() }
+
+// ConnFormNewTitle says "New connection"
+// in the language of msgs.
+//
+// The title of the form for a new connection.
+func (msgs Messages) ConnFormNewTitle() string {
+	return Catalog.Format(msgs.locale, "connFormNewTitle", nil)
+}
+
+// ConnFormEditTitle says "Edit {name}"
+// in the language the app shows.
+//
+// The title of the form of a connection made in the app.
+func ConnFormEditTitle(name string) string { return In(i18n.Locale()).ConnFormEditTitle(name) }
+
+// ConnFormEditTitle says "Edit {name}"
+// in the language of msgs.
+//
+// The title of the form of a connection made in the app.
+func (msgs Messages) ConnFormEditTitle(name string) string {
+	return Catalog.Format(msgs.locale, "connFormEditTitle", map[string]any{"name": name})
+}
+
+// ConnFormName says "Name"
+// in the language the app shows.
+//
+// The field of the connection's name, which the sidebar and the tabs show.
+func ConnFormName() string { return In(i18n.Locale()).ConnFormName() }
+
+// ConnFormName says "Name"
+// in the language of msgs.
+//
+// The field of the connection's name, which the sidebar and the tabs show.
+func (msgs Messages) ConnFormName() string {
+	return Catalog.Format(msgs.locale, "connFormName", nil)
+}
+
+// ConnFormKind says "Kind"
+// in the language the app shows.
+//
+// The field choosing the kind of database, such as postgres or sqlite.
+func ConnFormKind() string { return In(i18n.Locale()).ConnFormKind() }
+
+// ConnFormKind says "Kind"
+// in the language of msgs.
+//
+// The field choosing the kind of database, such as postgres or sqlite.
+func (msgs Messages) ConnFormKind() string {
+	return Catalog.Format(msgs.locale, "connFormKind", nil)
+}
+
+// ConnFormHost says "Host"
+// in the language the app shows.
+//
+// The field of the server's host name or address, of the database or of the
+// SSH server.
+func ConnFormHost() string { return In(i18n.Locale()).ConnFormHost() }
+
+// ConnFormHost says "Host"
+// in the language of msgs.
+//
+// The field of the server's host name or address, of the database or of the
+// SSH server.
+func (msgs Messages) ConnFormHost() string {
+	return Catalog.Format(msgs.locale, "connFormHost", nil)
+}
+
+// ConnFormPort says "Port"
+// in the language the app shows.
+//
+// The field of the server's port, of the database or of the SSH server.
+func ConnFormPort() string { return In(i18n.Locale()).ConnFormPort() }
+
+// ConnFormPort says "Port"
+// in the language of msgs.
+//
+// The field of the server's port, of the database or of the SSH server.
+func (msgs Messages) ConnFormPort() string {
+	return Catalog.Format(msgs.locale, "connFormPort", nil)
+}
+
+// ConnFormUser says "User"
+// in the language the app shows.
+//
+// The field of the user name, on the database or on the SSH server.
+func ConnFormUser() string { return In(i18n.Locale()).ConnFormUser() }
+
+// ConnFormUser says "User"
+// in the language of msgs.
+//
+// The field of the user name, on the database or on the SSH server.
+func (msgs Messages) ConnFormUser() string {
+	return Catalog.Format(msgs.locale, "connFormUser", nil)
+}
+
+// ConnFormPassword says "Password"
+// in the language the app shows.
+//
+// The field of the password, of the database or of the SSH server.
+func ConnFormPassword() string { return In(i18n.Locale()).ConnFormPassword() }
+
+// ConnFormPassword says "Password"
+// in the language of msgs.
+//
+// The field of the password, of the database or of the SSH server.
+func (msgs Messages) ConnFormPassword() string {
+	return Catalog.Format(msgs.locale, "connFormPassword", nil)
+}
+
+// ConnFormDatabase says "Database"
+// in the language the app shows.
+//
+// The field of the database to connect to; for Redis, its number.
+func ConnFormDatabase() string { return In(i18n.Locale()).ConnFormDatabase() }
+
+// ConnFormDatabase says "Database"
+// in the language of msgs.
+//
+// The field of the database to connect to; for Redis, its number.
+func (msgs Messages) ConnFormDatabase() string {
+	return Catalog.Format(msgs.locale, "connFormDatabase", nil)
+}
+
+// ConnFormPath says "File"
+// in the language the app shows.
+//
+// The field of the file of a database that is one, such as SQLite's.
+func ConnFormPath() string { return In(i18n.Locale()).ConnFormPath() }
+
+// ConnFormPath says "File"
+// in the language of msgs.
+//
+// The field of the file of a database that is one, such as SQLite's.
+func (msgs Messages) ConnFormPath() string {
+	return Catalog.Format(msgs.locale, "connFormPath", nil)
+}
+
+// ConnFormSpace says "Space"
+// in the language the app shows.
+//
+// The field of the space the connection shows in: one there is, or a new
+// name.
+func ConnFormSpace() string { return In(i18n.Locale()).ConnFormSpace() }
+
+// ConnFormSpace says "Space"
+// in the language of msgs.
+//
+// The field of the space the connection shows in: one there is, or a new
+// name.
+func (msgs Messages) ConnFormSpace() string {
+	return Catalog.Format(msgs.locale, "connFormSpace", nil)
+}
+
+// ConnFormColor says "Color"
+// in the language the app shows.
+//
+// The check box that gives the connection a color, beside the color it
+// gives.
+func ConnFormColor() string { return In(i18n.Locale()).ConnFormColor() }
+
+// ConnFormColor says "Color"
+// in the language of msgs.
+//
+// The check box that gives the connection a color, beside the color it
+// gives.
+func (msgs Messages) ConnFormColor() string {
+	return Catalog.Format(msgs.locale, "connFormColor", nil)
+}
+
+// ConnFormReadOnly says "Read-only"
+// in the language the app shows.
+//
+// The check box that keeps the app from writing to the connection.
+func ConnFormReadOnly() string { return In(i18n.Locale()).ConnFormReadOnly() }
+
+// ConnFormReadOnly says "Read-only"
+// in the language of msgs.
+//
+// The check box that keeps the app from writing to the connection.
+func (msgs Messages) ConnFormReadOnly() string {
+	return Catalog.Format(msgs.locale, "connFormReadOnly", nil)
+}
+
+// ConnFormSSH says "SSH tunnel"
+// in the language the app shows.
+//
+// The section of the form, closed at first, for the SSH server the
+// connection goes through.
+func ConnFormSSH() string { return In(i18n.Locale()).ConnFormSSH() }
+
+// ConnFormSSH says "SSH tunnel"
+// in the language of msgs.
+//
+// The section of the form, closed at first, for the SSH server the
+// connection goes through.
+func (msgs Messages) ConnFormSSH() string {
+	return Catalog.Format(msgs.locale, "connFormSSH", nil)
+}
+
+// ConnFormOptions says "Options"
+// in the language the app shows.
+//
+// The section of the form, closed at first, for the driver's own
+// parameters, each a key and a value.
+func ConnFormOptions() string { return In(i18n.Locale()).ConnFormOptions() }
+
+// ConnFormOptions says "Options"
+// in the language of msgs.
+//
+// The section of the form, closed at first, for the driver's own
+// parameters, each a key and a value.
+func (msgs Messages) ConnFormOptions() string {
+	return Catalog.Format(msgs.locale, "connFormOptions", nil)
+}
+
+// ConnFormOptionKey says "Key"
+// in the language the app shows.
+//
+// What assistive technology calls the field of an option's key.
+func ConnFormOptionKey() string { return In(i18n.Locale()).ConnFormOptionKey() }
+
+// ConnFormOptionKey says "Key"
+// in the language of msgs.
+//
+// What assistive technology calls the field of an option's key.
+func (msgs Messages) ConnFormOptionKey() string {
+	return Catalog.Format(msgs.locale, "connFormOptionKey", nil)
+}
+
+// ConnFormOptionValue says "Value"
+// in the language the app shows.
+//
+// What assistive technology calls the field of an option's value.
+func ConnFormOptionValue() string { return In(i18n.Locale()).ConnFormOptionValue() }
+
+// ConnFormOptionValue says "Value"
+// in the language of msgs.
+//
+// What assistive technology calls the field of an option's value.
+func (msgs Messages) ConnFormOptionValue() string {
+	return Catalog.Format(msgs.locale, "connFormOptionValue", nil)
+}
+
+// ConnFormAddOption says "Add Option"
+// in the language the app shows.
+//
+// The plus button under the options.
+func ConnFormAddOption() string { return In(i18n.Locale()).ConnFormAddOption() }
+
+// ConnFormAddOption says "Add Option"
+// in the language of msgs.
+//
+// The plus button under the options.
+func (msgs Messages) ConnFormAddOption() string {
+	return Catalog.Format(msgs.locale, "connFormAddOption", nil)
+}
+
+// ConnFormRemoveOption says "Remove Option"
+// in the language the app shows.
+//
+// The minus button beside an option.
+func ConnFormRemoveOption() string { return In(i18n.Locale()).ConnFormRemoveOption() }
+
+// ConnFormRemoveOption says "Remove Option"
+// in the language of msgs.
+//
+// The minus button beside an option.
+func (msgs Messages) ConnFormRemoveOption() string {
+	return Catalog.Format(msgs.locale, "connFormRemoveOption", nil)
+}
+
+// ConnFormChooseFile says "Choose…"
+// in the language the app shows.
+//
+// The button beside a field of a file, which asks the system for one.
+func ConnFormChooseFile() string { return In(i18n.Locale()).ConnFormChooseFile() }
+
+// ConnFormChooseFile says "Choose…"
+// in the language of msgs.
+//
+// The button beside a field of a file, which asks the system for one.
+func (msgs Messages) ConnFormChooseFile() string {
+	return Catalog.Format(msgs.locale, "connFormChooseFile", nil)
+}
+
+// ConnFormSSHKey says "Private key"
+// in the language the app shows.
+//
+// The field of the file of the SSH key.
+func ConnFormSSHKey() string { return In(i18n.Locale()).ConnFormSSHKey() }
+
+// ConnFormSSHKey says "Private key"
+// in the language of msgs.
+//
+// The field of the file of the SSH key.
+func (msgs Messages) ConnFormSSHKey() string {
+	return Catalog.Format(msgs.locale, "connFormSSHKey", nil)
+}
+
+// ConnFormSSHPassphrase says "Passphrase"
+// in the language the app shows.
+//
+// The field of the passphrase of the SSH key.
+func ConnFormSSHPassphrase() string { return In(i18n.Locale()).ConnFormSSHPassphrase() }
+
+// ConnFormSSHPassphrase says "Passphrase"
+// in the language of msgs.
+//
+// The field of the passphrase of the SSH key.
+func (msgs Messages) ConnFormSSHPassphrase() string {
+	return Catalog.Format(msgs.locale, "connFormSSHPassphrase", nil)
+}
+
+// ConnFormKeepSecret says "Saved: leave empty to keep it"
+// in the language the app shows.
+//
+// The placeholder of a password field of a connection whose password is
+// saved, which the form does not show.
+func ConnFormKeepSecret() string { return In(i18n.Locale()).ConnFormKeepSecret() }
+
+// ConnFormKeepSecret says "Saved: leave empty to keep it"
+// in the language of msgs.
+//
+// The placeholder of a password field of a connection whose password is
+// saved, which the form does not show.
+func (msgs Messages) ConnFormKeepSecret() string {
+	return Catalog.Format(msgs.locale, "connFormKeepSecret", nil)
+}
+
+// ConnFormClearSecret says "Remove"
+// in the language the app shows.
+//
+// The button beside a password field that removes the saved password on
+// save.
+func ConnFormClearSecret() string { return In(i18n.Locale()).ConnFormClearSecret() }
+
+// ConnFormClearSecret says "Remove"
+// in the language of msgs.
+//
+// The button beside a password field that removes the saved password on
+// save.
+func (msgs Messages) ConnFormClearSecret() string {
+	return Catalog.Format(msgs.locale, "connFormClearSecret", nil)
+}
+
+// ConnFormTest says "Test"
+// in the language the app shows.
+//
+// The button that tries to connect with what the form holds.
+func ConnFormTest() string { return In(i18n.Locale()).ConnFormTest() }
+
+// ConnFormTest says "Test"
+// in the language of msgs.
+//
+// The button that tries to connect with what the form holds.
+func (msgs Messages) ConnFormTest() string {
+	return Catalog.Format(msgs.locale, "connFormTest", nil)
+}
+
+// ConnFormTesting says "Connecting…"
+// in the language the app shows.
+//
+// Under the form, while Test connects.
+func ConnFormTesting() string { return In(i18n.Locale()).ConnFormTesting() }
+
+// ConnFormTesting says "Connecting…"
+// in the language of msgs.
+//
+// Under the form, while Test connects.
+func (msgs Messages) ConnFormTesting() string {
+	return Catalog.Format(msgs.locale, "connFormTesting", nil)
+}
+
+// ConnFormTestOK says "Connected"
+// in the language the app shows.
+//
+// Under the form, when Test connected.
+func ConnFormTestOK() string { return In(i18n.Locale()).ConnFormTestOK() }
+
+// ConnFormTestOK says "Connected"
+// in the language of msgs.
+//
+// Under the form, when Test connected.
+func (msgs Messages) ConnFormTestOK() string {
+	return Catalog.Format(msgs.locale, "connFormTestOK", nil)
+}
+
+// ConnFormTestFailed says "Could not connect: {error}"
+// in the language the app shows.
+//
+// Under the form, when Test could not connect. The error is the database's
+// or the system's own words.
+func ConnFormTestFailed(error string) string { return In(i18n.Locale()).ConnFormTestFailed(error) }
+
+// ConnFormTestFailed says "Could not connect: {error}"
+// in the language of msgs.
+//
+// Under the form, when Test could not connect. The error is the database's
+// or the system's own words.
+func (msgs Messages) ConnFormTestFailed(error string) string {
+	return Catalog.Format(msgs.locale, "connFormTestFailed", map[string]any{"error": error})
+}
+
+// ConnFormSave says "Save"
+// in the language the app shows.
+//
+// The button that saves the connection.
+func ConnFormSave() string { return In(i18n.Locale()).ConnFormSave() }
+
+// ConnFormSave says "Save"
+// in the language of msgs.
+//
+// The button that saves the connection.
+func (msgs Messages) ConnFormSave() string {
+	return Catalog.Format(msgs.locale, "connFormSave", nil)
+}
+
+// ConnFormNameTaken says "A connection named {name} already exists"
+// in the language the app shows.
+//
+// Under the form, when another connection, of either file, has the name.
+func ConnFormNameTaken(name string) string { return In(i18n.Locale()).ConnFormNameTaken(name) }
+
+// ConnFormNameTaken says "A connection named {name} already exists"
+// in the language of msgs.
+//
+// Under the form, when another connection, of either file, has the name.
+func (msgs Messages) ConnFormNameTaken(name string) string {
+	return Catalog.Format(msgs.locale, "connFormNameTaken", map[string]any{"name": name})
+}
+
+// ConnFormNeedsName says "Give the connection a name"
+// in the language the app shows.
+//
+// Under the form, when Save is clicked without a name.
+func ConnFormNeedsName() string { return In(i18n.Locale()).ConnFormNeedsName() }
+
+// ConnFormNeedsName says "Give the connection a name"
+// in the language of msgs.
+//
+// Under the form, when Save is clicked without a name.
+func (msgs Messages) ConnFormNeedsName() string {
+	return Catalog.Format(msgs.locale, "connFormNeedsName", nil)
+}
+
+// ConnFormFileBroken says "{path} could not be read, so nothing is saved until it is fixed: {error}"
+// in the language the app shows.
+//
+// Under the form and in the dialog of a deletion, when the file of the
+// connections made in the app has a mistake. The error is in English.
+func ConnFormFileBroken(path string, error string) string {
+	return In(i18n.Locale()).ConnFormFileBroken(path, error)
+}
+
+// ConnFormFileBroken says "{path} could not be read, so nothing is saved until it is fixed: {error}"
+// in the language of msgs.
+//
+// Under the form and in the dialog of a deletion, when the file of the
+// connections made in the app has a mistake. The error is in English.
+func (msgs Messages) ConnFormFileBroken(path string, error string) string {
+	return Catalog.Format(msgs.locale, "connFormFileBroken", map[string]any{"path": path, "error": error})
+}
+
+// ConnDeleteTitle says "Delete {name}?"
+// in the language the app shows.
+//
+// The title of the dialog that asks to confirm deleting a connection.
+func ConnDeleteTitle(name string) string { return In(i18n.Locale()).ConnDeleteTitle(name) }
+
+// ConnDeleteTitle says "Delete {name}?"
+// in the language of msgs.
+//
+// The title of the dialog that asks to confirm deleting a connection.
+func (msgs Messages) ConnDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "connDeleteTitle", map[string]any{"name": name})
+}
+
+// ConnDeleteBody says "Its password is removed from the system's password store too."
+// in the language the app shows.
+//
+// The text of the dialog that asks to confirm deleting a connection.
+func ConnDeleteBody() string { return In(i18n.Locale()).ConnDeleteBody() }
+
+// ConnDeleteBody says "Its password is removed from the system's password store too."
+// in the language of msgs.
+//
+// The text of the dialog that asks to confirm deleting a connection.
+func (msgs Messages) ConnDeleteBody() string {
+	return Catalog.Format(msgs.locale, "connDeleteBody", nil)
+}
+
+// ConnDeleteConfirm says "Delete"
+// in the language the app shows.
+//
+// The button that deletes the connection.
+func ConnDeleteConfirm() string { return In(i18n.Locale()).ConnDeleteConfirm() }
+
+// ConnDeleteConfirm says "Delete"
+// in the language of msgs.
+//
+// The button that deletes the connection.
+func (msgs Messages) ConnDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "connDeleteConfirm", nil)
+}
+
+// ConnSecretsLeft says "The system's password store could not remove the secrets of {name}: {error}"
+// in the language the app shows.
+//
+// At the foot of the sidebar, after a save or a deletion was written to
+// connections.toml, when the system's password store (the macOS keychain or
+// the Windows Credential Manager) could not remove what it kept for the old
+// or deleted name. The error is in English and holds no secret.
+func ConnSecretsLeft(name string, error string) string {
+	return In(i18n.Locale()).ConnSecretsLeft(name, error)
+}
+
+// ConnSecretsLeft says "The system's password store could not remove the secrets of {name}: {error}"
+// in the language of msgs.
+//
+// At the foot of the sidebar, after a save or a deletion was written to
+// connections.toml, when the system's password store (the macOS keychain or
+// the Windows Credential Manager) could not remove what it kept for the old
+// or deleted name. The error is in English and holds no secret.
+func (msgs Messages) ConnSecretsLeft(name string, error string) string {
+	return Catalog.Format(msgs.locale, "connSecretsLeft", map[string]any{"name": name, "error": error})
+}
+
+// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or add a [connections.<name>] table to the config file…"
+// in the language the app shows.
+//
+// In place of the tree, while neither file has a connection. New Connection
+// is the name of the + button above the tree.
+func SidebarNoConnections() string { return In(i18n.Locale()).SidebarNoConnections() }
+
+// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or add a [connections.<name>] table to the config file…"
+// in the language of msgs.
+//
+// In place of the tree, while neither file has a connection. New Connection
+// is the name of the + button above the tree.
 func (msgs Messages) SidebarNoConnections() string {
 	return Catalog.Format(msgs.locale, "sidebarNoConnections", nil)
 }

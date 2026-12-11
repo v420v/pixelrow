@@ -154,11 +154,10 @@ func (r *fileRunner) start() {
 		},
 		canceled,
 		func(ctx context.Context) (string, string, error) {
-			var err error
-			if o.Host, o.Port, err = r.connections.endpoint(ctx, f.conf); err != nil {
+			if err := r.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
-			err = f.client.Run(ctx, f.program, f.path, o, &read)
+			err := f.client.Run(ctx, f.program, f.path, o, &read)
 			return locales.SqlFileDone(name, f.conf.Name), f.path, err
 		},
 		// Whatever the outcome, the file may have created or dropped tables.

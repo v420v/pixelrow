@@ -3,7 +3,8 @@ title: Config file
 description: Every key in config.toml, the file PixelRow reads its connections from.
 ---
 
-PixelRow reads its connections from a single TOML file.
+PixelRow reads connections from this TOML file, and from `connections.toml`, which holds the ones made in the app (see [Connections](../connections/)).
+The `[connections]` tables here still work, but the app cannot edit them. A name that is in both files is an error.
 
 ## Location
 
@@ -14,13 +15,14 @@ The app creates the file on first launch, with commented-out examples.
 
 ## Permissions
 
-The file holds passwords in plain text, so the app reads it only if you alone can read and write it:
+A file that holds no password or passphrase can have any permissions, so it can be kept in your dotfiles.
+A file that holds one is read only if you alone can read and write it:
 
 ```sh
 chmod 600 ~/.config/pixelrow/config.toml
 ```
 
-With any other permissions, the app refuses to load the file and tells you which command to run.
+With any other permissions, the app refuses to load such a file and tells you which command to run.
 
 ## Errors
 

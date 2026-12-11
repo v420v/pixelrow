@@ -1,6 +1,6 @@
 ---
 title: Getting started
-description: Build PixelRow from source, add a connection to the config file, and open it.
+description: Build PixelRow from source, add a connection, and open it.
 ---
 
 PixelRow is built from source. It is written in Go and is developed and tested on macOS.
@@ -18,9 +18,10 @@ go tool mygo build    # build the app into build/
 
 ## Add a connection
 
-Connections are defined in a config file, not in a dialog.
-On first launch, PixelRow creates `~/.config/pixelrow/config.toml` with a commented-out example of every setting.
+Click **+** (**New Connection**) above the sidebar, fill in the form, and click **Save**. The connection appears in the sidebar. See [Connections](../connections/) for every field.
 
+You can instead write the connection in the config file.
+On first launch, PixelRow creates `~/.config/pixelrow/config.toml` with a commented-out example of every setting.
 Click **Open Config File** above the sidebar to open it in your editor, and add a connection:
 
 ```toml
@@ -36,8 +37,8 @@ database = "postgres"
 Save the file, then click **Reload** above the sidebar. The connection appears in the sidebar.
 
 :::caution
-The file holds passwords in plain text.
-PixelRow creates it with permissions `0600` (readable and writable only by you) and refuses to load it with any other permissions.
+A password written in the file is in plain text.
+PixelRow creates it with permissions `0600` (readable and writable only by you) and, when it holds a password or passphrase, refuses to load it with any other permissions.
 If the sidebar reports a permissions error, run `chmod 600 ~/.config/pixelrow/config.toml`.
 :::
 
