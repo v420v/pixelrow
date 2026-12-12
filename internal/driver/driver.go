@@ -68,6 +68,10 @@ type Conn interface {
 	Schemas(ctx context.Context) ([]string, error)
 	// Tables returns the tables and views in schema, sorted by name.
 	Tables(ctx context.Context, schema string) ([]Table, error)
+	// Routines returns the functions and procedures of schema, sorted by name. A database that has none returns none.
+	Routines(ctx context.Context, schema string) ([]Routine, error)
+	// Definition returns the statement that creates r, one of the Routines of schema, as the database writes it.
+	Definition(ctx context.Context, schema string, r Routine) (string, error)
 	Describe(ctx context.Context, schema, table string) (*TableInfo, error)
 	// References returns the foreign keys of other tables, and of the table itself, that point at table.
 	References(ctx context.Context, schema, table string) ([]Reference, error)
@@ -99,6 +103,21 @@ const (
 type Table struct {
 	Name string
 	Kind TableKind
+}
+
+type RoutineKind int
+
+const (
+	KindFunction RoutineKind = iota
+	KindProcedure
+)
+
+type Routine struct {
+	Name string
+	Kind RoutineKind
+	// Args tells apart the routines of one name and Kind, as the types of their arguments the way the database writes them, such as "integer, text".
+	// It is "" for a routine that takes nothing, and in a database where Name and Kind are enough to tell one.
+	Args string
 }
 
 // TableInfo is the structure of a table or view.

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -238,6 +239,67 @@ func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error
 		tables = append(tables, table)
 	}
 	return tables, wrapErr(ctx, rows.Err())
+}
+
+func (c *conn) Routines(ctx context.Context, schema string) ([]driver.Routine, error) {
+	rows, err := c.sc.QueryContext(ctx, `
+		SELECT routine_name, routine_type FROM information_schema.routines
+		WHERE routine_schema = ? ORDER BY routine_name, routine_type`, schema)
+	if err != nil {
+		return nil, wrapErr(ctx, err)
+	}
+	defer rows.Close()
+	var routines []driver.Routine
+	for rows.Next() {
+		var name, kind string
+		if err := rows.Scan(&name, &kind); err != nil {
+			return nil, err
+		}
+		r := driver.Routine{Name: name}
+		if kind == "PROCEDURE" {
+			r.Kind = driver.KindProcedure
+		}
+		routines = append(routines, r)
+	}
+	return routines, wrapErr(ctx, rows.Err())
+}
+
+func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) (string, error) {
+	kind := "FUNCTION"
+	if r.Kind == driver.KindProcedure {
+		kind = "PROCEDURE"
+	}
+	rows, err := c.sc.QueryContext(ctx, "SHOW CREATE "+kind+" "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(r.Name))
+	if err != nil {
+		return "", wrapErr(ctx, err)
+	}
+	defer rows.Close()
+	cols, err := rows.Columns()
+	if err != nil {
+		return "", err
+	}
+	// The statement is in the column named for it, "Create Function" or "Create Procedure", among others that differ from one server to another.
+	at := slices.IndexFunc(cols, func(name string) bool { return strings.HasPrefix(name, "Create ") })
+	if at < 0 || !rows.Next() {
+		return "", cmp.Or(wrapErr(ctx, rows.Err()), fmt.Errorf("the server did not write how %q of %q is created: refresh the connection", r.Name, schema))
+	}
+	vals := make([]sql.NullString, len(cols))
+	dest := make([]any, len(cols))
+	for i := range vals {
+		dest[i] = &vals[i]
+	}
+	if err := rows.Scan(dest...); err != nil {
+		return "", err
+	}
+	// The server lists a routine to a user it does not show the body of.
+	if !vals[at].Valid {
+		privilege := "SHOW_ROUTINE"
+		if c.maria {
+			privilege = "SHOW CREATE ROUTINE"
+		}
+		return "", fmt.Errorf("the server does not show this user how %q of %q is created: connect as a user with the %s privilege, or as the one who defined it", r.Name, schema, privilege)
+	}
+	return vals[at].String, wrapErr(ctx, rows.Err())
 }
 
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {

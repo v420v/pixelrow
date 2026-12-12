@@ -187,6 +187,44 @@ func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error
 	return tables, nil
 }
 
+// The routines of the server itself, whose oids are below 16384, and those an extension brought are left out: they are not the user's, and are thousands.
+// Aggregates are left out too, which pg_get_functiondef does not write.
+func (c *conn) Routines(ctx context.Context, schema string) ([]driver.Routine, error) {
+	rows, err := c.read(ctx, `
+		SELECT p.proname, p.prokind, pg_get_function_identity_arguments(p.oid)
+		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = $1 AND p.prokind IN ('f', 'p') AND p.oid >= 16384
+			AND NOT EXISTS (
+				SELECT 1 FROM pg_depend d
+				WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+		ORDER BY 1, 3`, schema)
+	if err != nil {
+		return nil, err
+	}
+	routines := make([]driver.Routine, len(rows))
+	for i, r := range rows {
+		routines[i] = driver.Routine{Name: string(r[0]), Args: string(r[2])}
+		if string(r[1]) == "p" {
+			routines[i].Kind = driver.KindProcedure
+		}
+	}
+	return routines, nil
+}
+
+func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) (string, error) {
+	rows, err := c.read(ctx, `
+		SELECT pg_get_functiondef(p.oid)
+		FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		WHERE n.nspname = $1 AND p.proname = $2 AND pg_get_function_identity_arguments(p.oid) = $3`, schema, r.Name, r.Args)
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", fmt.Errorf("%q has no %q taking (%s) anymore: refresh the connection", schema, r.Name, r.Args)
+	}
+	return string(rows[0][0]), nil
+}
+
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {
 	rows, err := c.read(ctx, `
 		SELECT c.oid, c.relkind,

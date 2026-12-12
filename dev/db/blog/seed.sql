@@ -387,3 +387,14 @@ CREATE TABLE many_rows (
 INSERT INTO many_rows
 WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 200000)
 SELECT n, n % 1000, CONCAT('row ', n), ROUND((n * 7919 % 1000000) / 100, 2), TIMESTAMPADD(MINUTE, n, '2020-01-01 00:00:00') FROM seq;
+
+-- A function and a procedure.
+DELIMITER //
+CREATE FUNCTION bucket_of(n INT) RETURNS INT DETERMINISTIC NO SQL
+RETURN n % 1000//
+
+CREATE PROCEDURE empty_bucket(IN which INT)
+BEGIN
+    DELETE FROM many_rows WHERE bucket = which;
+END//
+DELIMITER ;

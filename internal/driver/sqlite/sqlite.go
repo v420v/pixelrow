@@ -177,6 +177,12 @@ func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 // ownTables leaves out the tables SQLite keeps for itself, such as sqlite_sequence.
 const ownTables = `name NOT LIKE 'sqlite\_%' ESCAPE '\'`
 
+func (c *conn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
+
+func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string, error) {
+	return "", fmt.Errorf("SQLite keeps no functions or procedures, so %q is none", r.Name)
+}
+
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
 	var tables []driver.Table
 	err := c.read(ctx, `
