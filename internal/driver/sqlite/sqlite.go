@@ -179,6 +179,12 @@ const ownTables = `name NOT LIKE 'sqlite\_%' ESCAPE '\'`
 
 func (c *conn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
 
+func (c *conn) Roles(context.Context) ([]driver.Role, error) { return nil, nil }
+
+func (c *conn) Grants(_ context.Context, r driver.Role) (string, error) {
+	return "", fmt.Errorf("SQLite keeps no roles or users, so %q is none", r.Name)
+}
+
 func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string, error) {
 	return "", fmt.Errorf("SQLite keeps no functions or procedures, so %q is none", r.Name)
 }

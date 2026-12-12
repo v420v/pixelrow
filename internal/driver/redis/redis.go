@@ -336,6 +336,13 @@ func (c *conn) Catalog(context.Context, string) ([]driver.CatalogTable, error) {
 
 func (c *conn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
 
+// The users of Redis are not listed: what it tells of one holds the hashes of its passwords.
+func (c *conn) Roles(context.Context) ([]driver.Role, error) { return nil, nil }
+
+func (c *conn) Grants(_ context.Context, r driver.Role) (string, error) {
+	return "", fmt.Errorf("the app lists no users of Redis, so %q is none", r.Name)
+}
+
 func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string, error) {
 	return "", fmt.Errorf("the app lists no functions of Redis, so %q is none", r.Name)
 }

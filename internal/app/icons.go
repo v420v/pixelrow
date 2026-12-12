@@ -31,6 +31,7 @@ var (
 
 	iconDatabase = stroked(`<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>`)
 	iconRoutine  = stroked(`<path d="M16.5 4.5c-2.6-.6-4.2.6-4.7 3.2L9.6 19.5c-.4 1.9-1.6 2.6-3.6 2"/><path d="M7.5 10.5h8"/>`)
+	iconRole     = stroked(`<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.8 3.3-6 7-6s6.4 2.2 7 6"/>`)
 	iconTable    = stroked(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10"/>`)
 )
 

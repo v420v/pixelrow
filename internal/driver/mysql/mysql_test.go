@@ -314,3 +314,69 @@ func TestPorts(t *testing.T) {
 		})
 	}
 }
+
+// MariaDB writes into a grant how its user proves who it is, with the hash of the password.
+func TestGrantsOfARole(t *testing.T) {
+	tests := []struct {
+		name  string
+		grant string
+		want  string
+	}{
+		{
+			name:  "shows a grant that names no password as the server wrote it",
+			grant: "GRANT SELECT ON `blog`.* TO `app`@`%`",
+			want:  "GRANT SELECT ON `blog`.* TO `app`@`%`",
+		},
+		{
+			name:  "leaves the hash of a password out of a grant",
+			grant: "GRANT USAGE ON *.* TO `app`@`%` IDENTIFIED BY PASSWORD '*1570D8F7367A947612D38C4886AD58199B8EDF43'",
+			want:  "GRANT USAGE ON *.* TO `app`@`%`",
+		},
+		{
+			name:  "keeps the option to grant that follows the hash of a password",
+			grant: "GRANT ALL PRIVILEGES ON *.* TO `root`@`%` IDENTIFIED BY PASSWORD '*54958E' WITH GRANT OPTION",
+			want:  "GRANT ALL PRIVILEGES ON *.* TO `root`@`%` WITH GRANT OPTION",
+		},
+		{
+			name:  "leaves out the hashes of a user that proves who it is in more than one way",
+			grant: "GRANT USAGE ON *.* TO `app`@`%` IDENTIFIED VIA mysql_native_password USING '*54958E' OR unix_socket REQUIRE SSL",
+			want:  "GRANT USAGE ON *.* TO `app`@`%` REQUIRE SSL",
+		},
+		{
+			name:  "shows a grant on a database whose name holds the word that starts a password",
+			grant: "GRANT SELECT ON `my IDENTIFIED db`.* TO `app`@`%`",
+			want:  "GRANT SELECT ON `my IDENTIFIED db`.* TO `app`@`%`",
+		},
+		{
+			name:  "leaves out the whole of a string that holds the word of an option",
+			grant: "GRANT USAGE ON *.* TO `app`@`%` IDENTIFIED VIA pam USING 'svc WITH x' WITH GRANT OPTION",
+			want:  "GRANT USAGE ON *.* TO `app`@`%` WITH GRANT OPTION",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := unsecret(tt.grant); got != tt.want {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheUserOfTheSession(t *testing.T) {
+	tests := []struct {
+		name string
+		user string
+		want driver.Role
+	}{
+		{name: "tells the name of the user from where it connects from", user: "app@%", want: driver.Role{Name: "app", Host: "%"}},
+		{name: "keeps an @ in the name of the user", user: "me@work@10.0.0.%", want: driver.Role{Name: "me@work", Host: "10.0.0.%"}},
+		{name: "takes a user without a host by its name alone", user: "reader", want: driver.Role{Name: "reader"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := account(tt.user); got != tt.want {
+				t.Errorf("got %+v want %+v", got, tt.want)
+			}
+		})
+	}
+}
