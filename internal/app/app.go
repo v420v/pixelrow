@@ -130,6 +130,7 @@ func New(o Options) *App {
 	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
+	a.connections.onRoutine = a.openRoutine
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
@@ -390,6 +391,33 @@ func (a *App) openDiagram(conn, schema string) {
 		}
 	}
 	a.diagramTab(conn, schema)
+}
+
+// The tab is a query like any other, for the user to change what it holds and run it.
+func (a *App) openRoutine(conn, schema string, r driver.Routine, read func(done func(ddl string, err error))) {
+	// No table has a name with this byte, so the key cannot be that of a table's tab.
+	key := "\x00routine\x00" + schema + "\x00" + routineKey(r)
+	for i, tb := range a.tabs {
+		if tb.conn == conn && tb.table == key {
+			a.show(i)
+			return
+		}
+	}
+	tb := a.addTab(conn, key, r.Name)
+	pane := tb.pane
+	read(func(ddl string, err error) {
+		switch {
+		case err != nil:
+			pane.result = &result{err: err}
+			pane.results = []*result{pane.result}
+		// What the user wrote while it was read stays.
+		case pane.editor.Buffer.String() == "":
+			pane.SetText(ddl)
+			return
+		}
+		// The tab does not hold the routine, so the next click opens one that tries again.
+		tb.table = ""
+	})
 }
 
 func (a *App) diagramTab(conn, schema string) *tab {

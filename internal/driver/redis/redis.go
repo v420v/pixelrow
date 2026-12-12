@@ -334,6 +334,12 @@ func (c *conn) Diagram(context.Context, string) (*driver.SchemaDiagram, error) {
 
 func (c *conn) Catalog(context.Context, string) ([]driver.CatalogTable, error) { return nil, nil }
 
+func (c *conn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
+
+func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string, error) {
+	return "", fmt.Errorf("the app lists no functions of Redis, so %q is none", r.Name)
+}
+
 func (c *conn) Exec(context.Context, string, ...driver.Value) (int64, error) {
 	return 0, errors.New("the keys of Redis are changed with its commands, such as SET and HSET, not in the grid")
 }

@@ -51,6 +51,7 @@ If the file has an error, the sidebar shows what is wrong, with the line number 
 Click a connection to connect. PixelRow connects only to the connections you open. It never connects on its own.
 
 Under a connection are its schemas, and under a schema its tables and views.
+A schema that has functions or procedures lists them after its tables, in a folder named **Routines**.
 The dot at the end of a connection's row shows its state: not connected, connecting, connected, or failed to connect.
 
 Right-click an item in the tree for more:
@@ -60,15 +61,27 @@ Right-click an item in the tree for more:
 | A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
+| A function or a procedure | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
 
 **Refresh** reloads the connection's schemas and tables, for when something else has changed them.
 
+### Functions and procedures
+
+Click a function or a procedure to open it in a query tab, which holds the statement that creates it, as the database writes it.
+The tab is an ordinary query tab, so you can edit and copy the text. Clicking the function again returns to that tab.
+
+- Functions that share a name are told apart by their arguments, where the database allows more than one.
+- For PostgreSQL and CockroachDB, the app leaves out the server's built-in functions, the functions that an extension installed, and aggregates.
+- MySQL and MariaDB list a routine to a user they do not show its body to. The tab then says so, and which privilege shows it.
+- If the routines of a schema cannot be read, the folder says why, and the tables are listed as usual.
+- TiDB, SQLite, and Redis have none to list.
+
 ## Search
 
-The field at the top of the sidebar searches connections, databases, and tables. It matches any part of a name and ignores case.
-Tables are searched only in open connections, since the app does not connect to the others just to search.
+The field at the top of the sidebar searches connections, databases, tables, functions, and procedures. It matches any part of a name and ignores case.
+Tables, functions, and procedures are searched only in open connections, since the app does not connect to the others just to search.
 
 ## Tell connections apart
 

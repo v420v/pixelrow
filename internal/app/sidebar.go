@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -31,6 +33,8 @@ type browser struct {
 // treeActions is what the items of one connection do.
 type treeActions struct {
 	openTable func(schema, table string)
+	// read reads how r is created off the UI thread, and hands it to done on it.
+	openRoutine func(schema string, r driver.Routine, read func(done func(ddl string, err error)))
 	// dump asks to dump table of schema, or the whole schema when table is "". It is nil where no program dumps the database.
 	dump    func(schema, table string)
 	diagram func(schema string)
@@ -39,12 +43,16 @@ type treeActions struct {
 }
 
 type schemaNode struct {
-	name    string
-	open    bool
-	loading bool
-	loaded  bool
-	err     error
-	tables  []driver.Table
+	name         string
+	open         bool
+	loading      bool
+	loaded       bool
+	err          error
+	tables       []driver.Table
+	routines     []driver.Routine
+	routinesOpen bool
+	// routinesErr is why the routines could not be read, which leaves the tables to show.
+	routinesErr error
 }
 
 // items builds the tree items of the schemas, inside the item of their connection.
@@ -93,7 +101,7 @@ func (n *schemaNode) found(query string) bool {
 			return true
 		}
 	}
-	return false
+	return slices.ContainsFunc(n.routines, func(r driver.Routine) bool { return hasText(r.Name, query) })
 }
 
 func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
@@ -158,6 +166,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				actions.openTable(n.name, table.Name)
 			}
 		}
+		b.routineItems(c, n, selected, prefix, query, actions)
 	}).Label(n.name)
 	chosenLook(c, schema, false)
 	schema.Children(func() {
@@ -178,6 +187,65 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 	// A click on the name opens the schema, not only its arrow.
 	if schema.Clicked() && !searching {
 		n.open = !n.open
+	}
+}
+
+func (b *browser) routineItems(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// A schema without any has no folder, unless it is there to say why they could not be read.
+	failed := n.routinesErr != nil && query == ""
+	if !failed && !slices.ContainsFunc(n.routines, func(r driver.Routine) bool { return hasText(r.Name, query) }) {
+		return
+	}
+	open, searching := &n.routinesOpen, query != ""
+	if searching {
+		open = new(true)
+	}
+	folder := ui.TreeItem(c, "", open, func() {
+		if failed {
+			ui.Text(c, errorText(n.routinesErr)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+		}
+		for _, r := range n.routines {
+			if !hasText(r.Name, query) {
+				continue
+			}
+			// No table has a name with this byte, so the key cannot be that of a table.
+			key := prefix + "\x00" + n.name + "\x00\x00" + routineKey(r)
+			label := r.Name
+			if r.Args != "" {
+				label += "(" + r.Args + ")"
+			}
+			item := ui.TreeItem(c, "", nil, nil).Label(label).Tooltip(locales.SidebarFunction())
+			if r.Kind == driver.KindProcedure {
+				item.Tooltip(locales.SidebarProcedure())
+			}
+			chosenLook(c, item, *selected == key)
+			item.Children(func() {
+				treeIcon(c, iconRoutine, t.TextMuted)
+				ui.Text(c, r.Name).SingleLine().Shrink(0)
+				if r.Args != "" {
+					ui.Text(c, "("+r.Args+")").SingleLine().TextColor(t.TextMuted)
+				}
+			})
+			open := item.Clicked()
+			item.ContextMenu(func(m *ui.Menu) {
+				if m.Item(locales.SidebarOpen()).Chosen() {
+					open = true
+				}
+			})
+			if open {
+				*selected = key
+				actions.openRoutine(n.name, r, func(done func(ddl string, err error)) { b.definition(n.name, r, done) })
+			}
+		}
+	}).Label(locales.SidebarRoutines())
+	chosenLook(c, folder, false)
+	folder.Children(func() {
+		treeIcon(c, iconFolder, t.TextMuted)
+		ui.Text(c, locales.SidebarRoutines()).SingleLine()
+	})
+	if folder.Clicked() && !searching {
+		n.routinesOpen = !n.routinesOpen
 	}
 }
 
@@ -227,13 +295,36 @@ func (b *browser) loadTables(n *schemaNode) {
 	n.loading = true
 	go func() {
 		var tables []driver.Table
+		var routines []driver.Routine
+		var routinesErr error
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
-			tables, err = conn.Tables(ctx, n.name)
-			return err
+			if tables, err = conn.Tables(ctx, n.name); err != nil {
+				return err
+			}
+			// A server that lists its tables and not its routines, as one too old for the query, still shows its tables.
+			routines, routinesErr = conn.Routines(ctx, n.name)
+			return nil
 		})
 		b.update(func() {
-			n.loading, n.loaded, n.err, n.tables = false, err == nil, err, tables
+			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 		})
+	}()
+}
+
+// routineKey tells r from the other routines of its schema, of which a function and a procedure can have one name.
+func routineKey(r driver.Routine) string {
+	return strconv.Itoa(int(r.Kind)) + "\x00" + r.Name + "\x00" + r.Args
+}
+
+// done is called on the UI thread.
+func (b *browser) definition(schema string, r driver.Routine, done func(ddl string, err error)) {
+	go func() {
+		var ddl string
+		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			ddl, err = conn.Definition(ctx, schema, r)
+			return err
+		})
+		b.update(func() { done(ddl, err) })
 	}()
 }
 

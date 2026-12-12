@@ -485,4 +485,18 @@ SELECT
     jsonb_build_object('ip', '203.0.113.' || (n % 255), 'ok', n % 17 <> 0)
 FROM generate_series(1, 8000) AS n;
 
+-- Functions and a procedure, with two functions of one name.
+CREATE FUNCTION showcase.discounted(price numeric, percent showcase.percentage) RETURNS numeric
+LANGUAGE sql IMMUTABLE AS $$ SELECT round(price * (100 - percent) / 100, 2) $$;
+
+CREATE FUNCTION showcase.discounted(price numeric) RETURNS numeric
+LANGUAGE sql IMMUTABLE AS $$ SELECT showcase.discounted(price, 10) $$;
+
+CREATE PROCEDURE showcase.forget_events(before timestamptz)
+LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM audit.events WHERE occurred_at < before;
+END
+$$;
+
 ANALYZE;

@@ -1064,16 +1064,60 @@ func (msgs Messages) SidebarMaterializedView() string {
 	return Catalog.Format(msgs.locale, "sidebarMaterializedView", nil)
 }
 
+// SidebarRoutines says "Routines"
+// in the language the app shows.
+//
+// The folder of the functions and procedures of a schema, after its tables.
+func SidebarRoutines() string { return In(i18n.Locale()).SidebarRoutines() }
+
+// SidebarRoutines says "Routines"
+// in the language of msgs.
+//
+// The folder of the functions and procedures of a schema, after its tables.
+func (msgs Messages) SidebarRoutines() string {
+	return Catalog.Format(msgs.locale, "sidebarRoutines", nil)
+}
+
+// SidebarFunction says "Function"
+// in the language the app shows.
+//
+// The tooltip of a function in the tree.
+func SidebarFunction() string { return In(i18n.Locale()).SidebarFunction() }
+
+// SidebarFunction says "Function"
+// in the language of msgs.
+//
+// The tooltip of a function in the tree.
+func (msgs Messages) SidebarFunction() string {
+	return Catalog.Format(msgs.locale, "sidebarFunction", nil)
+}
+
+// SidebarProcedure says "Procedure"
+// in the language the app shows.
+//
+// The tooltip of a procedure in the tree.
+func SidebarProcedure() string { return In(i18n.Locale()).SidebarProcedure() }
+
+// SidebarProcedure says "Procedure"
+// in the language of msgs.
+//
+// The tooltip of a procedure in the tree.
+func (msgs Messages) SidebarProcedure() string {
+	return Catalog.Format(msgs.locale, "sidebarProcedure", nil)
+}
+
 // SidebarOpen says "Open"
 // in the language the app shows.
 //
-// In the menu of a table: opens its rows in a tab.
+// In the menu of a table, which opens its rows in a tab, and of a function
+// or a procedure, which opens how it is created.
 func SidebarOpen() string { return In(i18n.Locale()).SidebarOpen() }
 
 // SidebarOpen says "Open"
 // in the language of msgs.
 //
-// In the menu of a table: opens its rows in a tab.
+// In the menu of a table, which opens its rows in a tab, and of a function
+// or a procedure, which opens how it is created.
 func (msgs Messages) SidebarOpen() string {
 	return Catalog.Format(msgs.locale, "sidebarOpen", nil)
 }

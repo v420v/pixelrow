@@ -36,6 +36,8 @@ type connections struct {
 	// onDump is called to dump table of schema, or the whole schema when table is "".
 	onDump    func(conn, schema, table string)
 	onDiagram func(conn, schema string)
+	// onRoutine is called to open r of schema, as treeActions.openRoutine is.
+	onRoutine func(conn, schema string, r driver.Routine, read func(done func(ddl string, err error)))
 	// onRefresh is called when the user asks to read a connection's tables again.
 	onRefresh func(conn string)
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
@@ -433,6 +435,10 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 				openTable: func(schema, table string) {
 					s.selected = name
 					s.onTable(name, schema, table)
+				},
+				openRoutine: func(schema string, r driver.Routine, read func(done func(ddl string, err error))) {
+					s.selected = name
+					s.onRoutine(name, schema, r, read)
 				},
 				dump:    s.dumpIn(n),
 				diagram: func(schema string) { s.onDiagram(name, schema) },
