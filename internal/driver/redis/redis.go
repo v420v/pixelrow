@@ -31,14 +31,16 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 	if cfg.Host == "" {
 		return nil, errors.New("a Redis connection needs host, the server of its database")
 	}
+	// Redis has nothing that holds a connection to reading, and a promise the server does not keep is not made.
+	if cfg.ReadOnly {
+		return nil, errors.New("a Redis connection cannot be read-only: take readonly off, and connect as a user that may only read")
+	}
 	port := cfg.Port
 	if port == 0 {
 		port = Driver{}.DefaultPort()
 	}
 	c := &conn{
-		ep:       endpoint{address: net.JoinHostPort(cfg.Host, strconv.Itoa(port)), user: cfg.User, password: cfg.Password},
-		readOnly: cfg.ReadOnly,
-		refused:  map[string]string{},
+		ep: endpoint{address: net.JoinHostPort(cfg.Host, strconv.Itoa(port)), user: cfg.User, password: cfg.Password},
 	}
 	if cfg.Database != "" {
 		db, err := strconv.Atoi(cfg.Database)
@@ -109,14 +111,11 @@ func comment(line string) bool {
 }
 
 type conn struct {
-	ep       endpoint
-	readOnly bool
+	ep endpoint
 	// c is nil after the connection was lost, or given up on to cancel a command, until the next command opens one.
 	c *client
 	// db is the database commands run in, which a new connection is put back to.
 	db int
-	// refused holds, for a read-only connection, why each command asked about so far is refused, or "" when it is not.
-	refused map[string]string
 }
 
 func (c *conn) client(ctx context.Context) (*client, error) {
@@ -491,11 +490,6 @@ func (r *results) NextResultSet() bool {
 		r.cols, r.scan = keyColumns, &keyScan{c: r.c, pattern: show.pattern, cursor: "0"}
 		return true
 	}
-	if r.c.readOnly {
-		if r.err = r.c.refuse(r.ctx, args); r.err != nil {
-			return false
-		}
-	}
 	reply, err := r.c.do(r.ctx, args...)
 	if err != nil {
 		r.err = err
@@ -710,65 +704,6 @@ func writeJSON(b *strings.Builder, reply any) {
 func writeString(b *strings.Builder, s string) {
 	quoted, _ := json.Marshal(s)
 	b.Write(quoted)
-}
-
-// readingWords are the subcommands that only look, among those of the commands that manage the server.
-var readingWords = []string{
-	"get", "list", "info", "help", "docs", "count", "getkeys", "getuser", "users", "whoami", "cat", "log",
-	"len", "latest", "history", "doctor", "stats", "usage", "slots", "shards", "nodes", "myid", "id", "getname", "trackinginfo",
-}
-
-// refuse returns why a read-only connection does not run the command, or nil when it only reads.
-// The server is asked what the command does, so that commands this program has never heard of are judged too.
-func (c *conn) refuse(ctx context.Context, args []string) error {
-	name := strings.ToLower(args[0])
-	asked := []string{name}
-	// What a command with subcommands does depends on which, as CONFIG GET reads and CONFIG SET does not.
-	if len(args) > 1 {
-		asked = []string{name + "|" + strings.ToLower(args[1]), name}
-	}
-	reason, known := c.refused[asked[0]]
-	if !known {
-		reason = "is not a command the server knows, so it is not run on a read-only connection"
-		for _, ask := range asked {
-			reply, err := c.do(ctx, "COMMAND", "INFO", ask)
-			if err != nil {
-				return err
-			}
-			list, _ := reply.([]any)
-			if len(list) != 1 {
-				continue
-			}
-			info, _ := list[0].([]any)
-			if len(info) < 3 {
-				continue
-			}
-			reason = ""
-			flags, _ := info[2].([]any)
-			for _, flag := range flags {
-				switch text(flag).Text {
-				case "write":
-					reason = "writes, and the connection is read-only"
-				case "admin":
-					// The server calls CONFIG GET as much a matter of managing it as CONFIG SET, so the word after tells them apart.
-					if len(args) < 2 || !slices.Contains(readingWords, strings.ToLower(args[1])) {
-						reason = "manages the server, and the connection is read-only"
-					}
-				}
-			}
-			break
-		}
-		// A script can do anything, whatever the command that runs it says of itself.
-		switch name {
-		case "eval", "evalsha", "fcall", "script", "function":
-			reason = "runs a script, which can write, and the connection is read-only"
-		}
-		c.refused[asked[0]] = reason
-	}
-	if reason == "" {
-		return nil
-	}
-	return fmt.Errorf("%s %s", strings.ToUpper(args[0]), reason)
 }
 
 // Scanning reports whether the rows being read are keys, which are scanned with several commands for each.

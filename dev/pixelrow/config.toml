@@ -5,7 +5,7 @@
 #
 # The passwords here are those of the containers, which listen on this machine only.
 #
-# The connections are in the spaces Shop and Content, but for ledger and notes, which name none.
+# The connections are in the spaces Shop and Content, but for rides, ledger and notes, which name none.
 # Shop has a color and Content a gradient.
 
 [connections.shop]
@@ -54,6 +54,16 @@ user = "root"
 password = "mariadb"
 database = "helpdesk"
 color = "#7c3aed"
+
+# The trips of a ride service, with what TiDB has and MySQL has not.
+# The server asks nobody for a password, and keeps no snapshot to dump from.
+[connections.rides]
+kind = "tidb"
+host = "127.0.0.1"
+port = 54000
+user = "root"
+database = "rides"
+color = "#dc150b"
 
 # The books of a payments company, with what CockroachDB has and PostgreSQL has not.
 # The server asks nobody for a password, and does not encrypt.

@@ -26,6 +26,8 @@
   &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mariadb-dark.svg"><img src="docs/logos/mariadb.svg" alt="MariaDB" title="MariaDB" width="28" height="28"></picture>
   &nbsp;&nbsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/tidb-dark.svg"><img src="docs/logos/tidb.svg" alt="TiDB" title="TiDB" width="28" height="28"></picture>
+  &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/cockroach-dark.svg"><img src="docs/logos/cockroach.svg" alt="CockroachDB" title="CockroachDB" width="28" height="28"></picture>
   &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/sqlite-dark.svg"><img src="docs/logos/sqlite.svg" alt="SQLite" title="SQLite" width="28" height="28"></picture>
@@ -47,7 +49,7 @@
 
 - **スペース**: プロジェクトごとに接続とタブをまとめて管理できます。サイドバーをスワイプしてプロジェクトを切り替えると、接続とタブも一緒に切り替わります。
 - **読み取り専用**: `readonly = true` が設定された接続では、書き込み操作を拒否します。意図しないデータの変更を防ぎます。
-- **対応データベース**: PostgreSQL、MySQL、MariaDB、CockroachDB、SQLite、Redis
+- **対応データベース**: PostgreSQL、MySQL、MariaDB、TiDB、CockroachDB、SQLite、Redis
 
 <p align="center">
   <img src="docs/spaces.png" alt="サイドバーがスペース Storefront からスペース Support へ滑って戻り、タブと色も一緒に変わる" width="900">
@@ -70,7 +72,7 @@ go tool mygo build    # build/ にアプリをビルド
 
 ```toml
 [connections.local]
-kind = "postgres"       # または "mysql"、"mariadb"、"cockroach"、"sqlite"、"redis"。省略時は postgres
+kind = "postgres"       # または "mysql"、"mariadb"、"tidb"、"cockroach"、"sqlite"、"redis"。省略時は postgres
 host = "127.0.0.1"
 port = 5432
 user = "postgres"
@@ -89,7 +91,7 @@ TODO
 
 Issue やプルリクエストを歓迎します。
 
-PostgreSQL、MySQL、MariaDB、CockroachDB、SQLite、Redis のロゴは各権利者の商標であり、データベースの種類を識別する目的で使用しています。詳しくは [internal/app/logos](internal/app/logos/README.md) を参照してください。
+PostgreSQL、MySQL、MariaDB、TiDB、CockroachDB、SQLite、Redis のロゴは各権利者の商標であり、データベースの種類を識別する目的で使用しています。詳しくは [internal/app/logos](internal/app/logos/README.md) を参照してください。
 
 ## ライセンス
 

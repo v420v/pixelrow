@@ -58,8 +58,10 @@ func main() {
 			"cockroach": postgres.Driver{Port: 26257, NullsFirst: true},
 			"mysql":     mysql.Driver{},
 			"mariadb":   mysql.Driver{},
-			"redis":     redis.Driver{},
-			"sqlite":    sqlite.Driver{},
+			// TiDB speaks MySQL's protocol, on a port of its own.
+			"tidb":   mysql.Driver{Port: 4000},
+			"redis":  redis.Driver{},
+			"sqlite": sqlite.Driver{},
 		}
 		a := app.New(app.Options{
 			Drivers:    drivers,

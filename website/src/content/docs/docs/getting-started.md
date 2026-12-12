@@ -26,7 +26,7 @@ Click **Open Config File** above the sidebar to open it in your editor, and add 
 
 ```toml
 [connections.local]
-kind = "postgres"       # or "mysql", "mariadb", "cockroach", "sqlite" or "redis"
+kind = "postgres"       # or "mysql", "mariadb", "tidb", "cockroach", "sqlite" or "redis"
 host = "127.0.0.1"
 port = 5432
 user = "postgres"

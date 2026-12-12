@@ -36,6 +36,7 @@ type Client struct {
 var Clients = map[string]*Client{
 	"mysql":    {Name: "mysql", PerSchema: true, command: mysqlClient},
 	"mariadb":  {Name: "mariadb", PerSchema: true, command: mariadbClient},
+	"tidb":     {Name: "mysql", PerSchema: true, command: tidbClient},
 	"postgres": {Name: "psql", SingleTransaction: true, command: psql},
 	// CockroachDB commits before a statement that changes the schema, so one transaction would not undo a file.
 	"cockroach": {Name: "psql", command: cockroachClient},
@@ -49,12 +50,27 @@ func mariadbClient(o RunOptions) (args, env []string) {
 	return mysqlClientArgs(o, mariadbTLS(o.Target))
 }
 
-func mysqlClientArgs(o RunOptions, tls []string) (args, env []string) {
+func tidbClient(o RunOptions) (args, env []string) {
+	o.Target = tidbTarget(o.Target)
+	// A dump writes out the values of the AUTO_RANDOM keys, which TiDB takes only from a session that asks to give them.
+	return mysqlClientArgs(o, append(mysqlTLS(o.Target), "--init-command=SET SESSION allow_auto_random_explicit_insert = ON"))
+}
+
+// tidbTarget is t with the port of TiDB, where mysql and mysqldump would go to MySQL's when told none.
+func tidbTarget(t Target) Target {
+	if t.Port == 0 {
+		t.Port = 4000
+	}
+	return t
+}
+
+// own are the options only one of the programs has, or only one of the databases needs.
+func mysqlClientArgs(o RunOptions, own []string) (args, env []string) {
 	args = []string{"--host=" + o.Host, "--user=" + o.User, "--default-character-set=utf8mb4"}
 	if o.Port != 0 {
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
 	}
-	args = append(args, tls...)
+	args = append(args, own...)
 	if o.KeepGoing {
 		args = append(args, "--force")
 	}

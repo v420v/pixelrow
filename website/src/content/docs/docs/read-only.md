@@ -30,9 +30,16 @@ Reading is unaffected: queries, exports, dumps, and diagrams work as they do on 
 | PostgreSQL, CockroachDB | Every transaction in the session is read-only by default |
 | MySQL, MariaDB | The session's transactions are set to read-only |
 | SQLite | The file is opened read-only |
-| Redis | Commands that write, manage the server, or run a script are not sent, and neither are commands the server does not recognize |
 
 :::note
 This guards against accidents, such as an `UPDATE` run in the wrong tab.
 If nothing must ever be written, also connect as a database user without write privileges.
 :::
+
+## Redis and TiDB
+
+A connection to Redis or TiDB cannot be read-only.
+Neither has a setting that keeps one connection from writing, so the app could only guess which commands write, and it does not promise what the database does not enforce.
+
+With `readonly = true`, such a connection does not open, and the app tells you why.
+To keep the app from writing to one, connect as a database user that may only read.

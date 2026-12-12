@@ -48,7 +48,7 @@ How the code itself is written, its names, comments, errors, goroutines and test
 cmd/pixelrow      main: wires the drivers, the dialogs and the window to app.New
 internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file, and reads and writes connections.toml
-internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
+internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB and TiDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh, and the credential stores (security on macOS, advapi32 on Windows)
 internal/rules    the rules of this file that a program can check, as tests of the repository itself
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
@@ -92,6 +92,6 @@ Dumps and SQL files go through the databases' own programs, and SSH tunnels thro
 
 ### Safety
 
-- A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, but the external programs do not know of it, so anything that runs one has to check `ReadOnly` itself.
+- A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, and a driver whose database cannot hold a session to reading, as Redis and TiDB cannot, refuses to open one, but the external programs do not know of it, so anything that runs one has to check `ReadOnly` itself.
 - `config.toml` is read only with permissions 0600 when it holds a password or passphrase, and `connections.toml` always.
 - Only the user opening a connection connects to it. Nothing else the app does on its own may.

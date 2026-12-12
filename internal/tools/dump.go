@@ -53,13 +53,17 @@ type Dumper struct {
 	NoDrop bool
 	// command returns the arguments and the environment for o. The password goes in the environment, never in the arguments, which other users of the machine can list.
 	command func(o DumpOptions) (args, env []string)
+	// explain, if not nil, returns what the tool said of a failure with what to do about it, where its words alone do not tell.
+	explain func(msg string) string
 }
 
 // Dumpers maps a connection's kind to the program that dumps it.
 var Dumpers = map[string]*Dumper{
 	"mysql": {Name: "mysqldump", Extras: mysqlExtras, command: mysqldump},
 	// MySQL's mysqldump asks a MariaDB server for tables it does not have, so MariaDB is dumped with its own.
-	"mariadb":  {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
+	"mariadb": {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
+	// TiDB has no routines, events or triggers to dump, and reads its tables at one moment its own way.
+	"tidb":     {Name: "mysqldump", Extras: tidbExtras, command: tidbDump, explain: tidbExplain},
 	"postgres": {Name: "pg_dump", Extras: pgExtras, command: pgDump},
 	// CockroachDB answers pg_dump as PostgreSQL would once asked to, and names the version of PostgreSQL that pg_dump must be at least.
 	// What pg_dump writes to drop a table takes its constraints off first, which CockroachDB refuses of a table whose schema is locked, as its tables are made.
@@ -75,19 +79,50 @@ var mysqlExtras = []Extra{
 func mysqldump(o DumpOptions) (args, env []string) {
 	// Since mysqldump 8.0.32, it reads the GTIDs of a server that has them under FLUSH TABLES WITH READ LOCK, which RDS refuses to every user.
 	// So the dump holds no GTID_PURGED, and cannot seed a GTID replica.
-	return mysqlDumpArgs(o, append([]string{"--set-gtid-purged=OFF"}, mysqlTLS(o.Target)...))
+	return mysqlDumpArgs(o, oneTransaction, append([]string{"--set-gtid-purged=OFF"}, mysqlTLS(o.Target)...))
 }
 
-func mariadbDump(o DumpOptions) (args, env []string) { return mysqlDumpArgs(o, mariadbTLS(o.Target)) }
+func mariadbDump(o DumpOptions) (args, env []string) {
+	return mysqlDumpArgs(o, oneTransaction, mariadbTLS(o.Target))
+}
 
-// mysqlDumpArgs is what mysqldump and mariadb-dump share, which is all but own, the options only one of the two has.
-func mysqlDumpArgs(o DumpOptions, own []string) (args, env []string) {
-	args = []string{
-		"--host=" + o.Host, "--user=" + o.User,
-		// One transaction gives a consistent copy of InnoDB tables without locking them.
-		"--single-transaction",
-		"--default-character-set=utf8mb4",
+// oneTransaction gives a consistent copy of InnoDB tables without locking them.
+var oneTransaction = []string{"--single-transaction"}
+
+var tidbExtras = []Extra{
+	{Key: "snapshot", Label: "Read every table as it was when the dump started", Default: true},
+}
+
+// tidbDump reads the tables without the transaction of --single-transaction: TiDB ends it at the UNLOCK TABLES mysqldump sends next, and then fails the dump for the savepoint that went with it.
+// What holds the tables to one state is the session itself, set to read the moment the dump starts, to the second.
+// A cluster keeps what a moment saw for its tidb_gc_life_time, ten minutes unless set, and a server without TiKV keeps none, so the snapshot can be turned off.
+func tidbDump(o DumpOptions) (args, env []string) {
+	o.Target = tidbTarget(o.Target)
+	read := []string{"--skip-lock-tables"}
+	if o.Extras["snapshot"] {
+		read = append(read, "--init-command=SET SESSION tidb_snapshot = NOW()")
 	}
+	return mysqlDumpArgs(o, read, mysqlTLS(o.Target))
+}
+
+// tidbExplain tells of a dump that failed for its snapshot that it can be taken without one.
+func tidbExplain(msg string) string {
+	without := "turn off \"" + tidbExtras[0].Label + "\" to dump without one"
+	switch {
+	case strings.Contains(msg, "tikv_gc_safe_point"):
+		return msg + ": this server keeps no snapshot to read, so " + without
+	case strings.Contains(msg, "GC life time"), strings.Contains(msg, "GC safe point"):
+		return msg + ": the dump took longer than the cluster keeps a snapshot, so raise its tidb_gc_life_time or " + without
+	case strings.Contains(msg, "unknown variable 'init-command"):
+		return msg + ": this mysqldump cannot ask for a snapshot, so use a newer one or " + without
+	}
+	return msg
+}
+
+// mysqlDumpArgs is what mysqldump and mariadb-dump share. read is how the tables are kept to one state while they are read, and own the options only one of the programs has.
+func mysqlDumpArgs(o DumpOptions, read, own []string) (args, env []string) {
+	args = append([]string{"--host=" + o.Host, "--user=" + o.User}, read...)
+	args = append(args, "--default-character-set=utf8mb4")
 	if o.Port != 0 {
 		// A port only counts over TCP, and "localhost" alone means the socket file.
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
@@ -207,6 +242,9 @@ func (t *Dumper) run(ctx context.Context, program string, out io.Writer, o DumpO
 	if err != nil {
 		// What the tool printed says why, where the exit status only says that it failed.
 		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			if t.explain != nil {
+				msg = t.explain(msg)
+			}
 			return counter.n.Load(), errors.New(msg)
 		}
 		return counter.n.Load(), fmt.Errorf("%s: %w", t.Name, err)

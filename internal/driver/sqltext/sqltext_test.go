@@ -250,6 +250,80 @@ func TestStatements(t *testing.T) {
 
 }
 
+func TestWords(t *testing.T) {
+	tests := []struct {
+		name    string
+		dialect Dialect
+		sql     string
+		want    []string
+	}{
+		{
+			name: "gives the words of a statement in upper case",
+			sql:  "select id from Trips",
+			want: []string{"SELECT", "ID", "FROM", "TRIPS"},
+		},
+		{
+			name: "gives each parenthesis as a word of its own",
+			sql:  "WITH a AS (SELECT 1) SELECT * FROM a",
+			want: []string{"WITH", "A", "AS", "(", "SELECT", "1", ")", "SELECT", "FROM", "A"},
+		},
+		{
+			name: "leaves out what a string holds",
+			sql:  "SELECT 'DELETE (x', \"UPDATE\"",
+			want: []string{"SELECT"},
+		},
+		{
+			name: "leaves out a quoted name",
+			sql:  "SELECT `delete` FROM t",
+			want: []string{"SELECT", "FROM", "T"},
+		},
+		{
+			name: "leaves out a comment to the end of the line",
+			sql:  "SELECT 1 -- DELETE\nFROM t",
+			want: []string{"SELECT", "1", "FROM", "T"},
+		},
+		{
+			name: "leaves out a comment between its marks",
+			sql:  "SELECT /* DELETE */ 1",
+			want: []string{"SELECT", "1"},
+		},
+		{
+			name:    "leaves out a comment that starts with a hash where the dialect has them",
+			dialect: MySQL,
+			sql:     "# DELETE\nSELECT 1",
+			want:    []string{"SELECT", "1"},
+		},
+		{
+			name:    "follows a backslash in a string where the dialect has them",
+			dialect: MySQL,
+			sql:     `SELECT 'it\'s DELETE' FROM t`,
+			want:    []string{"SELECT", "FROM", "T"},
+		},
+		{
+			name:    "leaves out what a dollar-quoted string holds",
+			dialect: PostgreSQL,
+			sql:     "SELECT $$ DELETE $$ FROM t",
+			want:    []string{"SELECT", "FROM", "T"},
+		},
+		{
+			name: "splits the name of a variable at its dots and signs",
+			sql:  "SET @@global.sql_mode = ''",
+			want: []string{"SET", "GLOBAL", "SQL_MODE"},
+		},
+		{
+			name: "gives no word of a text without one",
+			sql:  " ; -- nothing",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.dialect.Words(tt.sql); !slices.Equal(got, tt.want) {
+				t.Errorf("Words(%q) = %q, want %q", tt.sql, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestQueryOfATable(t *testing.T) {
 	quote := func(name string) string { return `"` + name + `"` }
 	tests := []struct {

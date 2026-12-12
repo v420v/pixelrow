@@ -9,7 +9,7 @@ Swipe the sidebar to move between projects, and the connections, tabs, and color
 
 ![PixelRow running a SQL query against a PostgreSQL database](../../../../public/shots/query.png)
 
-It connects to PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis.
+It connects to PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB, SQLite, and Redis.
 
 ## Where to start
 
