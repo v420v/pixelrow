@@ -925,3 +925,14 @@ func TestStatements(t *testing.T) {
 		})
 	}
 }
+
+// Redis has nothing that keeps a connection from writing, so the app does not call a connection to it read-only.
+func TestReadOnly(t *testing.T) {
+	t.Run("refuses to open a read-only connection, and says to connect as a user that may only read", func(t *testing.T) {
+		_, err := Driver{}.Open(t.Context(), driver.Config{Host: "127.0.0.1", ReadOnly: true})
+		const want = "a Redis connection cannot be read-only: take readonly off, and connect as a user that may only read"
+		if err == nil || err.Error() != want {
+			t.Errorf("got %v want %s", err, want)
+		}
+	})
+}

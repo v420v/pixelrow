@@ -28,6 +28,7 @@ body:
         - PostgreSQL
         - MySQL
         - MariaDB
+        - TiDB
         - CockroachDB
         - SQLite
         - Redis

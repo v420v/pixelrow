@@ -111,6 +111,109 @@ func TestDumping(t *testing.T) {
 		}
 	})
 
+	t.Run("with mysqldump on tidb", func(t *testing.T) {
+		const snapshot = "--init-command=SET SESSION tidb_snapshot = NOW()"
+		tests := []struct {
+			name string
+			// port is 0 when the connection names none.
+			port    int
+			options map[string]string
+			drop    bool
+			extras  map[string]bool
+			tables  []string
+			want    []string
+		}{
+			{
+				name:   "reads every table as of the moment it starts, in no transaction, which TiDB would end",
+				extras: map[string]bool{"snapshot": true},
+				want:   []string{"--host=db", "--user=root", "--skip-lock-tables", snapshot, "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+			},
+			{
+				name: "reads the tables as they are when asked for no snapshot",
+				want: []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+			},
+			{
+				name: "connects to the port named",
+				port: 4001,
+				want: []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+			},
+			{
+				name:    "encrypts as the connection asks",
+				options: map[string]string{"tls": "true"},
+				want:    []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--ssl-mode=VERIFY_IDENTITY", "--skip-add-drop-table", "--skip-triggers", "rides"},
+			},
+			{
+				name:   "drops each table first and dumps the tables named when asked to",
+				drop:   true,
+				tables: []string{"trips"},
+				want:   []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-triggers", "rides", "trips"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				args, env := tidbDump(DumpOptions{
+					Target: Target{Host: "db", Port: tt.port, User: "root", Password: "pw", Options: tt.options},
+					Schema: "rides",
+					Drop:   tt.drop,
+					Extras: tt.extras,
+					Tables: tt.tables,
+				})
+				if !slices.Equal(args, tt.want) {
+					t.Errorf("got  %q\nwant %q", args, tt.want)
+				}
+				if !slices.Equal(env, []string{"MYSQL_PWD=pw"}) {
+					t.Errorf("env = %q", env)
+				}
+			})
+		}
+	})
+
+	t.Run("with mysqldump on tidb offers the snapshot, and neither routines nor triggers, which TiDB has not", func(t *testing.T) {
+		var keys []string
+		for _, extra := range Dumpers["tidb"].Extras {
+			keys = append(keys, extra.Key)
+		}
+		if !slices.Equal(keys, []string{"snapshot"}) || !Dumpers["tidb"].Extras[0].Default {
+			t.Errorf("got %+v, want the snapshot alone, on", Dumpers["tidb"].Extras)
+		}
+	})
+
+	t.Run("with mysqldump on tidb, of a failure", func(t *testing.T) {
+		const without = `turn off "Read every table as it was when the dump started" to dump without one`
+		tests := []struct {
+			name string
+			msg  string
+			want string
+		}{
+			{
+				name: "says to dump without a snapshot when the server keeps none",
+				msg:  "mysqldump: Got error: 1105: can not get 'tikv_gc_safe_point' when trying to connect",
+				want: ": this server keeps no snapshot to read, so " + without,
+			},
+			{
+				name: "says to keep snapshots longer when the dump outlived its own",
+				msg:  "mysqldump: Error 9006: GC life time is shorter than transaction duration",
+				want: ": the dump took longer than the cluster keeps a snapshot, so raise its tidb_gc_life_time or " + without,
+			},
+			{
+				name: "says to use a newer mysqldump when this one cannot ask for a snapshot",
+				msg:  "mysqldump: [ERROR] unknown variable 'init-command=SET SESSION tidb_snapshot = NOW()'.",
+				want: ": this mysqldump cannot ask for a snapshot, so use a newer one or " + without,
+			},
+			{
+				name: "passes on any other failure as mysqldump said it",
+				msg:  "mysqldump: Got error: 1045: Access denied for user 'root'@'%'",
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := Dumpers["tidb"].explain(tt.msg); got != tt.msg+tt.want {
+					t.Errorf("got  %q\nwant %q", got, tt.msg+tt.want)
+				}
+			})
+		}
+	})
+
 	t.Run("with pg_dump", func(t *testing.T) {
 		target := Target{Host: "db", User: "me", Password: "pw", Database: "app"}
 		const connect = `--dbname=host='db' user='me' dbname='app'`

@@ -46,9 +46,9 @@ The sidebar lists the connections in file order.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | `"postgres"`, `"mysql"`, `"mariadb"`, `"cockroach"`, `"sqlite"`, or `"redis"`. Defaults to `"postgres"` |
+| `kind` | string | `"postgres"`, `"mysql"`, `"mariadb"`, `"tidb"`, `"cockroach"`, `"sqlite"`, or `"redis"`. Defaults to `"postgres"` |
 | `host` | string | The database server |
-| `port` | number | Defaults to the standard port for the kind: 5432, 3306, 26257, or 6379 |
+| `port` | number | Defaults to the standard port for the kind: 5432, 3306, 4000, 26257, or 6379 |
 | `user` | string | The user to connect as |
 | `password` | string | That user's password |
 | `database` | string | The database to connect to. For Redis, a database number, such as `"0"` |

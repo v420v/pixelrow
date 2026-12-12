@@ -95,6 +95,46 @@ func dollarQuote(sql string, i int) (end int, quote bool) {
 
 func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
 
+// skip returns where what opens at i ends when it is a comment, a string, a quoted name or a parameter with parentheses, and i when it is none of them.
+// What is left open runs to the end of sql. code is set for all of them but a comment, which is no part of a statement.
+func (d Dialect) skip(sql string, i int) (next int, code bool) {
+	c := sql[i]
+	closer, quoted := d.quote(c)
+	switch {
+	case d.lineComment(sql, i):
+		n := strings.IndexByte(sql[i:], '\n')
+		if n < 0 {
+			return len(sql), false
+		}
+		return i + n, false
+	case c == '/' && strings.HasPrefix(sql[i:], "/*"):
+		n := strings.Index(sql[i+2:], "*/")
+		if n < 0 {
+			return len(sql), false
+		}
+		return i + n + 4, false
+	case d.ParenParameters && parenParameter(sql, i) > 0:
+		return parenParameter(sql, i), true
+	case quoted:
+		n := d.closing(sql, i, closer)
+		if n < 0 {
+			return len(sql), true
+		}
+		return i + n + 2, true
+	case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
+		// $tag$ opens a body that runs to the same tag, semicolons and all.
+		next, quote := dollarQuote(sql, i)
+		switch {
+		case !quote:
+			return i, false
+		case next < 0:
+			return len(sql), true
+		}
+		return next, true
+	}
+	return i, false
+}
+
 // Statements returns where each statement of sql is, without the semicolon that ends it or the space around it.
 //
 // A semicolon ends a statement only outside strings, quoted names, comments and the dollar-quoted bodies of a database that has them.
@@ -111,54 +151,46 @@ func (d Dialect) Statements(sql string) []driver.Span {
 		start, code = at+1, false
 	}
 	for i := 0; i < len(sql); {
-		c := sql[i]
-		closer, quoted := d.quote(c)
-		switch {
-		case d.lineComment(sql, i):
-			n := strings.IndexByte(sql[i:], '\n')
-			if n < 0 {
-				n = len(sql) - i
-			}
-			i += n
-		case c == '/' && strings.HasPrefix(sql[i:], "/*"):
-			n := strings.Index(sql[i+2:], "*/")
-			if n < 0 {
-				i = len(sql)
-				break
-			}
-			i += n + 4
-		case d.ParenParameters && parenParameter(sql, i) > 0:
-			code = true
-			i = parenParameter(sql, i)
-		case quoted:
-			code = true
-			n := d.closing(sql, i, closer)
-			if n < 0 {
-				i = len(sql)
-				break
-			}
-			i += n + 2
-		case d.DollarQuotes && c == '$' && (i == 0 || !isNameByte(sql[i-1])):
-			code = true
-			// $tag$ opens a body that runs to the same tag, semicolons and all.
-			next, quote := dollarQuote(sql, i)
-			switch {
-			case !quote:
-				i++
-			case next < 0:
-				i = len(sql)
-			default:
-				i = next
-			}
-		case c == ';':
+		if next, skipped := d.skip(sql, i); next > i {
+			code = code || skipped
+			i = next
+			continue
+		}
+		if sql[i] == ';' {
 			end(i)
+		} else {
+			code = code || !isSpace(sql[i])
+		}
+		i++
+	}
+	end(len(sql))
+	return out
+}
+
+// Words returns the words of sql, in upper case, and its parentheses, in the order they are written.
+// What a string, a quoted name or a comment holds is left out, so that each word is one the database reads as a word of the statement.
+func (d Dialect) Words(sql string) []string {
+	var out []string
+	for i := 0; i < len(sql); {
+		if next, _ := d.skip(sql, i); next > i {
+			i = next
+			continue
+		}
+		switch c := sql[i]; {
+		case c == '(' || c == ')':
+			out = append(out, string(c))
 			i++
+		case isNameByte(c):
+			j := i
+			for j < len(sql) && isNameByte(sql[j]) {
+				j++
+			}
+			out = append(out, strings.ToUpper(sql[i:j]))
+			i = j
 		default:
-			code = code || !isSpace(c)
 			i++
 		}
 	}
-	end(len(sql))
 	return out
 }
 

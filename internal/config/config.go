@@ -139,7 +139,7 @@ const template = `# Connections of PixelRow.
 # language = "ja"
 
 # [connections.local]
-# kind = "postgres"        # or "mysql", "mariadb", "cockroach", "redis" or "sqlite"
+# kind = "postgres"        # or "mysql", "mariadb", "tidb", "cockroach", "redis" or "sqlite"
 # host = "127.0.0.1"
 # port = 5432
 # user = "postgres"
@@ -186,7 +186,7 @@ const template = `# Connections of PixelRow.
 
 # Anything else the driver takes when it connects goes in options, under the driver's own names.
 # PostgreSQL: its connection parameters (sslmode, sslrootcert, connect_timeout, …) and settings (search_path, statement_timeout, …).
-# MySQL and MariaDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
+# MySQL, MariaDB and TiDB: the parameters of their Go driver (tls, charset, timeout, …), and ssl-ca, ssl-cert and ssl-key for certificate files.
 # SQLite: its PRAGMAs (foreign_keys, busy_timeout, …).
 # Redis: tls ("true", or "skip-verify" to encrypt without checking the certificate).
 # [connections.production.options]

@@ -26,6 +26,8 @@
   &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/mariadb-dark.svg"><img src="docs/logos/mariadb.svg" alt="MariaDB" title="MariaDB" width="28" height="28"></picture>
   &nbsp;&nbsp;
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/tidb-dark.svg"><img src="docs/logos/tidb.svg" alt="TiDB" title="TiDB" width="28" height="28"></picture>
+  &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/cockroach-dark.svg"><img src="docs/logos/cockroach.svg" alt="CockroachDB" title="CockroachDB" width="28" height="28"></picture>
   &nbsp;&nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logos/sqlite-dark.svg"><img src="docs/logos/sqlite.svg" alt="SQLite" title="SQLite" width="28" height="28"></picture>
@@ -47,7 +49,7 @@ Each project has its own "space" containing its connections and tabs. Swipe the 
 
 - **Spaces**: Keep each project's connections and tabs together. Swipe the sidebar to switch between projects, and their connections and tabs switch with it.
 - **Read-only**: Connections marked with `readonly = true` reject write operations, helping prevent accidental data modifications.
-- **Supported databases**: PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis.
+- **Supported databases**: PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB, SQLite, and Redis.
 
 <p align="center">
   <img src="docs/spaces.png" alt="The sidebar slides from the space Storefront to the space Support and back, and the tabs and the colors change with it" width="900">
@@ -70,7 +72,7 @@ Or write one in `~/.config/pixelrow/config.toml`, which PixelRow creates on firs
 
 ```toml
 [connections.local]
-kind = "postgres"       # or "mysql", "mariadb", "cockroach", "sqlite" or "redis"; defaults to postgres
+kind = "postgres"       # or "mysql", "mariadb", "tidb", "cockroach", "sqlite" or "redis"; defaults to postgres
 host = "127.0.0.1"
 port = 5432
 user = "postgres"
@@ -89,7 +91,7 @@ TODO
 
 Issues and pull requests are welcome.
 
-The PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis logos are trademarks of their respective owners and are used solely to identify database types. See [internal/app/logos](internal/app/logos/README.md).
+The PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB, SQLite, and Redis logos are trademarks of their respective owners and are used solely to identify database types. See [internal/app/logos](internal/app/logos/README.md).
 
 ## License
 

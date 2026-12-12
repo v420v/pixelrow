@@ -113,6 +113,27 @@ services:
       - ./dev/db/helpdesk:/seed:ro
     command: ["sh", "/seed/seed.sh"]
 
+  rides:
+    image: pingcap/tidb:v8.5.3
+    ports:
+      - "127.0.0.1:54000:4000"
+    # One server that keeps its rows in memory, with no TiKV behind it, and asks nobody for a password.
+    # It keeps no earlier state of its rows either, so a dump of it has to be taken without its snapshot.
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:10080/status"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  rides-seed:
+    image: mysql:8.4
+    depends_on:
+      rides:
+        condition: service_healthy
+    volumes:
+      - ./dev/db/rides:/seed:ro
+    command: ["sh", "/seed/seed.sh"]
+
   ledger:
     image: cockroachdb/cockroach:v26.4.1
     ports:
@@ -177,6 +198,8 @@ services:
       blog-seed:
         condition: service_completed_successfully
       helpdesk-seed:
+        condition: service_completed_successfully
+      rides-seed:
         condition: service_completed_successfully
       ledger-seed:
         condition: service_completed_successfully

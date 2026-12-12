@@ -1,6 +1,6 @@
 ---
 title: Databases
-description: What differs between PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, and Redis in PixelRow.
+description: What differs between PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB, SQLite, and Redis in PixelRow.
 ---
 
 PixelRow works the same way with every kind of database, wherever the database supports a feature.
@@ -11,6 +11,7 @@ This page lists the differences.
 | PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql` |
 | MySQL | `"mysql"` | 3306 | `mysqldump`, `mysql` |
 | MariaDB | `"mariadb"` | 3306 | `mariadb-dump`, `mariadb` |
+| TiDB | `"tidb"` | 4000 | `mysqldump`, `mysql` |
 | CockroachDB | `"cockroach"` | 26257 | `pg_dump`, `psql` |
 | SQLite | `"sqlite"` | none | `sqlite3` |
 | Redis | `"redis"` | 6379 | not available |
@@ -45,6 +46,24 @@ database = "blog"
 - MariaDB has its own kind because it needs its own dump tool: `mysqldump` asks a MariaDB server for tables that the server does not have.
 - A dump can include triggers, as well as stored procedures, functions, and events.
 - `options` takes `tls`, `charset`, `timeout`, and the other parameters of the Go driver, as well as `ssl-ca`, `ssl-cert`, and `ssl-key` for certificate files.
+
+## TiDB
+
+```toml
+[connections.rides]
+kind = "tidb"
+host = "127.0.0.1"
+user = "root"
+database = "rides"
+```
+
+- The app talks to TiDB the way it talks to MySQL, and dumps and loads it with MySQL's tools. It is tested with TiDB 8.5.
+- The schemas in the tree are the cluster's databases, so you can run a SQL file on one of them from its menu.
+- A sequence is not listed among the tables, since it has no rows to read.
+- `options` takes what a MySQL connection takes, such as `tls` for a cluster that only accepts encrypted connections.
+- A connection to TiDB cannot be [read-only](../read-only/#redis-and-tidb).
+- A dump reads every table as it was when the dump started, from a snapshot: see [Exports, dumps, and SQL files](../files/#tidb).
+- A TiDB cluster needs the kind `tidb`. With `kind = "mysql"`, a dump fails.
 
 ## CockroachDB
 
@@ -111,4 +130,5 @@ Some things work differently:
 - Keys are scanned a page at a time, never all at once, since that would block the server. The scan stops at 1,000 keys, and the app tells you that it stopped.
 - A diagram of a Redis database is empty, and dumps and SQL files are not available.
 - A password alone is enough if the server has no users set up.
+- A connection to Redis cannot be [read-only](../read-only/#redis-and-tidb).
 - `options` accepts only `tls`.

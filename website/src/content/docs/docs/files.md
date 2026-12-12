@@ -26,13 +26,13 @@ Right-click a schema and choose **Dump Schema…**, or a table and choose **Dump
 | **Drop each object before creating it** | Lets the dump replace what the target database already has |
 | **Tables** | For a schema, which tables to include |
 
-Some options are specific to one kind of database: triggers and stored procedures for MySQL and MariaDB, owners and privileges for PostgreSQL.
+Some options are specific to one kind of database: triggers and stored procedures for MySQL and MariaDB, the snapshot for TiDB, owners and privileges for PostgreSQL.
 
 The dump is written by the database's own tool, so the file is the same as the one that tool would write if you ran it in a terminal.
 
 ## Run a SQL file
 
-Right-click a connection and choose **Run SQL File…**. For MySQL and MariaDB, where a schema is a database, a schema's menu has it too.
+Right-click a connection and choose **Run SQL File…**. For MySQL, MariaDB, and TiDB, where a schema is a database, a schema's menu has it too.
 
 The dialog shows the file and the database it will run on, and has up to two options:
 
@@ -59,12 +59,37 @@ Dumps and SQL files use the databases' own command-line tools, which must be ins
 | CockroachDB | `pg_dump` | `psql` |
 | MySQL | `mysqldump` | `mysql` |
 | MariaDB | `mariadb-dump` | `mariadb` |
+| TiDB | `mysqldump` | `mysql` |
 | SQLite | `sqlite3` | `sqlite3` |
 | Redis | not available | not available |
 
 A MySQL connection needs MySQL's own `mysqldump`, not the one MariaDB installs under that name.
 Its dumps hold no GTIDs, so that a server such as Amazon RDS, which refuses the lock that reading them takes, can be dumped.
 mysqldump 8.0.32 takes that lock all the same, so use 8.0.33 or later to dump such a server.
+
+### TiDB
+
+TiDB is dumped with `mysqldump` and loaded with `mysql`.
+
+**Read every table as it was when the dump started** is on by default.
+It makes the dump read from a snapshot of the cluster, taken at the second the dump starts, so that the tables in the file match one another even if rows change while it runs.
+`mysqldump` usually gets this from a transaction, which TiDB ends too early for it to work.
+
+Turn the option off in these cases, and the tables are then read one after another, as they are at that moment:
+
+- **The server has no TiKV behind it**, such as a single `tidb-server` started for testing. It keeps no snapshots.
+- **The dump takes longer than the cluster keeps snapshots.** That time is the cluster's `tidb_gc_life_time`, ten minutes unless it was changed. You can raise it instead.
+- **Your `mysqldump` does not have `--init-command`**, which the app uses to ask for the snapshot. A newer `mysqldump` has it.
+
+In each of these cases the dump fails, and no file is written.
+
+What `mysqldump` writes for TiDB has these limits:
+
+- **A sequence is dumped as it was created**, so in the copy it starts again from its first value.
+- **A dump with Drop each object before creating it cannot replace a sequence.** It drops tables, not sequences, so loading it over a database that already has the sequence stops there with an error, part of the way through. Drop the sequence first.
+- **A view names the database it was dumped from.** Loaded into a database of another name, the view still reads the tables of the original.
+
+When a SQL file runs on TiDB, the app lets it set the values of `AUTO_RANDOM` keys, which TiDB otherwise refuses. A dump writes those values out.
 
 The app looks for them in its own `PATH`, and then in the places where Homebrew, Postgres.app, the MySQL installer, and Nix install them, because a desktop app does not inherit your shell's `PATH`.
 If a tool is not found, the dialog asks for its path. To make a path permanent, set it under `[tools]` in the [config file](../config-file/#tools):

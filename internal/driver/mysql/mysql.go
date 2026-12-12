@@ -1,4 +1,4 @@
-// Package mysql implements driver.Driver for MySQL, and for MariaDB, which it tells apart by itself once connected.
+// Package mysql implements driver.Driver for MySQL, and for MariaDB and TiDB, which it tells apart by itself once connected.
 package mysql
 
 import (
@@ -24,20 +24,23 @@ import (
 	"github.com/v420v/pixelrow/internal/driver/sqltext"
 )
 
-type Driver struct{}
+type Driver struct {
+	// Port is the port of a database that speaks MySQL's protocol on one of its own, as TiDB does, or 0 for MySQL's.
+	Port int
+}
 
 var _ driver.Driver = Driver{}
 
 // dialect is what MySQL and MariaDB write that other databases do not.
 var dialect = sqltext.MySQL
 
-func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
+func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) {
 	if cfg.Host == "" {
 		return nil, errors.New("a MySQL connection needs host, the server of its database")
 	}
 	port := cfg.Port
 	if port == 0 {
-		port = Driver{}.DefaultPort()
+		port = d.DefaultPort()
 	}
 	// The options are the parameters of a DSN, and parsing one is the driver's only way to take them.
 	var params []string
@@ -93,7 +96,12 @@ func (Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error) 
 		return nil, wrapErr(ctx, err)
 	}
 	c.maria = strings.Contains(version, "MariaDB")
+	c.tidb = isTiDB(version)
 	if cfg.ReadOnly {
+		if err := readOnly(version); err != nil {
+			c.Close()
+			return nil, err
+		}
 		if _, err := sc.ExecContext(ctx, "SET SESSION TRANSACTION READ ONLY"); err != nil {
 			c.Close()
 			return nil, wrapErr(ctx, err)
@@ -124,7 +132,7 @@ func loadCerts(t *tls.Config, files map[string]string) error {
 	return nil
 }
 
-func (Driver) DefaultPort() int { return 3306 }
+func (d Driver) DefaultPort() int { return cmp.Or(d.Port, 3306) }
 
 func (Driver) DefaultSchema(database string) string { return database }
 
@@ -162,6 +170,8 @@ type conn struct {
 	id int64
 	// maria is set when the server is MariaDB, which speaks MySQL's protocol and differs in what it keeps about itself.
 	maria bool
+	// tidb is set when the server is TiDB, which speaks MySQL's protocol and differs in what it lists and counts.
+	tidb bool
 }
 
 func (c *conn) Ping(ctx context.Context) error {
@@ -178,10 +188,10 @@ func (c *conn) Databases(ctx context.Context) ([]string, error) {
 }
 
 func (c *conn) Schemas(ctx context.Context) ([]string, error) {
-	// System schemas sort last.
+	// System schemas sort last. TiDB writes the names of some in upper case, and has one of its own.
 	rows, err := c.sc.QueryContext(ctx, `
 		SELECT schema_name FROM information_schema.schemata
-		ORDER BY schema_name IN ('information_schema', 'mysql', 'performance_schema', 'sys'), schema_name`)
+		ORDER BY LOWER(schema_name) IN ('information_schema', 'metrics_schema', 'mysql', 'performance_schema', 'sys'), schema_name`)
 	if err != nil {
 		return nil, wrapErr(ctx, err)
 	}
@@ -197,10 +207,20 @@ func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 	return names, wrapErr(ctx, rows.Err())
 }
 
+// listed is the condition that leaves out of the tables those the server lists and has no rows to read from, or "".
+// t is what the query calls information_schema.tables.
+func (c *conn) listed(t string) string {
+	// TiDB lists a sequence as MariaDB does, and has nothing to select from one.
+	if c.tidb {
+		return " AND " + t + ".table_type <> 'SEQUENCE'"
+	}
+	return ""
+}
+
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
 	rows, err := c.sc.QueryContext(ctx, `
 		SELECT table_name, table_type FROM information_schema.tables
-		WHERE table_schema = ? ORDER BY table_name`, schema)
+		WHERE table_schema = ?`+c.listed("tables")+` ORDER BY table_name`, schema)
 	if err != nil {
 		return nil, wrapErr(ctx, err)
 	}
@@ -249,7 +269,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	}
 
 	// MySQL names the expression of a part of an index that is one. MariaDB has no such indexes, nor the column.
-	part := "COALESCE(column_name, expression)"
+	// The expression comes first, as TiDB writes the word NULL for the column of such a part.
+	part := "COALESCE(expression, column_name)"
 	if c.maria {
 		part = "column_name"
 	}
@@ -397,7 +418,7 @@ func (c *conn) Catalog(ctx context.Context, schema string) ([]driver.CatalogTabl
 		SELECT c.table_name, t.table_type, c.column_name, c.column_type
 		FROM information_schema.columns c
 		JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-		WHERE c.table_schema = ?
+		WHERE c.table_schema = ?`+c.listed("t")+`
 		ORDER BY c.table_name, c.ordinal_position`, schema)
 	if err != nil {
 		return nil, wrapErr(ctx, err)
@@ -446,6 +467,7 @@ func (c *conn) Exec(ctx context.Context, query string, args ...driver.Value) (in
 
 func (c *conn) Query(ctx context.Context, query string) (driver.Results, error) {
 	r := &results{ctx: ctx, c: c, done: make(chan struct{})}
+	r.uncounted = c.tidb && uncounted(query)
 	r.run = context.WithoutCancel(ctx)
 	r.watch.Go(func() {
 		select {
@@ -486,6 +508,8 @@ type results struct {
 	// status is set while the current result is that of a statement that returned no rows.
 	status bool
 	closed bool
+	// uncounted is set when the count of rows after the last result would not be that of a statement of its own.
+	uncounted bool
 
 	cols     []driver.Column
 	binary   []bool
@@ -521,6 +545,9 @@ func (r *results) NextResultSet() bool {
 	// ROW_COUNT is -1 after a statement that returned rows, whose result was read above.
 	// Otherwise the last statement returned none, and its count stands for a result of its own.
 	r.finished = true
+	if r.uncounted {
+		return false
+	}
 	var count int64
 	if err := r.c.sc.QueryRowContext(r.run, "SELECT ROW_COUNT()").Scan(&count); err != nil || count < 0 {
 		return false

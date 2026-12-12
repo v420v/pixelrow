@@ -296,3 +296,21 @@ func TestOrdering(t *testing.T) {
 		})
 	}
 }
+
+func TestPorts(t *testing.T) {
+	tests := []struct {
+		name string
+		d    Driver
+		want int
+	}{
+		{name: "connects to the port of MySQL when the connection names none", d: Driver{}, want: 3306},
+		{name: "connects to the port of a database that has its own, as TiDB has", d: Driver{Port: 4000}, want: 4000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.d.DefaultPort(); got != tt.want {
+				t.Errorf("got %d want %d", got, tt.want)
+			}
+		})
+	}
+}

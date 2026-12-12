@@ -72,6 +72,34 @@ func TestRunningAFile(t *testing.T) {
 		}
 	})
 
+	t.Run("with mysql on tidb", func(t *testing.T) {
+		const explicit = "--init-command=SET SESSION allow_auto_random_explicit_insert = ON"
+		tests := []struct {
+			name string
+			// port is 0 when the connection names none.
+			port int
+			want []string
+		}{
+			{
+				name: "connects to the port of tidb when none is named, and lets the file give the values of AUTO_RANDOM keys",
+				want: []string{"--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", explicit, "rides"},
+			},
+			{
+				name: "connects to the port named",
+				port: 4001,
+				want: []string{"--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", explicit, "rides"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				args, _ := tidbClient(RunOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Database: "rides"}})
+				if !slices.Equal(args, tt.want) {
+					t.Errorf("got  %q\nwant %q", args, tt.want)
+				}
+			})
+		}
+	})
+
 	t.Run("with mysql", func(t *testing.T) {
 		tests := []struct {
 			name string

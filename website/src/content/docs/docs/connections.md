@@ -58,7 +58,7 @@ Right-click an item in the tree for more:
 | Right-click | Menu items |
 | --- | --- |
 | A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…** |
-| A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL and MariaDB, **Run SQL File…** |
+| A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
@@ -98,7 +98,7 @@ sslrootcert = "~/certs/ca.pem"
 | Kind | What `options` accepts |
 | --- | --- |
 | PostgreSQL, CockroachDB | Connection parameters (`sslmode`, `sslrootcert`, `connect_timeout`, …) and session settings (`search_path`, `statement_timeout`, …) |
-| MySQL, MariaDB | The parameters of their Go driver (`tls`, `charset`, `timeout`, …), as well as `ssl-ca`, `ssl-cert`, and `ssl-key` for certificate files |
+| MySQL, MariaDB, TiDB | The parameters of their Go driver (`tls`, `charset`, `timeout`, …), as well as `ssl-ca`, `ssl-cert`, and `ssl-key` for certificate files |
 | SQLite | Its PRAGMAs (`foreign_keys`, `busy_timeout`, …) |
 | Redis | `tls`: `"true"`, or `"skip-verify"` to encrypt without checking the certificate |
 
