@@ -290,11 +290,11 @@ type connNode struct {
 func (s *connections) view(c *ui.Context) {
 	t := c.Theme()
 
-	// What the tree and the buttons mark with a fill lets the panel's color through.
-	panel := ui.Themed(c, glass(c)).Fill().Background(t.Surface)
-	s.wash(panel, t.Surface, 180)
+	// What the tree and the buttons mark with a fill lets the color of the shell under the panel through.
+	// A themed panel paints its theme's background unless told what to paint.
+	panel := ui.Themed(c, glass(c)).Fill().Background(ui.Transparent)
 	panel.Children(func() {
-		// The part of the title bar over the sidebar, which the panel's own colors run up into.
+		// The part of the title bar over the sidebar, which the shell's colors run up into.
 		titleStrip(c)
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(0.5)).AlignItems(ui.Center).Children(func() {
 			heading(c, strings.ToUpper(s.spaces[s.shown()].title())).MinWidth(0).Shrink(1)

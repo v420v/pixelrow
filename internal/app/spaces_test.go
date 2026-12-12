@@ -300,9 +300,24 @@ func TestTitleBar(t *testing.T) {
 			t.Errorf("the heading of the sidebar is at %v, and without a title bar to draw at %v", below.Y, heading.Y)
 		}
 	})
-	t.Run("starts the tabs below the buttons of a window whose title bar the app draws", func(t *testing.T) {
-		if below, _ := tester.Find("Query 1"); below.Y != tab.Y+28 {
-			t.Errorf("the tab is at %v, and without a title bar to draw at %v", below.Y, tab.Y)
+	t.Run("starts the tabs at the top of the window, beside its buttons, while the sidebar is under them", func(t *testing.T) {
+		if beside, _ := tester.Find("Query 1"); beside.Y != tab.Y {
+			t.Errorf("the tab is at %v want %v, where it is without a title bar to draw", beside.Y, tab.Y)
+		}
+	})
+	t.Run("starts the tabs below the buttons of a window when the sidebar is narrower than they are", func(t *testing.T) {
+		a.sidebarWidth = 60
+		defer func() { a.sidebarWidth = 260 }()
+		tester.Frame()
+		if below, _ := tester.Find("Query 1"); below.Y != tab.Y-shellGap+28 {
+			t.Errorf("the tab is at %v want %v, below a title bar of 28", below.Y, tab.Y-shellGap+28)
+		}
+	})
+	t.Run("starts the tabs below the buttons of a window that has them on the right", func(t *testing.T) {
+		tester.SetTitleBar(ui.TitleBar{Height: 28, Right: 138, Bottom: 28})
+		tester.Frame()
+		if below, _ := tester.Find("Query 1"); below.Y != tab.Y-shellGap+28 {
+			t.Errorf("the tab is at %v want %v, below a title bar of 28", below.Y, tab.Y-shellGap+28)
 		}
 	})
 }
