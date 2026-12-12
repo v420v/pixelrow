@@ -138,6 +138,10 @@ const template = `# Connections of PixelRow.
 # It goes here, above the first table.
 # language = "ja"
 
+# The app opens the tabs of the last time again, and keeps them, with the text of their queries, in tabs.json to do so.
+# false keeps none, and removes that file.
+# restore_tabs = false
+
 # [connections.local]
 # kind = "postgres"        # or "mysql", "mariadb", "tidb", "cockroach", "redis" or "sqlite"
 # host = "127.0.0.1"
@@ -249,6 +253,8 @@ type File struct {
 	// Language is the language the app shows, as a BCP 47 tag such as "ja", or "" to follow the system's.
 	// Whether the app speaks it is for the app to check: this package does not know its languages.
 	Language string
+	// ForgetTabs is set when the app is to keep no tabs from one run to the next, by restore_tabs = false.
+	ForgetTabs bool
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -278,6 +284,7 @@ func Load(path string) (File, error) {
 	}
 	var file struct {
 		Language    string                `toml:"language"`
+		RestoreTabs *bool                 `toml:"restore_tabs"`
 		Connections map[string]Connection `toml:"connections"`
 		Tools       map[string]string     `toml:"tools"`
 		Spaces      map[string]struct {
@@ -301,7 +308,7 @@ func Load(path string) (File, error) {
 		}
 	}
 
-	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language)}
+	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
 	for name, space := range file.Spaces {
 		colors := space.Colors
 		switch {

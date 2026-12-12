@@ -39,6 +39,16 @@ It must go at the top of the file, above the first table.
 language = "ja"
 ```
 
+## `restore_tabs`
+
+Whether the app opens the [tabs of the last launch](../queries/#tabs-on-the-next-launch) again. Defaults to `true`.
+With `false`, the app saves no tabs, and removes `tabs.json` when it next quits or launches, whichever comes first.
+Like `language`, it must go above the first table.
+
+```toml
+restore_tabs = false
+```
+
 ## `[connections.<name>]`
 
 One table per connection. Quote names that contain spaces: `[connections."My DB"]`.

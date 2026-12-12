@@ -3,3 +3,4 @@
 mygo_windows_*.syso
 /dev/pixelrow/*.db*
 /dev/pixelrow/connections.toml
+/dev/pixelrow/tabs.json

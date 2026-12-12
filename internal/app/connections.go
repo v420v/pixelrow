@@ -549,6 +549,11 @@ func (s *connections) connect(n *connNode) {
 	n.browser.load()
 }
 
+// opened reports whether the user has the connection named name open in the sidebar, whether or not it answered.
+func (s *connections) opened(name string) bool {
+	return slices.ContainsFunc(s.nodes, func(n *connNode) bool { return n.conf.Name == name && n.browser != nil })
+}
+
 func (s *connections) disconnect(n *connNode) {
 	if n.browser != nil {
 		n.browser.close()

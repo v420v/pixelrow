@@ -1194,6 +1194,50 @@ func (msgs Messages) TabsEmptyHint() string {
 	return Catalog.Format(msgs.locale, "tabsEmptyHint", nil)
 }
 
+// TabsAsleep says "Not connected"
+// in the language the app shows.
+//
+// In place of a table or a diagram whose tab was kept from the last run,
+// until the user connects.
+func TabsAsleep() string { return In(i18n.Locale()).TabsAsleep() }
+
+// TabsAsleep says "Not connected"
+// in the language of msgs.
+//
+// In place of a table or a diagram whose tab was kept from the last run,
+// until the user connects.
+func (msgs Messages) TabsAsleep() string {
+	return Catalog.Format(msgs.locale, "tabsAsleep", nil)
+}
+
+// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// in the language the app shows.
+//
+// Under tabsAsleep. connection is the name of a connection.
+func TabsAsleepHint(connection string) string { return In(i18n.Locale()).TabsAsleepHint(connection) }
+
+// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// in the language of msgs.
+//
+// Under tabsAsleep. connection is the name of a connection.
+func (msgs Messages) TabsAsleepHint(connection string) string {
+	return Catalog.Format(msgs.locale, "tabsAsleepHint", map[string]any{"connection": connection})
+}
+
+// TabsAsleepConnect says "Connect"
+// in the language the app shows.
+//
+// The button under tabsAsleepHint, which connects and shows the tab.
+func TabsAsleepConnect() string { return In(i18n.Locale()).TabsAsleepConnect() }
+
+// TabsAsleepConnect says "Connect"
+// in the language of msgs.
+//
+// The button under tabsAsleepHint, which connects and shows the tab.
+func (msgs Messages) TabsAsleepConnect() string {
+	return Catalog.Format(msgs.locale, "tabsAsleepConnect", nil)
+}
+
 // TabsClose says "Close Tab"
 // in the language the app shows.
 //

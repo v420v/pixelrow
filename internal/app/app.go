@@ -47,6 +47,10 @@ type App struct {
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
 	ids     int
 	queries int
+	// tabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
+	tabsPath string
+	// unread holds the tabs of the last run that this one could not open because its connections could not be read, to keep for the next.
+	unread []config.Tab
 }
 
 // tab is one query pane, with a database session of its own on one connection.
@@ -64,6 +68,9 @@ type tab struct {
 	diagram *erDiagram
 	// view is 0 for the rows, 1 for the structure and 2 for the relations.
 	view int
+	// asleep is set for a tab kept from the last run that reads from its database to show anything, until the user connects it.
+	// Showing it would otherwise connect to a database the user did not open.
+	asleep bool
 }
 
 // Options is what the app needs from the system around it.
@@ -73,6 +80,8 @@ type Options struct {
 	ConfigPath string
 	// DataPath is the file of the connections made in the app, and "" reads none.
 	DataPath string
+	// TabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
+	TabsPath string
 	// Secrets keeps the secrets of the connections made in the app, and nil keeps them in the file of DataPath.
 	Secrets Secrets
 	// Update runs a function on the UI thread and redraws, as Window.Update does.
@@ -98,7 +107,7 @@ type Secrets interface {
 }
 
 func New(o Options) *App {
-	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260}
+	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260, tabsPath: o.TabsPath}
 	a.connections = &connections{
 		path:         o.ConfigPath,
 		drivers:      o.Drivers,
@@ -127,11 +136,13 @@ func New(o Options) *App {
 	a.connections.onSweep, a.connections.canSweep = a.sweep, func() bool { return slices.ContainsFunc(a.bar, a.sweeps) }
 	// Read here and not by the sidebar as it is drawn: a view reads no file, and the first frame is already in the language the file names.
 	a.connections.reload()
+	a.restore()
 	return a
 }
 
 // Close ends what would outlive the app, as it quits.
 func (a *App) Close() {
+	a.keep()
 	a.connections.Close()
 }
 
@@ -190,9 +201,15 @@ func (a *App) tabsView(c *ui.Context) {
 		if conf, ok := a.connections.conf(tb.conn); ok {
 			a.mark(tb.pane, conf)
 		}
+		// One tab at a time, as it comes to the front, so that opening a connection does not open a session for each of its tabs at once.
+		if tb.asleep && a.connections.opened(tb.conn) {
+			a.wake(tb)
+		}
 		c.Key([2]int{tb.id, tb.view})
 		ui.Column(c).Grow(1).FillWidth().Children(func() {
 			switch {
+			case tb.asleep:
+				a.asleepView(c, tb)
 			case tb.diagram != nil:
 				tb.diagram.view(c)
 			case tb.structure != nil && tb.view == 1:
@@ -314,6 +331,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.show(i)
+			tb.asleep = false
 			// A pane with edits not yet committed reads nothing, so its condition is left to say what its rows are of.
 			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
 				tb.view = 0
@@ -323,7 +341,12 @@ func (a *App) openRows(conn, schema, table, cond string) {
 			return
 		}
 	}
-	tb := a.addTab(conn, key, table)
+	a.tableTab(conn, schema, table, cond, drv).pane.Reload()
+}
+
+// tableTab adds the tab of the table, under cond, and reads nothing yet.
+func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab {
+	tb := a.addTab(conn, schema+"\x00"+table, table)
 	tb.structure = &structure{
 		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
 		update: a.update,
@@ -353,7 +376,7 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	tb.pane.Trailing, tb.structure.trailing, tb.relations.trailing = views, views, views
 	_, paged := drv.Select(driver.Query{Schema: schema, Table: table})
 	tb.pane.SetTable(&tableRef{schema: schema, table: table, drv: drv, paged: paged}, cond)
-	tb.pane.Reload()
+	return tb
 }
 
 func (a *App) openDiagram(conn, schema string) {
@@ -362,16 +385,22 @@ func (a *App) openDiagram(conn, schema string) {
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.show(i)
+			a.wake(tb)
 			return
 		}
 	}
-	tb := a.addTab(conn, key, schema)
+	a.diagramTab(conn, schema)
+}
+
+func (a *App) diagramTab(conn, schema string) *tab {
+	tb := a.addTab(conn, "\x00diagram\x00"+schema, schema)
 	tb.diagram = &erDiagram{
 		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
 		update: a.update,
 		schema: schema,
 		open:   func(table string) { a.openTable(conn, schema, table) },
 	}
+	return tb
 }
 
 func (a *App) addTab(conn, table, title string) *tab {

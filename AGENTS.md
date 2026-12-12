@@ -25,7 +25,7 @@ npm --prefix website run build      # write the site to website/dist, as CI does
 
 Every `docker compose up -d` drops what the servers hold and fills them again from `dev/db`, so anything done to them by hand is gone after the next one. The data must be the same on every run, so write it without `random()`, `now()` or anything else that changes. The schema `showcase` of the connection shop, and the database `showcase` of the connection blog, hold what is awkward to show: every type, NULLs, long values, names that need quoting, a table without a key, an empty one, a wide one and one of many rows. Add a case there when a change is about one.
 
-The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`, and from `$XDG_DATA_HOME/pixelrow/connections.toml`, or `~/.local/share/pixelrow/connections.toml`, where it saves those made in the app. The passwords of the latter are in the macOS keychain, or the Windows Credential Manager, as items of the service `PixelRow`. These files and items are the user's own and hold real passwords, so do not edit them or print what they hold, and do not run `security` on those items.
+The app reads its connections from `$XDG_CONFIG_HOME/pixelrow/config.toml`, or `~/.config/pixelrow/config.toml`, and from `$XDG_DATA_HOME/pixelrow/connections.toml`, or `~/.local/share/pixelrow/connections.toml`, where it saves those made in the app. The passwords of the latter are in the macOS keychain, or the Windows Credential Manager, as items of the service `PixelRow`. Beside `connections.toml` is `tabs.json`, where the app keeps the open tabs and the text of their queries as it quits. These files and items are the user's own and hold real passwords, so do not edit them or print what they hold, and do not run `security` on those items.
 
 ## Rules of this repository
 
@@ -94,4 +94,4 @@ Dumps and SQL files go through the databases' own programs, and SSH tunnels thro
 
 - A connection with `readonly = true` must not be written to. The sessions the drivers open enforce it, and a driver whose database cannot hold a session to reading, as Redis and TiDB cannot, refuses to open one, but the external programs do not know of it, so anything that runs one has to check `ReadOnly` itself.
 - `config.toml` is read only with permissions 0600 when it holds a password or passphrase, and `connections.toml` always.
-- Only the user opening a connection connects to it. Nothing else the app does on its own may.
+- Only the user opening a connection connects to it. Nothing else the app does on its own may, so a tab kept from the last run reads nothing until the user connects it.
