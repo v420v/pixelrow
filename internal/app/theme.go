@@ -7,7 +7,7 @@ import (
 )
 
 // The look is quiet on purpose: neutral grays, hairline borders and small type, so that the data is what stands out.
-// Panels (the sidebar, the tab bar, the status bar) sit on Surface, a shade off the Background the editor and results use.
+// The shell of the window, which the sidebar lies on, is Surface, a shade off the Background of the sheet that holds the tabs.
 var (
 	lightTheme = themed(ui.LightTheme(), palette{
 		background: "#fcfcfc", surface: "#f1f1f2", hover: "#e6e6e8", pressed: "#dcdcdf",
@@ -59,6 +59,23 @@ func glass(c *ui.Context) *ui.Theme {
 	return lightGlass
 }
 
+// The shell is built with these in place of the themes: the same, but for the line the toolkit draws between the panes of a split, which would cut the shell in two.
+// The line still shows in the accent under the pointer, to say that it can be dragged.
+var lightBare, darkBare = bareOf(lightTheme), bareOf(darkTheme)
+
+func bareOf(t *ui.Theme) *ui.Theme {
+	b := *t
+	b.Border = ui.Transparent
+	return &b
+}
+
+func bare(c *ui.Context) *ui.Theme {
+	if c.Theme().Dark {
+		return darkBare
+	}
+	return lightBare
+}
+
 func useTheme(c *ui.Context) {
 	if c.Theme().Dark {
 		c.SetTheme(darkTheme)
@@ -84,6 +101,9 @@ const (
 	// fieldHeight and fieldRadius shape the field of a table's condition, a pill as the address of a browser is.
 	fieldHeight = 34
 	fieldRadius = 11
+	// shellGap is how much of the shell shows around the sheet of the tabs, and sheetRadius rounds the sheet, as a window is rounded.
+	shellGap    = 8
+	sheetRadius = 10
 	// dialogRadius rounds a dialog, more than what it holds, as a window is rounded more than its panels' items.
 	dialogRadius = 14
 	// markSize is the side of the box of a check box and of a radio button, which is that of the toolkit's own.
@@ -91,6 +111,9 @@ const (
 	// The shades of the text that fill a control with no color of its own: at rest, lit (typed in, or under the pointer) and pressed.
 	shadeRest, shadeLit, shadePressed = 0.07, 0.12, 0.17
 )
+
+// sheetShadow lifts the sheet of the tabs off the shell, softly and all around, in place of a line at its edge.
+var sheetShadow = ui.RGBA(0, 0, 0, 0.28)
 
 // listShadow is under a list that opens over a dialog, darker than the toolkit's own: the list is the color of the dialog, and is told from it by its edge and this.
 var listShadow = ui.RGBA(0, 0, 0, 0.28)

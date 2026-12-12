@@ -155,13 +155,32 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
-	ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() {
-		ui.Column(c).Fill().Children(func() {
-			// The part of the title bar over the tabs, in the colors their bar has.
-			a.connections.wash(titleStrip(c).Background(c.Theme().Surface), c.Theme().Surface, 90)
-			ui.Column(c).Grow(1).FillWidth().Children(func() { a.tabsView(c) })
-		})
-	}).Fill()
+	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
+	t := c.Theme()
+	shell := ui.Themed(c, bare(c)).Fill().Background(t.Surface)
+	a.connections.wash(shell, t.Surface, 180)
+	shell.Children(func() {
+		ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() {
+			// The sheet goes up beside the window's buttons while the sidebar is under them, and starts below them when they are over it: on the right, or wider than the sidebar.
+			top := float32(shellGap)
+			if bar := c.TitleBar(); bar.Right > 0 || a.sidebarWidth < bar.Left {
+				top = max(top, bar.Height)
+			}
+			// What shows of the shell around the sheet moves the window, as the title bar the sheet leaves no room for would.
+			// It is built beside the sheet and not around it, as a handle around it would take every press the sheet leaves, such as one on a label.
+			edge := func() ui.Element { return ui.Column(c).Shrink(0).DragWindow() }
+			ui.Column(c).Fill().Children(func() {
+				edge().FillWidth().Height(top)
+				// No edge on the left, where the sidebar keeps its own room from the sheet.
+				ui.Row(c).Grow(1).FillWidth().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+					// The sheet is one color to its edges, its bars too, so that it is told from the shell all the way around without a line.
+					ui.Themed(c, t).Grow(1).MinWidth(0).Radius(sheetRadius).Clip().Background(t.Background).Shadow(0, 2, 12, 0, sheetShadow).Children(func() { a.tabsView(c) })
+					edge().Width(shellGap)
+				})
+				edge().FillWidth().Height(shellGap)
+			})
+		}).Fill()
+	})
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
 	a.editor.dialog(c)
@@ -187,8 +206,7 @@ func (a *App) tabsView(c *ui.Context) {
 	act := tabAction{close: -1, from: -1}
 	ui.Column(c).Fill().Children(func() {
 		// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
-		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false).Background(t.Surface)
-		a.connections.wash(bar, t.Surface, 90)
+		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
 		bar.Children(func() {
 			a.tabBar(c, &act)
 		})
@@ -453,7 +471,6 @@ func (a *App) addTab(conn, table, title string) *tab {
 		a.histories[conn] = &history{}
 	}
 	pane.history = a.histories[conn]
-	pane.Wash = func(bar ui.Element, base ui.Color) { a.connections.wash(bar, base, 90) }
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {
