@@ -24,6 +24,11 @@ type browser struct {
 	loaded  bool
 	err     error
 	schemas []*schemaNode
+	// roles are the roles and users of the server, which show in a folder after the schemas that rolesOpen opens.
+	roles     []driver.Role
+	rolesOpen bool
+	// rolesErr is why the roles could not be read, which leaves the schemas to show.
+	rolesErr error
 
 	mu     sync.Mutex
 	conn   driver.Conn
@@ -35,6 +40,8 @@ type treeActions struct {
 	openTable func(schema, table string)
 	// read reads how r is created off the UI thread, and hands it to done on it.
 	openRoutine func(schema string, r driver.Routine, read func(done func(ddl string, err error)))
+	// read reads what r is and may do off the UI thread, and hands it to done on it.
+	openRole func(r driver.Role, read func(done func(grants string, err error)))
 	// dump asks to dump table of schema, or the whole schema when table is "". It is nil where no program dumps the database.
 	dump    func(schema, table string)
 	diagram func(schema string)
@@ -57,7 +64,7 @@ type schemaNode struct {
 
 // items builds the tree items of the schemas, inside the item of their connection.
 // selected is the key of the table chosen in the whole tree, and prefix what the keys of this connection start with.
-// A query that is not "" leaves only the schemas and tables that hold it.
+// A query that is not "" leaves only what holds it.
 func (b *browser) items(c *ui.Context, selected *string, prefix, query string, actions treeActions) {
 	t := c.Theme()
 	switch {
@@ -77,6 +84,68 @@ func (b *browser) items(c *ui.Context, selected *string, prefix, query string, a
 			b.schemaItem(c, n, selected, prefix, query, actions)
 		}
 	}
+	b.roleItems(c, selected, prefix, query, actions)
+}
+
+func (b *browser) roleItems(c *ui.Context, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// A server without any has no folder, unless it is there to say why they could not be read.
+	failed := b.rolesErr != nil && query == ""
+	if !failed && !slices.ContainsFunc(b.roles, func(r driver.Role) bool { return hasText(roleName(r), query) }) {
+		return
+	}
+	open, searching := &b.rolesOpen, query != ""
+	if searching {
+		open = new(true)
+	}
+	folder := ui.TreeItem(c, "", open, func() {
+		if failed {
+			ui.Text(c, errorText(b.rolesErr)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+		}
+		for _, r := range b.roles {
+			name := roleName(r)
+			if !hasText(name, query) {
+				continue
+			}
+			// No schema has an empty name, so the key cannot be that of a table.
+			key := prefix + "\x00\x00" + r.Name + "\x00" + r.Host
+			item := ui.TreeItem(c, "", nil, nil).Label(name)
+			chosenLook(c, item, *selected == key)
+			item.Children(func() {
+				treeIcon(c, iconRole, t.TextMuted)
+				ui.Text(c, r.Name).SingleLine().Shrink(0)
+				if r.Host != "" {
+					ui.Text(c, "@"+r.Host).SingleLine().TextColor(t.TextMuted)
+				}
+			})
+			open := item.Clicked()
+			item.ContextMenu(func(m *ui.Menu) {
+				if m.Item(locales.SidebarOpen()).Chosen() {
+					open = true
+				}
+			})
+			if open {
+				*selected = key
+				actions.openRole(r, func(done func(grants string, err error)) { b.grants(r, done) })
+			}
+		}
+	}).Label(locales.SidebarRoles())
+	chosenLook(c, folder, false)
+	folder.Children(func() {
+		treeIcon(c, iconFolder, t.TextMuted)
+		ui.Text(c, locales.SidebarRoles()).SingleLine()
+	})
+	if folder.Clicked() && !searching {
+		b.rolesOpen = !b.rolesOpen
+	}
+}
+
+// roleName is what the tree and a tab call r: its name, and where it connects from in a database that tells users apart by it.
+func roleName(r driver.Role) string {
+	if r.Host == "" {
+		return r.Name
+	}
+	return r.Name + "@" + r.Host
 }
 
 // found reports whether the search finds a schema or a table among those read so far.
@@ -89,7 +158,7 @@ func (b *browser) found(query string) bool {
 		}
 		found = found || n.found(query)
 	}
-	return found
+	return found || slices.ContainsFunc(b.roles, func(r driver.Role) bool { return hasText(roleName(r), query) })
 }
 
 func (n *schemaNode) found(query string) bool {
@@ -257,14 +326,24 @@ func (b *browser) load() {
 	b.loading = true
 	go func() {
 		var names []string
+		var roles []driver.Role
+		var rolesErr error
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 			names, err = conn.Schemas(ctx)
 			return err
 		})
+		// A server that lists its schemas and not its roles still shows its schemas.
+		if err == nil {
+			rolesErr = b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+				roles, err = conn.Roles(ctx)
+				return err
+			})
+		}
 		b.update(func() {
 			b.loading, b.err = false, err
 			if err == nil {
 				b.setSchemas(names)
+				b.roles, b.rolesErr = roles, rolesErr
 			}
 		})
 	}()
@@ -308,6 +387,18 @@ func (b *browser) loadTables(n *schemaNode) {
 		b.update(func() {
 			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 		})
+	}()
+}
+
+// done is called on the UI thread.
+func (b *browser) grants(r driver.Role, done func(grants string, err error)) {
+	go func() {
+		var grants string
+		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			grants, err = conn.Grants(ctx, r)
+			return err
+		})
+		b.update(func() { done(grants, err) })
 	}()
 }
 

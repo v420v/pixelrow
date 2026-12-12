@@ -302,6 +302,101 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 	return vals[at].String, wrapErr(ctx, rows.Err())
 }
 
+// A user who may not read the list of the server's users gets the one of the session alone, whose grants the server always shows.
+func (c *conn) Roles(ctx context.Context) ([]driver.Role, error) {
+	rows, err := c.sc.QueryContext(ctx, "SELECT user, host FROM mysql.user ORDER BY user, host")
+	if err != nil {
+		err = wrapErr(ctx, err)
+		if de, ok := errors.AsType[*driver.Error](err); !ok || !slices.Contains(denied, de.Code) {
+			return nil, err
+		}
+		var user string
+		if err := c.sc.QueryRowContext(ctx, "SELECT CURRENT_USER()").Scan(&user); err != nil {
+			return nil, wrapErr(ctx, err)
+		}
+		return []driver.Role{account(user)}, nil
+	}
+	defer rows.Close()
+	var roles []driver.Role
+	for rows.Next() {
+		var r driver.Role
+		if err := rows.Scan(&r.Name, &r.Host); err != nil {
+			return nil, err
+		}
+		roles = append(roles, r)
+	}
+	return roles, wrapErr(ctx, rows.Err())
+}
+
+// account reads a user as CURRENT_USER() writes it, name@host. A name can hold an @, and a host cannot.
+func account(user string) driver.Role {
+	at := strings.LastIndex(user, "@")
+	if at < 0 {
+		return driver.Role{Name: user}
+	}
+	return driver.Role{Name: user[:at], Host: user[at+1:]}
+}
+
+// denied are the errors of a server that keeps a table from the user: of the table, of its database, and of a column of it.
+var denied = []string{"1142", "1044", "1143"}
+
+func (c *conn) Grants(ctx context.Context, r driver.Role) (string, error) {
+	// A role of MariaDB has no host.
+	who := Driver{}.QuoteString(r.Name)
+	if r.Host != "" {
+		who += "@" + Driver{}.QuoteString(r.Host)
+	}
+	rows, err := c.sc.QueryContext(ctx, "SHOW GRANTS FOR "+who)
+	if err != nil {
+		return "", wrapErr(ctx, err)
+	}
+	defer rows.Close()
+	var b strings.Builder
+	for rows.Next() {
+		var grant string
+		if err := rows.Scan(&grant); err != nil {
+			return "", err
+		}
+		b.WriteString(unsecret(grant) + ";\n")
+	}
+	return b.String(), wrapErr(ctx, rows.Err())
+}
+
+// unsecret takes out of a grant how its user proves who it is, which MariaDB writes into it with the hash of the password: IDENTIFIED and what follows, up to the options that are not of it.
+// The grants are shown in an editor and kept with its text, where a hash has no place.
+func unsecret(grant string) string {
+	at := unquoted(grant, " IDENTIFIED ", 0)
+	if at < 0 {
+		return grant
+	}
+	end := len(grant)
+	for _, option := range []string{" REQUIRE ", " WITH "} {
+		if i := unquoted(grant, option, at); i >= 0 {
+			end = min(end, i)
+		}
+	}
+	return grant[:at] + grant[end:]
+}
+
+// unquoted returns where word first is in s from the byte at from on, outside the names and strings s quotes, or -1.
+// A name or a string of a grant can hold any word, and what it holds is not the grant's.
+func unquoted(s, word string, from int) int {
+	for i := from; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '`' || c == '\'':
+			// A quote doubled inside closes and opens again, which comes to the same.
+			end := strings.IndexByte(s[i+1:], c)
+			if end < 0 {
+				return -1
+			}
+			i += end + 1
+		case strings.HasPrefix(s[i:], word):
+			return i
+		}
+	}
+	return -1
+}
+
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {
 	info := &driver.TableInfo{}
 

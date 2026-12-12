@@ -131,6 +131,7 @@ func New(o Options) *App {
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine
+	a.connections.onRole = a.openRole
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
@@ -395,27 +396,35 @@ func (a *App) openDiagram(conn, schema string) {
 
 // The tab is a query like any other, for the user to change what it holds and run it.
 func (a *App) openRoutine(conn, schema string, r driver.Routine, read func(done func(ddl string, err error))) {
-	// No table has a name with this byte, so the key cannot be that of a table's tab.
-	key := "\x00routine\x00" + schema + "\x00" + routineKey(r)
+	a.openText(conn, "\x00routine\x00"+schema+"\x00"+routineKey(r), r.Name, read)
+}
+
+func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {
+	a.openText(conn, "\x00role\x00"+r.Name+"\x00"+r.Host, roleName(r), read)
+}
+
+// read reads the text of the query off the UI thread, and hands it to done on it.
+// key tells the tab from the others of conn, and starts with a byte no table has in its name, so that it cannot be that of a table's tab.
+func (a *App) openText(conn, key, title string, read func(done func(text string, err error))) {
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.show(i)
 			return
 		}
 	}
-	tb := a.addTab(conn, key, r.Name)
+	tb := a.addTab(conn, key, title)
 	pane := tb.pane
-	read(func(ddl string, err error) {
+	read(func(text string, err error) {
 		switch {
 		case err != nil:
 			pane.result = &result{err: err}
 			pane.results = []*result{pane.result}
 		// What the user wrote while it was read stays.
 		case pane.editor.Buffer.String() == "":
-			pane.SetText(ddl)
+			pane.SetText(text)
 			return
 		}
-		// The tab does not hold the routine, so the next click opens one that tries again.
+		// The tab does not hold what was asked for, so the next click opens one that tries again.
 		tb.table = ""
 	})
 }

@@ -23,6 +23,7 @@ func (routineConn) Close() error               { return nil }
 func (routineConn) Schemas(context.Context) ([]string, error) {
 	return []string{"shop", "bare", "old"}, nil
 }
+func (routineConn) Roles(context.Context) ([]driver.Role, error) { return nil, nil }
 func (routineConn) Tables(context.Context, string) ([]driver.Table, error) {
 	return []driver.Table{{Name: "orders"}}, nil
 }

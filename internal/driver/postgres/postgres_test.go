@@ -362,3 +362,53 @@ func TestOrdering(t *testing.T) {
 		})
 	}
 }
+
+// PostgreSQL has no statement that writes a role, so the app writes one from the attributes of the role.
+func TestWritingARole(t *testing.T) {
+	// attrs are rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls and rolinherit, as the server writes a boolean.
+	row := func(attrs string, limit, until []byte) [][]byte {
+		var row [][]byte
+		for _, attr := range attrs {
+			row = append(row, []byte{byte(attr)})
+		}
+		return append(row, limit, until)
+	}
+	tests := []struct {
+		name string
+		row  [][]byte
+		want string
+	}{
+		{
+			name: "writes a role that cannot log in as NOLOGIN",
+			row:  row("fffffft", []byte("-1"), nil),
+			want: "CREATE ROLE \"reader\" WITH NOLOGIN;\n",
+		},
+		{
+			name: "writes a user as a role with LOGIN",
+			row:  row("tffffft", []byte("-1"), nil),
+			want: "CREATE ROLE \"reader\" WITH LOGIN;\n",
+		},
+		{
+			name: "writes each attribute that a new role does not have by itself",
+			row:  row("ttttttf", []byte("-1"), nil),
+			want: "CREATE ROLE \"reader\" WITH LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS NOINHERIT;\n",
+		},
+		{
+			name: "writes the limit of connections and the day the password ends",
+			row:  row("tffffft", []byte("5"), []byte("2030-01-01 00:00:00+00")),
+			want: "CREATE ROLE \"reader\" WITH LOGIN CONNECTION LIMIT 5 VALID UNTIL '2030-01-01 00:00:00+00';\n",
+		},
+		{
+			name: "writes no limit of connections for a server that tells none",
+			row:  row("fffffft", nil, nil),
+			want: "CREATE ROLE \"reader\" WITH NOLOGIN;\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := createRole(`"reader"`, tt.row); got != tt.want {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+}

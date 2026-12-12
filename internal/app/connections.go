@@ -38,6 +38,8 @@ type connections struct {
 	onDiagram func(conn, schema string)
 	// onRoutine is called to open r of schema, as treeActions.openRoutine is.
 	onRoutine func(conn, schema string, r driver.Routine, read func(done func(ddl string, err error)))
+	// onRole is called to open r, as treeActions.openRole is.
+	onRole func(conn string, r driver.Role, read func(done func(grants string, err error)))
 	// onRefresh is called when the user asks to read a connection's tables again.
 	onRefresh func(conn string)
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
@@ -435,6 +437,10 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 				openTable: func(schema, table string) {
 					s.selected = name
 					s.onTable(name, schema, table)
+				},
+				openRole: func(r driver.Role, read func(done func(grants string, err error))) {
+					s.selected = name
+					s.onRole(name, r, read)
 				},
 				openRoutine: func(schema string, r driver.Routine, read func(done func(ddl string, err error))) {
 					s.selected = name

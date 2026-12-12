@@ -225,6 +225,92 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 	return string(rows[0][0]), nil
 }
 
+// The roles of the server itself, which start with pg_, are left out.
+func (c *conn) Roles(ctx context.Context) ([]driver.Role, error) {
+	rows, err := c.read(ctx, `SELECT rolname FROM pg_roles WHERE rolname NOT LIKE 'pg\_%' ORDER BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	roles := make([]driver.Role, len(rows))
+	for i, r := range rows {
+		roles[i].Name = string(r[0])
+	}
+	return roles, nil
+}
+
+// The server has no statement that writes a role, so this writes one from its attributes, the roles it is a member of, and what it was granted on the tables of the database of the session.
+// What it may do in other databases, and on what is not a table, is left out.
+func (c *conn) Grants(ctx context.Context, r driver.Role) (string, error) {
+	rows, err := c.read(ctx, `
+		SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit, rolconnlimit, rolvaliduntil
+		FROM pg_roles WHERE rolname = $1`, r.Name)
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", fmt.Errorf("role %q does not exist anymore: refresh the connection", r.Name)
+	}
+	name := Driver{}.QuoteIdent(r.Name)
+	var b strings.Builder
+	b.WriteString(createRole(name, rows[0]))
+
+	// A role can be granted another by more than one role, which is one membership to show.
+	rows, err = c.read(ctx, `
+		SELECT DISTINCT g.rolname FROM pg_auth_members m
+		JOIN pg_roles g ON g.oid = m.roleid JOIN pg_roles u ON u.oid = m.member
+		WHERE u.rolname = $1 ORDER BY 1`, r.Name)
+	if err != nil {
+		return "", err
+	}
+	for _, row := range rows {
+		b.WriteString("GRANT " + Driver{}.QuoteIdent(string(row[0])) + " TO " + name + ";\n")
+	}
+
+	// What a role may do on its own tables is not a grant, and would be a line for each of them.
+	// CockroachDB names no grantor, so its owners get those lines.
+	// One privilege granted by two roles is one to show, and is told apart before string_agg, which CockroachDB gives no DISTINCT with an order.
+	rows, err = c.read(ctx, `
+		SELECT table_schema, table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type)
+		FROM (
+			SELECT DISTINCT table_schema, table_name, privilege_type
+			FROM information_schema.table_privileges
+			WHERE grantee = $1 AND grantor IS DISTINCT FROM grantee) AS granted
+		GROUP BY 1, 2 ORDER BY 1, 2`, r.Name)
+	if err != nil {
+		return "", err
+	}
+	for _, row := range rows {
+		b.WriteString("GRANT " + string(row[2]) + " ON " + Driver{}.QuoteIdent(string(row[0])) + "." + Driver{}.QuoteIdent(string(row[1])) + " TO " + name + ";\n")
+	}
+	return b.String(), nil
+}
+
+// createRole writes the statement that creates the role named name, already quoted, from row: the columns of pg_roles that Grants reads, in its order.
+func createRole(name string, row [][]byte) string {
+	var b strings.Builder
+	b.WriteString("CREATE ROLE " + name + " WITH")
+	// Each attribute is written when it is not what CREATE ROLE gives by itself, but for LOGIN, which tells a user from a role.
+	for i, attr := range []struct{ set, unset string }{
+		{"LOGIN", "NOLOGIN"}, {"SUPERUSER", ""}, {"CREATEDB", ""}, {"CREATEROLE", ""}, {"REPLICATION", ""}, {"BYPASSRLS", ""}, {"", "NOINHERIT"},
+	} {
+		word := attr.unset
+		if string(row[i]) == "t" {
+			word = attr.set
+		}
+		if word != "" {
+			b.WriteString(" " + word)
+		}
+	}
+	if limit := string(row[7]); row[7] != nil && limit != "-1" {
+		b.WriteString(" CONNECTION LIMIT " + limit)
+	}
+	if row[8] != nil {
+		b.WriteString(" VALID UNTIL " + Driver{}.QuoteString(string(row[8])))
+	}
+	b.WriteString(";\n")
+	return b.String()
+}
+
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {
 	rows, err := c.read(ctx, `
 		SELECT c.oid, c.relkind,

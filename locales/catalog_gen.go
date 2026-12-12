@@ -1106,18 +1106,34 @@ func (msgs Messages) SidebarProcedure() string {
 	return Catalog.Format(msgs.locale, "sidebarProcedure", nil)
 }
 
+// SidebarRoles says "Roles"
+// in the language the app shows.
+//
+// The folder of the roles and users of a server, after its schemas.
+func SidebarRoles() string { return In(i18n.Locale()).SidebarRoles() }
+
+// SidebarRoles says "Roles"
+// in the language of msgs.
+//
+// The folder of the roles and users of a server, after its schemas.
+func (msgs Messages) SidebarRoles() string {
+	return Catalog.Format(msgs.locale, "sidebarRoles", nil)
+}
+
 // SidebarOpen says "Open"
 // in the language the app shows.
 //
-// In the menu of a table, which opens its rows in a tab, and of a function
-// or a procedure, which opens how it is created.
+// In the menu of a table, which opens its rows in a tab, of a function or a
+// procedure, which opens how it is created, and of a role, which opens what
+// it may do.
 func SidebarOpen() string { return In(i18n.Locale()).SidebarOpen() }
 
 // SidebarOpen says "Open"
 // in the language of msgs.
 //
-// In the menu of a table, which opens its rows in a tab, and of a function
-// or a procedure, which opens how it is created.
+// In the menu of a table, which opens its rows in a tab, of a function or a
+// procedure, which opens how it is created, and of a role, which opens what
+// it may do.
 func (msgs Messages) SidebarOpen() string {
 	return Catalog.Format(msgs.locale, "sidebarOpen", nil)
 }

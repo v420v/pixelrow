@@ -72,6 +72,11 @@ type Conn interface {
 	Routines(ctx context.Context, schema string) ([]Routine, error)
 	// Definition returns the statement that creates r, one of the Routines of schema, as the database writes it.
 	Definition(ctx context.Context, schema string, r Routine) (string, error)
+	// Roles returns the roles and users of the server, sorted by name. A database that has none returns none.
+	Roles(ctx context.Context) ([]Role, error)
+	// Grants returns statements that say what r, one of the Roles, is and may do, each ending in a semicolon.
+	// They are what the database tells of r to the user of the session, which need not be all of it.
+	Grants(ctx context.Context, r Role) (string, error)
 	Describe(ctx context.Context, schema, table string) (*TableInfo, error)
 	// References returns the foreign keys of other tables, and of the table itself, that point at table.
 	References(ctx context.Context, schema, table string) ([]Reference, error)
@@ -118,6 +123,13 @@ type Routine struct {
 	// Args tells apart the routines of one name and Kind, as the types of their arguments the way the database writes them, such as "integer, text".
 	// It is "" for a routine that takes nothing, and in a database where Name and Kind are enough to tell one.
 	Args string
+}
+
+// Role is a role or a user of a server, which some databases keep apart and others do not.
+type Role struct {
+	Name string
+	// Host is where a user of this name connects from, in a database that tells its users apart by it, and "" elsewhere.
+	Host string
 }
 
 // TableInfo is the structure of a table or view.

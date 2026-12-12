@@ -52,6 +52,7 @@ Click a connection to connect. PixelRow connects only to the connections you ope
 
 Under a connection are its schemas, and under a schema its tables and views.
 A schema that has functions or procedures lists them after its tables, in a folder named **Routines**.
+After the schemas, a folder named **Roles** lists the roles and users of the server.
 The dot at the end of a connection's row shows its state: not connected, connecting, connected, or failed to connect.
 
 Right-click an item in the tree for more:
@@ -62,6 +63,7 @@ Right-click an item in the tree for more:
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 | A function or a procedure | **Open** |
+| A role | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
 
@@ -78,10 +80,26 @@ The tab is an ordinary query tab, so you can edit and copy the text. Clicking th
 - If the routines of a schema cannot be read, the folder says why, and the tables are listed as usual.
 - TiDB, SQLite, and Redis have none to list.
 
+### Roles
+
+Click a role to open it in a query tab, which holds statements that say what the role may do. Clicking the role again returns to that tab.
+The app only reads roles: it has nothing that creates one or changes what one may do, other than a query you write.
+
+| Kind | What is listed | What the tab holds |
+| --- | --- | --- |
+| PostgreSQL, CockroachDB | The roles of the server, without the built-in ones whose names start with `pg_` | A `CREATE ROLE` statement with the role's attributes, a `GRANT` for each role it is a member of, and a `GRANT` for what it was granted on each table of the connection's database |
+| MySQL, MariaDB, TiDB | The users of the server, each with the host it connects from, and its roles | What `SHOW GRANTS` gives for it |
+| SQLite, Redis | Nothing | |
+
+- For PostgreSQL and CockroachDB, the server has no statement that writes a role, so the app writes one from what it reads. It leaves out what a role may do in other databases and on anything that is not a table, and whether the role may grant what it was granted to others. On PostgreSQL it also leaves out the tables the role owns.
+- A MySQL, MariaDB, or TiDB user that may not read the server's list of users sees only itself.
+- MariaDB writes the hash of a user's password into its grants. The app leaves it out.
+- If the roles cannot be read, the folder says why, and the schemas are listed as usual.
+
 ## Search
 
-The field at the top of the sidebar searches connections, databases, tables, functions, and procedures. It matches any part of a name and ignores case.
-Tables, functions, and procedures are searched only in open connections, since the app does not connect to the others just to search.
+The field at the top of the sidebar searches connections, databases, tables, functions, procedures, and roles. It matches any part of a name and ignores case.
+Tables, functions, procedures, and roles are searched only in open connections, since the app does not connect to the others just to search.
 
 ## Tell connections apart
 
