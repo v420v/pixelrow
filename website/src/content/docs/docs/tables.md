@@ -4,6 +4,7 @@ description: Open a table, filter and sort its rows, edit them and commit, and f
 ---
 
 Click a table in the sidebar to open it in a tab. The tab has three views: **Data**, **Structure**, and **Relations**.
+The tab is still there on the [next launch](../queries/#tabs-on-the-next-launch).
 
 ![The rows of a table](../../../../public/shots/table.png)
 

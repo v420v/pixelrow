@@ -43,6 +43,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		tabs, err := config.TabsPath()
+		if err != nil {
+			log.Fatal(err)
+		}
 		service, err := config.SecretsService(data)
 		if err != nil {
 			log.Fatal(err)
@@ -67,6 +71,7 @@ func main() {
 			Drivers:    drivers,
 			ConfigPath: path,
 			DataPath:   data,
+			TabsPath:   tabs,
 			Secrets:    secrets,
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,

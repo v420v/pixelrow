@@ -69,3 +69,17 @@ Choosing one puts it in the editor without running it.
 
 The history is shared by the tabs of a connection, and holds the last 200 queries.
 It is kept in memory until the app quits and is never written to disk, since a query can contain sensitive values.
+
+## Tabs on the next launch
+
+When the app quits, it saves the open tabs, and the next launch opens them again: in the same order, with the same tab in front of each space.
+
+- A query comes back with the text of its editor. Its results do not, and nothing runs until you run it.
+- A table comes back with its condition and the view that was showing, and a diagram with its schema. Both show **Not connected** at first, because the app connects to a database only when you ask it to. Click **Connect** to show one again. Once the connection is open in the sidebar, each of its tabs shows again as you come to it.
+- Edits that were not committed are not saved, and neither is the order a table was sorted in.
+- A table or a diagram whose connection is gone does not come back. A query does, so that its text is not lost.
+
+The tabs are saved to `tabs.json`, in the folder of [`connections.toml`](../connections/#where-they-are-saved), with permissions `0600`.
+The file holds the text of every open query, so a value typed into one is written to disk along with it.
+To save no tabs, set [`restore_tabs = false`](../config-file/#restore_tabs) in the config file.
+If the config file cannot be read when the app quits, `tabs.json` is left as it was.

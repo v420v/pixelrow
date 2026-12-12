@@ -462,6 +462,37 @@ func TestReadingTheConfigFile(t *testing.T) {
 		}
 	})
 
+	t.Run("for the tabs of the last run", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// want is whether the app is to keep no tabs.
+			want bool
+		}{
+			{
+				name: "keeps the tabs when the file says nothing of them",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name: "keeps the tabs when restore_tabs is true",
+				text: "restore_tabs = true\n",
+			},
+			{
+				name: "keeps no tabs when restore_tabs is false",
+				text: "restore_tabs = false\n",
+				want: true,
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.ForgetTabs != tt.want {
+					t.Errorf("got %v, %v, want %v", got.ForgetTabs, err, tt.want)
+				}
+			})
+		}
+	})
+
 	t.Run("for its spaces", func(t *testing.T) {
 		path := write(t, "[spaces.Shop]\ncolor = \"#2f9461\"\n[spaces.\" Content \"]\ncolors = [\"#4a6fe3\", \"#7c3aed\", \"#F0a\"]\n[spaces.Plain]\n")
 		got, err := Load(path)

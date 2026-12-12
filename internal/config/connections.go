@@ -82,7 +82,7 @@ func LoadConnections(path string) ([]Connection, error) {
 	return checked(md, file.Connections, filepath.Dir(path))
 }
 
-// SaveConnections replaces the file with conns, in their order, through a temporary file so that a failure leaves the old one.
+// SaveConnections replaces the file with conns, in their order.
 // It writes the secrets conns holds, so the caller leaves them out when a keychain keeps them.
 func SaveConnections(path string, conns []Connection) error {
 	var buf bytes.Buffer
@@ -98,11 +98,16 @@ func SaveConnections(path string, conns []Connection) error {
 		// Each encoding opens [connections], which a file may do once.
 		buf.Write(bytes.Replace(one.Bytes(), []byte("[connections]\n"), nil, 1))
 	}
+	return replace(path, buf.Bytes())
+}
+
+// replace writes data as the file of path through a temporary file, so that a failure leaves the old one, and so that it is 0600 from the first byte.
+func replace(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".connections-*.toml")
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
@@ -110,7 +115,7 @@ func SaveConnections(path string, conns []Connection) error {
 	// CreateTemp makes it 0600, and Chmod keeps that under any umask.
 	err = tmp.Chmod(fileMode)
 	if err == nil {
-		_, err = tmp.Write(buf.Bytes())
+		_, err = tmp.Write(data)
 	}
 	if err == nil {
 		err = tmp.Sync()
