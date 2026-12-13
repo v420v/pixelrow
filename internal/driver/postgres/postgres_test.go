@@ -412,3 +412,35 @@ func TestWritingARole(t *testing.T) {
 		})
 	}
 }
+
+func TestTheDDLOfCockroachDB(t *testing.T) {
+	tests := []struct {
+		name string
+		// statement is what CockroachDB gives for SHOW CREATE.
+		statement string
+		want      string
+	}{
+		{
+			name:      "ends a statement that comes without a semicolon with one",
+			statement: "CREATE TABLE public.t (id INT8 NOT NULL)",
+			want:      "CREATE TABLE public.t (id INT8 NOT NULL);",
+		},
+		{
+			name:      "keeps the one semicolon the statement of a table comes with",
+			statement: "CREATE TABLE public.t (id INT8 NOT NULL) WITH (schema_locked = true);",
+			want:      "CREATE TABLE public.t (id INT8 NOT NULL) WITH (schema_locked = true);",
+		},
+		{
+			name:      "keeps the one semicolon the statement of a view comes with",
+			statement: "CREATE VIEW public.v (id) AS SELECT id FROM public.t;",
+			want:      "CREATE VIEW public.v (id) AS SELECT id FROM public.t;",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ended(tt.statement); got != tt.want {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+}

@@ -451,10 +451,15 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			return nil, err
 		}
 		if len(rows) > 0 {
-			info.DDL = string(rows[0][0]) + ";"
+			info.DDL = ended(string(rows[0][0]))
 		}
 	}
 	return info, nil
+}
+
+// CockroachDB ends the statement with a semicolon or with none, by its version.
+func ended(statement string) string {
+	return strings.TrimSuffix(strings.TrimSpace(statement), ";") + ";"
 }
 
 func serialType(typ string) string {
