@@ -67,7 +67,9 @@ type QueryPane struct {
 	follow func(schema, table, cond string)
 
 	editor *editor.State
-	split  float32
+	// font is the font of the pane's editors, read as each is built, or nil for the toolkit's own.
+	font  *ui.Font
+	split float32
 	// inspector shows the whole value of a cell of the result.
 	inspector inspector
 
@@ -152,6 +154,14 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 		return false
 	}
 	return p
+}
+
+// code builds the editor of st in the font that font points to, whose zero fields, as a nil font, leave the toolkit's own.
+func code(c *ui.Context, st *editor.State, font *ui.Font) ui.Element {
+	if font != nil {
+		st.Font = *font
+	}
+	return editor.View(c, st)
 }
 
 // noBars turns off the bars of an editor that find a text or go to a line, for one too small to hold them.
@@ -302,7 +312,7 @@ func (p *QueryPane) View(c *ui.Context) {
 		} else {
 			hairline(c)
 			ui.SplitVerticalPercent(c, &p.split, func() {
-				editor.View(c, p.editor).Fill().AutoFocus()
+				code(c, p.editor, p.font).Fill().AutoFocus()
 			}, func() {
 				p.resultView(c)
 			}).Grow(1).FillWidth()
@@ -333,7 +343,7 @@ func (p *QueryPane) filterView(c *ui.Context) {
 		// The completions say that they show by being built, in the editor below.
 		p.table.suggesting = false
 		pill.Background(t.Text.Alpha(shade)).Gap(t.Space(2)).Children(func() {
-			editor.View(c, p.editor).Grow(1).MinWidth(0)
+			code(c, p.editor, p.font).Grow(1).MinWidth(0)
 			p.queryButton(c)
 		})
 	})
@@ -362,7 +372,7 @@ func (p *QueryPane) queryButton(c *ui.Context) {
 	ui.Popover(c, b, &tr.queryOpen, func() {
 		ui.Row(c).Width(520).Padding(t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Start).Children(func() {
 			ui.Scroll(c).Grow(1).MinWidth(0).MaxHeight(320).Children(func() {
-				editor.View(c, tr.query).FillWidth()
+				code(c, tr.query, p.font).FillWidth()
 			})
 			iconButton(c, iconCopy, locales.TableQueryCopy()).OnClick(func() { c.WriteClipboard(tr.query.Buffer.String()) })
 		})

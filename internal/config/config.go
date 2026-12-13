@@ -243,6 +243,17 @@ type Space struct {
 	Colors []string
 }
 
+// Editor is the [editor] table: the font the app shows SQL and other code in.
+type Editor struct {
+	// Font is the family of a font of the system, or several by commas of which the first one there is used, or "" for the app's own.
+	Font string
+	// Size is the size of the text, or 0 for the app's own.
+	Size float64
+}
+
+// The sizes an [editor] table can give: below, the text cannot be read, and above, a line no longer fits a pane.
+const minEditorSize, maxEditorSize = 8, 40
+
 type File struct {
 	// Connections are in the order the file lists them.
 	Connections []Connection
@@ -255,6 +266,7 @@ type File struct {
 	Language string
 	// ForgetTabs is set when the app is to keep no tabs from one run to the next, by restore_tabs = false.
 	ForgetTabs bool
+	Editor     Editor
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -291,6 +303,10 @@ func Load(path string) (File, error) {
 			Color  string   `toml:"color"`
 			Colors []string `toml:"colors"`
 		} `toml:"spaces"`
+		Editor struct {
+			Font string   `toml:"font"`
+			Size *float64 `toml:"size"`
+		} `toml:"editor"`
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
@@ -309,6 +325,13 @@ func Load(path string) (File, error) {
 	}
 
 	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
+	out.Editor.Font = strings.TrimSpace(file.Editor.Font)
+	if size := file.Editor.Size; size != nil {
+		if *size < minEditorSize || *size > maxEditorSize {
+			return File{}, fmt.Errorf("editor has an invalid size %v: write one from %d to %d", *size, minEditorSize, maxEditorSize)
+		}
+		out.Editor.Size = *size
+	}
 	for name, space := range file.Spaces {
 		colors := space.Colors
 		switch {

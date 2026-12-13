@@ -372,6 +372,7 @@ func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab
 		update: a.update,
 		schema: schema,
 		table:  table,
+		font:   &a.connections.font,
 	}
 	tb.relations = &relations{
 		dial:   tb.structure.dial,
@@ -463,6 +464,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	conf, _ := a.connections.conf(conn)
 	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
+	pane.font = &a.connections.font
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
 	if a.histories == nil {
 		a.histories = map[string]*history{}

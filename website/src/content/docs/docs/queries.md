@@ -20,6 +20,8 @@ While a query runs, **Cancel** stops it on the server.
 
 Each tab has its own database session, so a slow query in one tab does not block another.
 
+To change the font and the text size of the editor, set [`[editor]`](../config-file/#editor) in the config file.
+
 ## Completion
 
 The editor completes names as you type, using the connection's schemas:

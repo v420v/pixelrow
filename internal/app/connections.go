@@ -49,6 +49,8 @@ type connections struct {
 	onEdit   func(conn string)
 	onDelete func(conn string)
 	footer   func(c *ui.Context)
+	// font is the font of the editors, as the config file last gave it. Its zero fields are for the toolkit to fill.
+	font ui.Font
 	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
 	onLanguage func(tag string)
 	// language is what onLanguage was last called with, once languageSet.
@@ -645,6 +647,7 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 		s.language, s.languageSet = lang, true
 		s.onLanguage(lang)
 	}
+	s.font = editorFont(file.Editor)
 
 	names := map[string]bool{}
 	for _, conf := range mine {
@@ -968,4 +971,13 @@ func chosenLook(c *ui.Context, item ui.Element, chosen bool) {
 	if chosen {
 		item.Background(c.Theme().SurfacePressed)
 	}
+}
+
+// editorFont is the font of an [editor] table. The system's monospaced font follows the one the table names, for what that one lacks, or when the system does not have it.
+func editorFont(e config.Editor) ui.Font {
+	font := ui.Font{Size: float32(e.Size)}
+	if e.Font != "" {
+		font.Family = e.Font + ", " + monospace
+	}
+	return font
 }

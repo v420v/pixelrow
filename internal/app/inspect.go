@@ -90,7 +90,7 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 		} else {
 			// The key gives each value an editor of its own, with its own scroll and selection.
 			c.Key(in.text)
-			editor.View(c, in.text).Fill()
+			code(c, in.text, p.font).Fill()
 		}
 		hairline(c)
 		ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(0.5), t.Space(3)).AlignItems(ui.Center).Children(func() {
