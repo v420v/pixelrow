@@ -391,3 +391,41 @@ func TestTheUserOfTheSession(t *testing.T) {
 		})
 	}
 }
+
+func TestSequences(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		created     string
+		ident       string
+		next, start int64
+		want        string
+	}{
+		{
+			name:    "writes where a sequence stands after how it is created, as the next value it gives",
+			created: "CREATE SEQUENCE `ticket_numbers` start with 10001",
+			ident:   "`helpdesk`.`ticket_numbers`",
+			next:    16001,
+			start:   10001,
+			want:    "CREATE SEQUENCE `ticket_numbers` start with 10001;\nSELECT SETVAL(`helpdesk`.`ticket_numbers`, 16001, 0);",
+		},
+		{
+			name:    "writes only how a sequence is created when it has given no value",
+			created: "CREATE SEQUENCE `ticket_numbers` start with 10001",
+			ident:   "`helpdesk`.`ticket_numbers`",
+			next:    10001,
+			start:   10001,
+			want:    "CREATE SEQUENCE `ticket_numbers` start with 10001;",
+		},
+		{
+			name:    "writes only how a sequence is created when the server does not tell where it stands, as TiDB does not",
+			created: "CREATE SEQUENCE `trip_numbers` start with 700001",
+			want:    "CREATE SEQUENCE `trip_numbers` start with 700001;",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := sequenceText(c.created, c.ident, c.next, c.start); got != c.want {
+				t.Errorf("got %q want %q", got, c.want)
+			}
+		})
+	}
+}

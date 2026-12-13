@@ -52,6 +52,7 @@ Click a connection to connect. PixelRow connects only to the connections you ope
 
 Under a connection are its schemas, and under a schema its tables and views.
 A schema that has functions or procedures lists them after its tables, in a folder named **Routines**.
+A schema that has sequences lists them after that, in a folder named **Sequences**.
 After the schemas, a folder named **Roles** lists the roles and users of the server.
 The dot at the end of a connection's row shows its state: not connected, connecting, connected, or failed to connect.
 
@@ -63,6 +64,7 @@ Right-click an item in the tree for more:
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 | A function or a procedure | **Open** |
+| A sequence | **Open** |
 | A role | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
@@ -79,6 +81,28 @@ The tab is an ordinary query tab, so you can edit and copy the text. Clicking th
 - MySQL and MariaDB list a routine to a user they do not show its body to. The tab then says so, and which privilege shows it.
 - If the routines of a schema cannot be read, the folder says why, and the tables are listed as usual.
 - TiDB, SQLite, and Redis have none to list.
+
+### Sequences
+
+Click a sequence to open it in a query tab, which holds the statement that creates it.
+If the sequence has given a value, and the database shows it to you, a second statement follows that sets the sequence to where it stands:
+
+```sql
+CREATE SEQUENCE public.invoice_numbers AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1;
+SELECT setval('public.invoice_numbers', 5000, true);
+```
+
+The tab is an ordinary query tab. To move a sequence, change the number in the second statement and run that statement alone.
+MariaDB only moves a sequence forward this way.
+
+- For PostgreSQL, the app writes the first statement from the sequence's settings. `OWNED BY` names the column that owns the sequence, as a `serial` column does.
+- PostgreSQL creates the sequence of an identity column with the column. A comment above the statement then names the column.
+- CockroachDB, MariaDB, and TiDB write the first statement themselves.
+- For MariaDB, the number in the second statement is the next value the sequence gives that is not in its cache.
+- For TiDB, the tab holds the first statement only.
+- For MariaDB and TiDB, PixelRow lists a sequence in the folder, not among the tables. The tables to choose from in a MariaDB dump still include the sequences.
+- If the sequences of a schema cannot be read, the folder says why, and the tables are listed as usual.
+- MySQL, SQLite, and Redis have none to list.
 
 ### Roles
 

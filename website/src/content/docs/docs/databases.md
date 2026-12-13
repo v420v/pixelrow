@@ -59,7 +59,7 @@ database = "rides"
 
 - The app talks to TiDB the way it talks to MySQL, and dumps and loads it with MySQL's tools. It is tested with TiDB 8.5.
 - The schemas in the tree are the cluster's databases, so you can run a SQL file on one of them from its menu.
-- A sequence is not listed among the tables, since it has no rows to read.
+- A sequence is listed under [**Sequences**](../connections/#sequences), not among the tables, since it has no rows to read.
 - `options` takes what a MySQL connection takes, such as `tls` for a cluster that only accepts encrypted connections.
 - A connection to TiDB cannot be [read-only](../read-only/#redis-and-tidb).
 - A dump reads every table as it was when the dump started, from a snapshot: see [Exports, dumps, and SQL files](../files/#tidb).

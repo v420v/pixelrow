@@ -300,6 +300,13 @@ CREATE TYPE showcase.mood AS ENUM ('sad', 'ok', 'happy');
 CREATE TYPE showcase.point3d AS (x double precision, y double precision, z double precision);
 CREATE DOMAIN showcase.percentage AS numeric(5, 2) CHECK (VALUE BETWEEN 0 AND 100);
 
+-- Sequences: one that has given values, one that has given none, one whose name needs quoting, and the one a serial column owns.
+CREATE SEQUENCE showcase.invoice_numbers START WITH 1000 INCREMENT BY 10;
+SELECT setval('showcase.invoice_numbers', 1250);
+CREATE SEQUENCE showcase.unused_numbers;
+CREATE SEQUENCE showcase."Odd Numbers" INCREMENT BY -2 MAXVALUE 99 CYCLE;
+CREATE TABLE showcase.serials (id serial PRIMARY KEY, note text);
+
 CREATE TABLE showcase.data_types (
     id              integer PRIMARY KEY,
     label           text NOT NULL,

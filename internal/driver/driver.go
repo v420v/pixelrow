@@ -77,6 +77,11 @@ type Conn interface {
 	Routines(ctx context.Context, schema string) ([]Routine, error)
 	// Definition returns the statement that creates r, one of the Routines of schema, as the database writes it.
 	Definition(ctx context.Context, schema string, r Routine) (string, error)
+	// Sequences returns the names of the sequences of schema, sorted. A database that has none returns none.
+	Sequences(ctx context.Context, schema string) ([]string, error)
+	// Sequence returns the statement that creates the sequence name, one of the Sequences of schema, ending in a semicolon.
+	// A statement that sets the sequence to where it stands follows on a line of its own, when it has given a value and the database tells which.
+	Sequence(ctx context.Context, schema, name string) (string, error)
 	// Roles returns the roles and users of the server, sorted by name. A database that has none returns none.
 	Roles(ctx context.Context) ([]Role, error)
 	// Grants returns statements that say what r, one of the Roles, is and may do, each ending in a semicolon.
@@ -277,6 +282,12 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// Dumping is what a Conn implements when the program that dumps its database takes by name more than its Tables, as that of MariaDB takes sequences.
+type Dumping interface {
+	// Dumped returns what a dump of some of schema chooses from, sorted by name: its Tables, and what else the program takes as one.
+	Dumped(ctx context.Context, schema string) ([]Table, error)
+}
 
 // Scanning is what Results implement when the rows of some result sets are scanned out of the database, each at a cost, as the keys of Redis are.
 type Scanning interface {

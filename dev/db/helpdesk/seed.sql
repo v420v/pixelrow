@@ -52,7 +52,7 @@ CREATE TABLE sla_policies (
     PRIMARY KEY (plan, priority)
 );
 
--- Ticket numbers come from a sequence, which MariaDB lists among the tables.
+-- Ticket numbers come from a sequence, which MariaDB lists among the tables and the app in a folder of its own.
 CREATE SEQUENCE ticket_numbers START WITH 10001 INCREMENT BY 1;
 
 -- Every earlier state of a ticket is kept: SELECT … FOR SYSTEM_TIME ALL shows them.

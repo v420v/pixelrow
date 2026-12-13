@@ -70,6 +70,8 @@
   "sidebarView": "ビュー",
   "sidebarMaterializedView": "マテリアライズドビュー",
   "sidebarRoutines": "ルーチン",
+  "sidebarSequences": "シーケンス",
+  "sidebarSequence": "シーケンス",
   "sidebarFunction": "関数",
   "sidebarProcedure": "プロシージャ",
   "sidebarRoles": "ロール",

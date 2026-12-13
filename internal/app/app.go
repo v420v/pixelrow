@@ -154,6 +154,7 @@ func New(o Options) *App {
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine
+	a.connections.onSequence = a.openSequence
 	a.connections.onRole = a.openRole
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
@@ -831,6 +832,10 @@ func (a *App) openDiagram(conn, schema string) {
 // The tab is a query like any other, for the user to change what it holds and run it.
 func (a *App) openRoutine(conn, schema string, r driver.Routine, read func(done func(ddl string, err error))) {
 	a.openText(conn, "\x00routine\x00"+schema+"\x00"+routineKey(r), r.Name, read)
+}
+
+func (a *App) openSequence(conn, schema, name string, read func(done func(ddl string, err error))) {
+	a.openText(conn, "\x00sequence\x00"+schema+"\x00"+name, name, read)
 }
 
 func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {
