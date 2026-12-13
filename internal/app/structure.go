@@ -169,7 +169,7 @@ func (s *structure) load() {
 			if info.DDL != "" {
 				buf := editor.NewBuffer(info.DDL)
 				buf.SetLanguage(editor.LanguageNamed("SQL"))
-				s.ddl = &editor.State{Buffer: buf, Label: "DDL", ReadOnly: true, FitContent: true, NoActiveLine: true}
+				s.ddl = &editor.State{Buffer: buf, Label: "DDL", ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true}
 			}
 		})
 	}()

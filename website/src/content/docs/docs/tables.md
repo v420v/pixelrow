@@ -62,6 +62,8 @@ The referenced table opens with the key's condition in the filter field, where y
 
 This view shows the table's columns with their types, defaults, and keys, along with its indexes, its foreign keys, and the DDL that creates it, when the database provides it.
 
+To read a view's definition, click the view in the sidebar and open **Structure**. Its DDL is the statement that defines the view.
+
 ## Relations
 
 This view is a small diagram of the tables this one references and the tables that reference it. Click a table's name to open that table's **Relations** view.
