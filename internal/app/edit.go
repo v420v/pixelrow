@@ -270,13 +270,17 @@ func (r *result) deleteRows(clicked int) {
 	}
 }
 
-// drawn returns the start of the value a cell of column col draws: more runes than the column shows at its width, and no more.
-// Laying out the whole of each long value took seconds when a tab came to the front. The inspector shows the whole value.
 func (r *result) drawn(s string, col int) string {
 	width := r.columns[col].Width
 	if set, ok := r.table.Columns.Widths[r.columns[col].ID]; ok {
 		width = set
 	}
+	return cut(s, width)
+}
+
+// cut returns the start of s that a cell of this width draws: more runes than show in it, and no more.
+// Laying out the whole of each long value took seconds when a tab came to the front. The inspector shows the whole value.
+func cut(s string, width float32) string {
 	// No glyph of the cells' font is this narrow, so what is cut is out of sight.
 	runes := int(width) / 4
 	if len(s) <= runes {

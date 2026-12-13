@@ -1,6 +1,6 @@
 ---
 title: Running queries
-description: Write SQL with completion, run one statement or all of them, and read, sort, and copy the results.
+description: Write SQL with completion, run one statement or all of them, read a plan as a tree, and read, sort, and copy the results.
 ---
 
 Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> to open a query on the connection selected in the sidebar.
@@ -44,6 +44,40 @@ Click a header to sort the rows by that column, and click again to sort descendi
 To sort by more than one column, hold <kbd>Shift</kbd> or <kbd>⌘</kbd> and click another header.
 
 The rows of a query cannot be edited. To change rows, open the table: see [Browsing and editing rows](../tables/).
+
+## Read a plan
+
+To see how the database runs a query, run it with `EXPLAIN`.
+PixelRow shows the plan as a tree, with each step under the step that reads from it.
+
+- The first column shows what a step does, and the table or index it reads.
+- The other columns show the step's expected cost and rows. If the statement ran the query, as `EXPLAIN ANALYZE` does, they also show its actual time, rows, and loops.
+- **Details** shows the rest of what the database reports for the step, such as its filter.
+- PixelRow leaves out a column when no step has a value for it.
+- Lines about the whole plan, such as its execution time, appear under the tree.
+
+Click a step's arrow to hide or show the steps under it.
+The status line shows how many steps the plan has.
+
+To see the rows as the database returned them, click **Plan**. Click it again to go back to the tree.
+
+PixelRow shows these plans as a tree:
+
+| Database | Statements |
+| --- | --- |
+| PostgreSQL | `EXPLAIN` and `EXPLAIN ANALYZE`, in the text format |
+| CockroachDB | `EXPLAIN` and `EXPLAIN ANALYZE` |
+| MySQL | `EXPLAIN FORMAT=TREE` and `EXPLAIN ANALYZE` |
+| TiDB | `EXPLAIN` and `EXPLAIN ANALYZE` |
+| SQLite | `EXPLAIN QUERY PLAN` |
+
+PixelRow shows every other plan as rows:
+
+- A plan in JSON, XML, or YAML.
+- The table that `EXPLAIN` returns in MySQL and MariaDB.
+- The plans that `EXPLAIN (OPT)` and `EXPLAIN (VEC)` return in CockroachDB.
+- The instructions that `EXPLAIN` returns in SQLite.
+- A plan of more than 1,000 rows.
 
 ## Read a whole value
 

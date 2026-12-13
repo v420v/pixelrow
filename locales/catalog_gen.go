@@ -1736,6 +1736,158 @@ func (msgs Messages) ResultRows(count int) string {
 	return Catalog.Format(msgs.locale, "resultRows", map[string]any{"count": count})
 }
 
+// PlanTree says "Plan"
+// in the language the app shows.
+//
+// The button under the result of an EXPLAIN that shows the plan of the
+// query as a tree of steps, and that shows the rows the database gave when
+// it is clicked again.
+func PlanTree() string { return In(i18n.Locale()).PlanTree() }
+
+// PlanTree says "Plan"
+// in the language of msgs.
+//
+// The button under the result of an EXPLAIN that shows the plan of the
+// query as a tree of steps, and that shows the rows the database gave when
+// it is clicked again.
+func (msgs Messages) PlanTree() string {
+	return Catalog.Format(msgs.locale, "planTree", nil)
+}
+
+// PlanTreeTip says "Show the plan as a tree"
+// in the language the app shows.
+//
+// The tooltip of the button that shows a plan as a tree.
+func PlanTreeTip() string { return In(i18n.Locale()).PlanTreeTip() }
+
+// PlanTreeTip says "Show the plan as a tree"
+// in the language of msgs.
+//
+// The tooltip of the button that shows a plan as a tree.
+func (msgs Messages) PlanTreeTip() string {
+	return Catalog.Format(msgs.locale, "planTreeTip", nil)
+}
+
+// PlanOperation says "Operation"
+// in the language the app shows.
+//
+// A column of the tree of a plan: what a step does, such as a scan or a
+// join, and the table or index it does it to.
+func PlanOperation() string { return In(i18n.Locale()).PlanOperation() }
+
+// PlanOperation says "Operation"
+// in the language of msgs.
+//
+// A column of the tree of a plan: what a step does, such as a scan or a
+// join, and the table or index it does it to.
+func (msgs Messages) PlanOperation() string {
+	return Catalog.Format(msgs.locale, "planOperation", nil)
+}
+
+// PlanCost says "Cost"
+// in the language the app shows.
+//
+// A column of the tree of a plan: the cost the database expects of a step.
+func PlanCost() string { return In(i18n.Locale()).PlanCost() }
+
+// PlanCost says "Cost"
+// in the language of msgs.
+//
+// A column of the tree of a plan: the cost the database expects of a step.
+func (msgs Messages) PlanCost() string {
+	return Catalog.Format(msgs.locale, "planCost", nil)
+}
+
+// PlanRows says "Rows"
+// in the language the app shows.
+//
+// A column of the tree of a plan: how many rows the database expects of a
+// step.
+func PlanRows() string { return In(i18n.Locale()).PlanRows() }
+
+// PlanRows says "Rows"
+// in the language of msgs.
+//
+// A column of the tree of a plan: how many rows the database expects of a
+// step.
+func (msgs Messages) PlanRows() string {
+	return Catalog.Format(msgs.locale, "planRows", nil)
+}
+
+// PlanActualTime says "Actual Time"
+// in the language the app shows.
+//
+// A column of the tree of a plan: how long a step took when the query ran.
+func PlanActualTime() string { return In(i18n.Locale()).PlanActualTime() }
+
+// PlanActualTime says "Actual Time"
+// in the language of msgs.
+//
+// A column of the tree of a plan: how long a step took when the query ran.
+func (msgs Messages) PlanActualTime() string {
+	return Catalog.Format(msgs.locale, "planActualTime", nil)
+}
+
+// PlanActualRows says "Actual Rows"
+// in the language the app shows.
+//
+// A column of the tree of a plan: how many rows a step gave when the query
+// ran.
+func PlanActualRows() string { return In(i18n.Locale()).PlanActualRows() }
+
+// PlanActualRows says "Actual Rows"
+// in the language of msgs.
+//
+// A column of the tree of a plan: how many rows a step gave when the query
+// ran.
+func (msgs Messages) PlanActualRows() string {
+	return Catalog.Format(msgs.locale, "planActualRows", nil)
+}
+
+// PlanLoops says "Loops"
+// in the language the app shows.
+//
+// A column of the tree of a plan: how many times a step ran.
+func PlanLoops() string { return In(i18n.Locale()).PlanLoops() }
+
+// PlanLoops says "Loops"
+// in the language of msgs.
+//
+// A column of the tree of a plan: how many times a step ran.
+func (msgs Messages) PlanLoops() string {
+	return Catalog.Format(msgs.locale, "planLoops", nil)
+}
+
+// PlanDetails says "Details"
+// in the language the app shows.
+//
+// A column of the tree of a plan: the rest of what the database says of a
+// step, such as its condition.
+func PlanDetails() string { return In(i18n.Locale()).PlanDetails() }
+
+// PlanDetails says "Details"
+// in the language of msgs.
+//
+// A column of the tree of a plan: the rest of what the database says of a
+// step, such as its condition.
+func (msgs Messages) PlanDetails() string {
+	return Catalog.Format(msgs.locale, "planDetails", nil)
+}
+
+// PlanSteps says "{count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+//
+// The status line, under the tree of a plan: how many steps it has.
+func PlanSteps(count int) string { return In(i18n.Locale()).PlanSteps(count) }
+
+// PlanSteps says "{count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+//
+// The status line, under the tree of a plan: how many steps it has.
+func (msgs Messages) PlanSteps(count int) string {
+	return Catalog.Format(msgs.locale, "planSteps", map[string]any{"count": count})
+}
+
 // JobFailed says "{label} failed: {reason}"
 // in the language the app shows.
 //

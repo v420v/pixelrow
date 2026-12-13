@@ -122,6 +122,8 @@ type result struct {
 	edits *edits
 	// links holds the foreign key of each column that has one, for a result of the pane's table.
 	links map[int]*link
+	// plan is the tree the rows tell, for a result that is the plan of a query, or nil for any other.
+	plan *plan
 	// sort is the order the header shows, the first column sorted by first, and sortWas the one the rows are in.
 	sort, sortWas []ui.SortOrder
 	// id keys the table so that each result starts with fresh scroll and column state.
@@ -403,6 +405,8 @@ func (p *QueryPane) setView(c *ui.Context) {
 	switch {
 	case r == nil || len(r.columns) == 0:
 		ui.Column(c).Fill()
+	case r.planned():
+		p.planView(c, r)
 	case p.inspector.open:
 		ui.SplitPercent(c, &p.inspector.split, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
 	default:
@@ -480,7 +484,11 @@ func (p *QueryPane) statusView(c *ui.Context) {
 			default:
 				ui.Text(c, r.summary()).TextColor(t.TextMuted).Grow(1)
 			}
-			if len(r.columns) > 0 {
+			if r.plan != nil {
+				toggleButton(c, iconPlan, locales.PlanTree(), r.planned()).Tooltip(locales.PlanTreeTip()).OnClick(func() { r.plan.rows = !r.plan.rows })
+			}
+			// The value panel is of a cell of the rows, which a tree has none of.
+			if len(r.columns) > 0 && !r.planned() {
 				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() { p.inspector.open = !p.inspector.open })
 			}
 			if len(r.columns) > 0 && p.saveFile != nil {
@@ -805,6 +813,7 @@ func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
 			r.total++
 		}
 		r.command = res.Command()
+		r.plan = planOf(p.drv, r)
 		rs = append(rs, r)
 	}
 	err = res.Close()
@@ -847,6 +856,8 @@ func (r *result) summary() string {
 		if s == "" {
 			s = locales.ResultDone()
 		}
+	case r.planned():
+		s = locales.PlanSteps(r.plan.steps)
 	case r.total > len(r.rows):
 		s = locales.ResultShowingFirst(len(r.rows), r.total)
 	case r.more:
