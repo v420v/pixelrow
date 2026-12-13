@@ -30,9 +30,8 @@ type tableRef struct {
 	queryOpen bool
 	// suggesting is set while the field shows completions, which take Enter then.
 	suggesting bool
-	// order is the column the database sorts the rows by, or "" for the order of their keys.
-	order      string
-	descending bool
+	// order is the columns the database sorts the rows by, the first of them first, or none for the order of their keys.
+	order []driver.Order
 }
 
 // cell is a place in a result: the row counts the rows read, or those shown, as its use says.

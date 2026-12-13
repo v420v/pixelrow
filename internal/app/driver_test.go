@@ -27,14 +27,13 @@ func (testDriver) QuoteIdent(name string) string {
 func (testDriver) QuoteString(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 func (testDriver) Placeholder(n int) string    { return "$" + strconv.Itoa(n) }
 func (d testDriver) Select(q driver.Query) (string, bool) {
-	order := ""
-	if q.Order != "" {
-		order = d.QuoteIdent(q.Order)
-		if q.Descending {
-			order += " DESC"
+	term := func(o driver.Order) string {
+		if o.Descending {
+			return d.QuoteIdent(o.Column) + " DESC"
 		}
+		return d.QuoteIdent(o.Column)
 	}
-	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, term, d.QuoteIdent), true
 }
 func (testDriver) InsertDefaults(table string) string {
 	return "INSERT INTO " + table + " DEFAULT VALUES"

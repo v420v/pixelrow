@@ -41,14 +41,19 @@ type Driver interface {
 	DefaultSchema(database string) string
 }
 
+// Order is one of the columns the rows of a Query are sorted by.
+type Order struct {
+	Column     string
+	Descending bool
+}
+
 // Query is what the tab of a table reads of it.
 type Query struct {
 	Schema, Table string
 	// Where is a condition as the user wrote it, in the SQL of the database, or "" for every row.
 	Where string
-	// Order is the column the rows are sorted by, or "" for the order of Keys alone.
-	Order      string
-	Descending bool
+	// Order is the columns the rows are sorted by, the first of them first, or none for the order of Keys alone.
+	Order []Order
 	// Keys are the columns of the primary key, which order the rows that Order leaves equal, so that no page repeats or misses a row.
 	Keys []string
 	// Limit is how many rows are read at most, or 0 for all of them, and Offset how many are passed over first.

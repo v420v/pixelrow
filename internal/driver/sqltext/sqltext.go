@@ -6,6 +6,7 @@
 package sqltext
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -244,19 +245,19 @@ func isNameByte(c byte) bool {
 }
 
 // Select writes the query of q over from, the table as the database names it.
-// order is what sorts by q.Order as the database writes it, or "" when q has none, and quote how it writes a name.
-func Select(from string, q driver.Query, order string, quote func(string) string) string {
+// term is how the database writes sorting by one column of q.Order, and quote how it writes a name.
+func Select(from string, q driver.Query, term func(driver.Order) string, quote func(string) string) string {
 	sql := "SELECT * FROM " + from
 	if strings.TrimSpace(q.Where) != "" {
 		// The line ends a comment the condition may end in, which would take the parenthesis with it.
 		sql += " WHERE (" + q.Where + "\n)"
 	}
 	var keys []string
-	if order != "" {
-		keys = append(keys, order)
+	for _, o := range q.Order {
+		keys = append(keys, term(o))
 	}
 	for _, key := range q.Keys {
-		if key != q.Order {
+		if !slices.ContainsFunc(q.Order, func(o driver.Order) bool { return o.Column == key }) {
 			keys = append(keys, quote(key))
 		}
 	}

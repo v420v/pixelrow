@@ -155,14 +155,14 @@ func (Driver) Statements(text string) []driver.Span { return dialect.Statements(
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // MySQL sorts NULL the other way and has no NULLS LAST, so whether the value is NULL is sorted by first.
 func (d Driver) Select(q driver.Query) (string, bool) {
-	order := ""
-	if name := d.QuoteIdent(q.Order); q.Order != "" {
-		order = name + " IS NULL, " + name
-		if q.Descending {
-			order = name + " IS NOT NULL, " + name + " DESC"
+	term := func(o driver.Order) string {
+		name := d.QuoteIdent(o.Column)
+		if o.Descending {
+			return name + " IS NOT NULL, " + name + " DESC"
 		}
+		return name + " IS NULL, " + name
 	}
-	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, term, d.QuoteIdent), true
 }
 
 type conn struct {

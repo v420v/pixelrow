@@ -41,6 +41,7 @@ The status line shows how many rows were read and how long the query took, or wh
 - A database error is shown as the database reported it, with its detail and hint when it provides them.
 
 Click a header to sort the rows by that column, and click again to sort descending. `NULL` comes after every value, or before every value when descending.
+To sort by more than one column, hold <kbd>Shift</kbd> or <kbd>⌘</kbd> and click another header.
 
 The rows of a query cannot be edited. To change rows, open the table: see [Browsing and editing rows](../tables/).
 

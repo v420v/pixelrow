@@ -330,7 +330,9 @@ func TestOrdering(t *testing.T) {
 		// nullsFirst is set for a database that sorts NULL before every value, as CockroachDB does.
 		nullsFirst bool
 		descending bool
-		want       string
+		// then, if not "", is a second column sorted by, descending.
+		then string
+		want string
 	}{
 		{
 			name: "leaves NULL where PostgreSQL sorts it, after every value",
@@ -352,10 +354,19 @@ func TestOrdering(t *testing.T) {
 			descending: true,
 			want:       ` ORDER BY "na""me" DESC NULLS FIRST`,
 		},
+		{
+			name: "sorts by a second column where the first is equal, each in its own direction",
+			then: "age",
+			want: ` ORDER BY "na""me", "age" DESC`,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectOf(Driver{NullsFirst: tt.nullsFirst}, driver.Query{Schema: "s", Table: "t", Order: `na"me`, Descending: tt.descending})
+			order := []driver.Order{{Column: `na"me`, Descending: tt.descending}}
+			if tt.then != "" {
+				order = append(order, driver.Order{Column: tt.then, Descending: true})
+			}
+			got := selectOf(Driver{NullsFirst: tt.nullsFirst}, driver.Query{Schema: "s", Table: "t", Order: order})
 			if want := `SELECT * FROM "s"."t"` + tt.want; got != want {
 				t.Errorf("got %q want %q", got, want)
 			}
