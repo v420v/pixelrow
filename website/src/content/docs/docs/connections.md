@@ -39,7 +39,7 @@ To stop keeping a password of `config.toml` in plain text, delete that connectio
 | Button | What it does |
 | --- | --- |
 | **+** (**New Connection**) | Opens the form of a new connection |
-| **Close Tabs** (the broom) | Closes the tabs of the current space |
+| **Close Tabs** (the broom) | Closes the tabs of the current space, except pinned tabs |
 | **Open Config File** | Opens the config file in your system's default editor |
 | **Reload** | Reads the config file again |
 

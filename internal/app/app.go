@@ -89,6 +89,8 @@ type tab struct {
 	// asleep is set for a tab kept from the last run that reads from its database to show anything, until the user connects it.
 	// Showing it would otherwise connect to a database the user did not open.
 	asleep bool
+	// pinned keeps the tab before those of its bar that are not, and out of what sweep closes.
+	pinned bool
 }
 
 // Options is what the app needs from the system around it.
@@ -324,6 +326,10 @@ func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 		a.moveTab(act.from, act.to, act.area)
 	case act.dropped != 0:
 		a.dropTab(act.dropped, act.area, act.side)
+	case act.pin != 0:
+		a.pin(act.pin, true)
+	case act.unpin != 0:
+		a.pin(act.unpin, false)
 	case act.focus != 0:
 		if i := a.tabIndex(act.focus); i >= 0 {
 			a.active = i
@@ -435,6 +441,8 @@ type tabAction struct {
 	area int
 	// focus is the id of the tab shown by an area that was pressed, or 0.
 	focus int
+	// pin is the id of a tab to pin, and unpin of one to let go, or 0.
+	pin, unpin int
 }
 
 // draggedTab is the id of the tab a drag carries.
@@ -616,7 +624,8 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 			i := slices.Index(a.tabs, tb)
 			// Room opens beside a tab that a held one is over, on the side the held one would land: it takes this tab's place, pushing it the other way.
 			from := a.tabIndex(a.lifted)
-			gap := still && from >= 0 && from != i
+			// None beside a tab that the held one cannot lie beside: a pinned tab stays before those that are not.
+			gap := still && from >= 0 && from != i && a.tabs[from].pinned == tb.pinned
 			var before ui.Element
 			if gap && from > i {
 				c.Key(gapKey(tb.id))
@@ -670,6 +679,13 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 					}
 					m.Separator()
 				}
+				if tb.pinned {
+					if m.Item(locales.TabsUnpin()).Chosen() {
+						act.unpin = tb.id
+					}
+				} else if m.Item(locales.TabsPin()).Chosen() {
+					act.pin = tb.id
+				}
 				if m.Item(locales.TabsClose()).Chosen() {
 					act.close = i
 				}
@@ -710,7 +726,12 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 				}
 				ui.Text(c, tb.conn).FontSize(smallText).FontWeight(600).TextColor(name).SingleLine()
 				ui.Text(c, tb.title).FontSize(smallText).TextColor(title).SingleLine()
-				if iconButton(c, iconClose, locales.TabsCloseNamed(tb.conn, tb.title)).Size(18, 18).Clicked() {
+				// A pinned tab has its pin where the others have what closes them, so that a click meant for the tab does not close it. The menu still does.
+				if tb.pinned {
+					if iconButton(c, iconPin, locales.TabsUnpinNamed(tb.conn, tb.title)).Size(18, 18).Clicked() {
+						act.unpin = tb.id
+					}
+				} else if iconButton(c, iconClose, locales.TabsCloseNamed(tb.conn, tb.title)).Size(18, 18).Clicked() {
 					act.close = i
 				}
 			})
@@ -1007,12 +1028,42 @@ func (a *App) moveTab(from, to, area int) {
 	}
 	shown := a.tabs[a.active]
 	moved := a.tabs[from]
+	// A place among the tabs of the other kind is none it can take, so it keeps its own, and still comes to the area.
+	if a.tabs[to].pinned != moved.pinned {
+		to = from
+	}
 	a.tabs = slices.Delete(a.tabs, from, from+1)
 	a.tabs = slices.Insert(a.tabs, to, moved)
 	if moved.area != area {
 		moved.area, shown, a.refocus = area, moved, true
 	}
 	a.active = slices.Index(a.tabs, shown)
+	a.order()
+}
+
+// The pinned tabs come before all the others and not only those of their own bar, which is the same in every bar: a bar shows its tabs in the order they are in among all.
+func (a *App) order() {
+	if len(a.tabs) == 0 {
+		return
+	}
+	shown := a.tabs[min(a.active, len(a.tabs)-1)]
+	slices.SortStableFunc(a.tabs, func(x, y *tab) int {
+		switch {
+		case x.pinned == y.pinned:
+			return 0
+		case x.pinned:
+			return -1
+		}
+		return 1
+	})
+	a.active = slices.Index(a.tabs, shown)
+}
+
+func (a *App) pin(id int, pinned bool) {
+	if i := a.tabIndex(id); i >= 0 {
+		a.tabs[i].pinned = pinned
+		a.order()
+	}
 }
 
 // lands reports whether letting the tab of id go on side s of the area r changes anything.
@@ -1101,8 +1152,8 @@ func (a *App) closeTab(i int) {
 	a.active = min(i, max(len(a.tabs)-1, 0))
 }
 
-// sweeps reports whether sweep closes tb: a tab with edits not yet committed stays, as closing it would lose them without a word.
-func (a *App) sweeps(tb *tab) bool { return !tb.pane.unsaved() }
+// sweeps reports whether sweep closes tb: a tab with edits not yet committed stays, as closing it would lose them without a word, and so does one the user pinned, to keep.
+func (a *App) sweeps(tb *tab) bool { return !tb.pinned && !tb.pane.unsaved() }
 
 // sweep closes the tabs of the space in view, which are those the bar shows.
 func (a *App) sweep() {

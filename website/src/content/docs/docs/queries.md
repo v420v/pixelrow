@@ -131,9 +131,21 @@ The menu has these items when the pane has other tabs to keep.
 - A tab keeps its text, its results, and its database session when it moves to another pane.
 - Each [space](../spaces/) has its own panes.
 
+## Pin a tab
+
+Pin a tab to keep it at the start of its tab bar.
+To pin a tab, right-click it and choose **Pin Tab**.
+
+- A pinned tab shows a pin in place of its close button.
+- Pinned tabs come first in the tab bar. You can drag a pinned tab to another place among the pinned tabs. Dropping a tab on a tab of the other kind doesn't change the order. If that tab is in another pane, the dropped tab still joins that pane.
+- **Close Tabs** leaves pinned tabs open.
+- To close a pinned tab, right-click it and choose **Close Tab**.
+
+To unpin a tab, click its pin, or right-click the tab and choose **Unpin Tab**.
+
 ## Tabs on the next launch
 
-When the app quits, it saves the open tabs, and the next launch opens them again: in the same order and the same panes, with the same tab showing in each pane.
+When the app quits, it saves the open tabs, and the next launch opens them again: in the same order and the same panes, with the same tab showing in each pane and the same tabs pinned.
 
 - A query comes back with the text of its editor. Its results do not, and nothing runs until you run it.
 - A table comes back with its condition and the view that was showing, and a diagram with its schema. Both show **Not connected** at first, because the app connects to a database only when you ask it to. Click **Connect** to show one again. Once the connection is open in the sidebar, each of its tabs shows again as you come to it.
