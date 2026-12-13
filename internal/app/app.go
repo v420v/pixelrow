@@ -2,6 +2,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -33,17 +34,23 @@ type App struct {
 	// catalogs holds the tables known for completion, by connection.
 	catalogs map[string]*catalog
 
-	// tabs are those of every space. A tab belongs to the space of its connection, and the bar shows those of the space in view.
+	// tabs are those of every space. A tab belongs to the space of its connection, and the bars show those of the space in view.
+	// active is the place among them of the tab in front: the one the area with the focus shows.
 	tabs   []*tab
 	active int
-	// bar is the tabs the bar showed in the last frame, and chosen the index among them of the one in front, which the bar writes once that frame is built.
-	// chosenWas is what chosen was as the frame was built, to tell a choice of the bar from a tab the app brought to the front.
-	bar               []*tab
-	chosen, chosenWas int
+	// bar is the tabs of the space in view, in every area, as arrange last found them.
+	bar []*tab
+	// layouts holds how the tabs of each space are laid out, by its name, once the space has been in view.
+	layouts map[string]*area
+	// areas counts the areas of tabs made, to tell them apart.
+	areas int
+	// focus is the id of the area that shows the tab in front. What opens a tab opens it there, and the shortcuts of a query run its query.
+	focus int
+	// refocus is set when the focus went to another area by other means than a press in it, as by a tab let go there.
+	// The tab that area shows then takes the keyboard, which would stay in the area that had it and type there.
+	refocus bool
 	// front is the id of the tab last in front in each space, to come back to.
 	front map[string]int
-	// revealed is the id of the tab the bar last scrolled to.
-	revealed int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
 	ids     int
 	queries int
@@ -61,6 +68,8 @@ type tab struct {
 	table string
 	title string
 	pane  *QueryPane
+	// area is the id of the area that holds the tab, and 0 until arrange gives it one.
+	area int
 	// structure and relations are nil for a blank query.
 	structure *structure
 	relations *relations
@@ -197,7 +206,7 @@ func titleStrip(c *ui.Context) ui.Element {
 
 func (a *App) tabsView(c *ui.Context) {
 	t := c.Theme()
-	a.arrange()
+	root := a.arrange()
 	if len(a.bar) == 0 {
 		ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
 			ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
@@ -207,29 +216,96 @@ func (a *App) tabsView(c *ui.Context) {
 	}
 
 	act := tabAction{close: -1, from: -1}
-	ui.Column(c).Fill().Children(func() {
-		// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
-		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
-		bar.Children(func() {
-			a.tabBar(c, &act)
-		})
-		// Let go past the last tab, a dragged tab goes to the end.
-		if id, ok := ui.Drop[draggedTab](bar); ok {
-			act.from, act.to = a.tabIndex(int(id)), len(a.tabs)-1
+	leaves, splits := root.place(frame{w: 1, h: 1})
+	// The areas are built side by side in the sheet whatever the tree is, each placed by its frame: one built inside the halves of a split would lose what it holds, as where its editor is scrolled to, whenever an area beside it is split or closed.
+	sheet := ui.Column(c).Fill()
+	room := sheet.Bounds()
+	sheet.Children(func() {
+		for _, p := range leaves {
+			a.areaView(c, p, len(leaves) > 1, &act)
 		}
-		hairline(c)
-		// The key gives each tab its own editor and table state.
-		tb := a.tabs[a.active]
-		// Read each time, so a color or readonly changed in the config file shows after a reload.
-		if conf, ok := a.connections.conf(tb.conn); ok {
-			a.mark(tb.pane, conf)
+		for _, p := range splits {
+			lineView(c, p, room)
 		}
-		// One tab at a time, as it comes to the front, so that opening a connection does not open a session for each of its tabs at once.
-		if tb.asleep && a.connections.opened(tb.conn) {
-			a.wake(tb)
+	})
+	a.refocus = false
+	switch {
+	case act.close >= 0:
+		a.closeTab(act.close)
+	case act.from >= 0:
+		a.moveTab(act.from, act.to, act.area)
+	case act.dropped != 0:
+		a.dropTab(act.dropped, act.area, act.side)
+	case act.focus != 0:
+		if i := a.tabIndex(act.focus); i >= 0 {
+			a.active = i
 		}
-		c.Key([2]int{tb.id, tb.view})
-		ui.Column(c).Grow(1).FillWidth().Children(func() {
+	}
+}
+
+// tabAction is what the user did to the tabs while they were built, to apply once the loop over them is done.
+type tabAction struct {
+	// close is the index of the tab to close, or -1.
+	close int
+	// from and to are where a tab dragged to a bar was and where it goes, and from is -1 when none was dropped on one.
+	from, to int
+	// dropped is the id of a tab let go over what an area shows, on side of it, or 0.
+	dropped int
+	side    side
+	// area is the id of the area a dragged tab goes to.
+	area int
+	// focus is the id of the tab shown by an area that was pressed, or 0.
+	focus int
+}
+
+// draggedTab is the id of the tab a drag carries.
+type draggedTab int
+
+type barKey int
+
+// several is set when the space has other areas, and the one with the focus is to be told from them.
+func (a *App) areaView(c *ui.Context, p placed, several bool, act *tabAction) {
+	r := p.area
+	tb := r.bar[r.chosen]
+	// Read each time, so a color or readonly changed in the config file shows after a reload.
+	if conf, ok := a.connections.conf(tb.conn); ok {
+		a.mark(tb.pane, conf)
+	}
+	// One tab at a time, as it comes to the front, so that opening a connection does not open a session for each of its tabs at once.
+	if tb.asleep && a.connections.opened(tb.conn) {
+		a.wake(tb)
+	}
+	tb.pane.aside = r.id != a.focus
+	// The editor of a query takes the keyboard, to be typed in. A tab without one takes it from the editor that has it, which would otherwise go on being typed in.
+	refocus := a.refocus && r.id == a.focus
+	typed := !tb.asleep && tb.diagram == nil && tb.view == 0 && tb.pane.table == nil
+	tb.pane.grab = refocus && typed
+	within := func(e ui.Element) ui.Element {
+		return e.Absolute().LeftPercent(p.x * 100).TopPercent(p.y * 100).WidthPercent(p.w * 100).HeightPercent(p.h * 100)
+	}
+	// The key gives each tab its own editor and table state, which it keeps as it goes from one area to another.
+	c.Key([2]int{tb.id, tb.view})
+	// The room of the bar is left above it, which is built after it to lie over it.
+	body := within(ui.Column(c)).Padding(barHeight+1, 0, 0, 0)
+	body.Children(func() {
+		shown := ui.Column(c).Fill()
+		if several && refocus && !typed {
+			shown.Focus()
+		}
+		landing := sideMiddle
+		id, over := ui.DragOver[draggedTab](shown)
+		if over {
+			x, y, _ := shown.PointerPosition()
+			size := shown.Bounds()
+			landing = sideAt(x, y, size.W, size.H)
+			over = a.lands(int(id), r, landing)
+		}
+		if id, ok := ui.Drop[draggedTab](shown); ok {
+			x, y, _ := shown.PointerPosition()
+			size := shown.Bounds()
+			act.dropped, act.area, act.side = int(id), r.id, sideAt(x, y, size.W, size.H)
+		}
+		shown.Children(func() {
 			switch {
 			case tb.asleep:
 				a.asleepView(c, tb)
@@ -242,33 +318,94 @@ func (a *App) tabsView(c *ui.Context) {
 			default:
 				tb.pane.View(c)
 			}
+			if over {
+				landingView(c, landing)
+			}
 		})
 	})
-	switch {
-	case act.close >= 0:
-		a.closeTab(act.close)
-	case act.from >= 0 && act.from != act.to:
-		a.moveTab(act.from, act.to)
+	c.Key(barKey(r.id))
+	top := within(ui.Column(c)).Height(barHeight + 1)
+	if several && r.id == a.focus {
+		// A line of the accent along the top tells the area with the focus from the others.
+		top.InsetShadow(0, 2, 0, 0, c.Theme().Accent)
+	}
+	top.Children(func() {
+		// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
+		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
+		bar.Children(func() {
+			a.tabBar(c, r, several, act)
+		})
+		// Let go past the last tab, a dragged tab goes to the end.
+		if id, ok := ui.Drop[draggedTab](bar); ok {
+			act.from, act.to, act.area = a.tabIndex(int(id)), len(a.tabs)-1, r.id
+		}
+		hairline(c)
+	})
+	if several && r.id != a.focus && (body.PressedInside() || top.PressedInside()) {
+		act.focus = tb.id
 	}
 }
 
-// tabAction is what the user did to the tabs while they were built, to apply once the loop over them is done.
-type tabAction struct {
-	// close is the index of the tab to close, or -1.
-	close int
-	// from and to are where a dragged tab was and where it goes, and from is -1 when none was dropped.
-	from, to int
+// The shade is over the part of an area that a tab let go there would take: all of it for the middle, and the half on its side otherwise.
+func landingView(c *ui.Context, s side) {
+	t := c.Theme()
+	e := ui.Column(c).Absolute().LeftPercent(0).TopPercent(0).WidthPercent(100).HeightPercent(100)
+	switch s {
+	case sideLeft:
+		e.WidthPercent(50)
+	case sideRight:
+		e.LeftPercent(50).WidthPercent(50)
+	case sideUp:
+		e.HeightPercent(50)
+	case sideDown:
+		e.TopPercent(50).HeightPercent(50)
+	}
+	e.Background(t.Accent.Alpha(0.14)).Border(1, t.Accent.Alpha(0.6))
 }
 
-// draggedTab is the id of the tab a drag carries.
-type draggedTab int
-
-func (a *App) tabBar(c *ui.Context, act *tabAction) {
+// The pointer drags the line between the halves of an area that is split, to give one more of the room and the other less.
+// room is where the sheet of the areas lies, to know how far a drag goes in the shares of the halves.
+func lineView(c *ui.Context, p placed, room ui.Rect) {
 	t := c.Theme()
-	tabs := ui.TabsBase(c, &a.chosen, len(a.bar))
+	r := p.area
+	// Wider than the line that shows, for the pointer to find it.
+	const grip = 7
+	c.Key(r)
+	handle := ui.Column(c).Absolute().Center()
+	if r.down {
+		handle.LeftPercent(p.x*100).WidthPercent(p.w*100).TopPercent((p.y+p.h*r.share)*100).Height(grip).Translate(0, -(grip-1)/2).Cursor(ui.CursorResizeNS)
+	} else {
+		handle.TopPercent(p.y*100).HeightPercent(p.h*100).LeftPercent((p.x+p.w*r.share)*100).Width(grip).Translate(-(grip-1)/2, 0).Cursor(ui.CursorResizeEW)
+	}
+	// The share is written as the view is built, as the toolkit has no handler for a drag: it gives each move to one build alone, so that a view built twice for a frame moves the line once.
+	dx, dy, held := handle.Dragged()
+	if held {
+		if r.down {
+			r.drag(dy, room.H*p.h)
+		} else {
+			r.drag(dx, room.W*p.w)
+		}
+	}
+	color := t.Border
+	if held || handle.Hovered() {
+		color = t.Accent
+	}
+	handle.Children(func() {
+		line := ui.Column(c).Shrink(0).Background(color)
+		if r.down {
+			line.FillWidth().Height(1)
+		} else {
+			line.FillHeight().Width(1)
+		}
+	})
+}
+
+func (a *App) tabBar(c *ui.Context, r *area, several bool, act *tabAction) {
+	t := c.Theme()
+	tabs := ui.TabsBase(c, &r.chosen, len(r.bar))
 	// The tabs lie on the bar as the items of the tree lie on the sidebar: rounded, and apart.
 	tabs.List.Height(barHeight).AlignItems(ui.Center).Gap(2).Padding(0, t.Space(2)).Children(func() {
-		for at, tb := range a.bar {
+		for at, tb := range r.bar {
 			// The index among all the tabs, which is what closing and moving go by.
 			i := slices.Index(a.tabs, tb)
 			c.Key(tb.id)
@@ -276,23 +413,37 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 			item := tabs.Tab(at).Row().Shrink(0).Height(tabHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(1.5), 0, t.Space(3)).
 				BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 			// The tab shown is marked as the item chosen in the tree is, and the others stay back.
+			// Among several areas, only the one with the focus marks its tab so: the others mark theirs as a tab under the pointer.
 			name, title := t.TextMuted, t.TextMuted
 			switch {
-			case i == a.active:
+			case tb.id == r.front && r.id == a.focus:
 				name, title = t.Text, t.Text
 				item.Background(glass(c).SurfacePressed)
+			case tb.id == r.front:
+				name, title = t.Text, t.Text
+				item.Background(glass(c).SurfaceHover)
 			case item.Hovered():
 				// A shade that the color of the bar shows through.
 				item.Background(glass(c).SurfaceHover)
 			}
-			if i == a.active {
+			if tb.id == r.front {
 				// A tab opened or chosen from elsewhere, as from the tree, can be out of view.
-				if a.revealed != tb.id {
-					a.revealed = tb.id
+				if r.revealed != tb.id {
+					r.revealed = tb.id
 					item.ScrollIntoView()
 				}
 			}
 			item.ContextMenu(func(m *ui.Menu) {
+				// A tab alone in its area has no other to leave behind in it.
+				if len(r.bar) > 1 {
+					if m.Item(locales.TabsSplitRight()).Chosen() {
+						act.dropped, act.area, act.side = tb.id, r.id, sideRight
+					}
+					if m.Item(locales.TabsSplitDown()).Chosen() {
+						act.dropped, act.area, act.side = tb.id, r.id, sideDown
+					}
+					m.Separator()
+				}
 				if m.Item(locales.TabsClose()).Chosen() {
 					act.close = i
 				}
@@ -310,13 +461,13 @@ func (a *App) tabBar(c *ui.Context, act *tabAction) {
 				item.InsetShadow(edge, 0, 0, 0, t.Accent)
 			}
 			if id, ok := ui.Drop[draggedTab](item); ok {
-				act.from, act.to = a.tabIndex(int(id)), i
+				act.from, act.to, act.area = a.tabIndex(int(id)), i, r.id
 			}
 			item.Children(func() {
 				// The connection's color marks its tabs, in full on the one shown.
 				if conf, _ := a.connections.conf(tb.conn); conf.Color != "" {
 					dot := ui.Hex(conf.Color)
-					if i != a.active {
+					if tb.id != r.front {
 						dot = dot.Alpha(0.45)
 					}
 					colorDot(c, dot)
@@ -482,6 +633,10 @@ func (a *App) addTab(conn, table, title string) *tab {
 		a.catalog(conn).complete(text, offset, show)
 	}
 	tb := &tab{id: a.ids, conn: conn, table: table, title: title, pane: pane}
+	// Beside the tab in front of its space, which is in the area with the focus there.
+	if i := a.tabIndex(a.front[conf.Space]); i >= 0 {
+		tb.area = a.tabs[i].area
+	}
 	a.tabs = append(a.tabs, tb)
 	a.show(len(a.tabs) - 1)
 	return tb
@@ -489,6 +644,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 
 // show brings tab i to the front, and into view the space it belongs to.
 func (a *App) show(i int) {
+	a.refocus = a.refocus || a.tabs[i].area != a.focus
 	a.active = i
 	if conf, ok := a.connections.conf(a.tabs[i].conn); ok {
 		if a.front == nil {
@@ -499,15 +655,40 @@ func (a *App) show(i int) {
 	}
 }
 
-// arrange sets bar to the tabs of the space in view, and brings one of them to the front when the tab in front is of another space.
-func (a *App) arrange() {
-	// What the bar chose is among the tabs it was built with.
-	if a.chosen != a.chosenWas && a.chosen < len(a.bar) {
-		if i := slices.Index(a.tabs, a.bar[a.chosen]); i >= 0 {
-			a.active = i
+// arrange gives each area of the space in view the tabs of its bar, closes the areas left without one, and brings a tab of the space to the front when the tab in front is of another.
+// It returns the tree of the areas, and is safe to call again before anything changes.
+func (a *App) arrange() *area {
+	space := a.connections.space()
+	if a.layouts == nil {
+		a.layouts = map[string]*area{}
+	}
+	if a.front == nil {
+		a.front = map[string]int{}
+	}
+	root := a.layouts[space]
+	if root == nil {
+		a.areas++
+		root = &area{id: a.areas}
+	}
+	// The bar of an area out of view is built again when its space comes back, at its start, and scrolls to its tab again then.
+	for name, other := range a.layouts {
+		if name != space {
+			for _, leaf := range other.leaves() {
+				leaf.revealed = 0
+			}
 		}
 	}
-	space := a.connections.space()
+	leaves := root.leaves()
+	for _, leaf := range leaves {
+		// What a bar chose is among the tabs it was built with.
+		if leaf.chosen != leaf.chosenWas && leaf.chosen < len(leaf.bar) {
+			if i := slices.Index(a.tabs, leaf.bar[leaf.chosen]); i >= 0 {
+				a.active = i
+			}
+		}
+		leaf.bar = leaf.bar[:0]
+	}
+
 	a.bar = a.bar[:0]
 	for _, tb := range a.tabs {
 		// A tab whose connection left the config file belongs nowhere, and shows everywhere rather than hide what was typed in it.
@@ -515,27 +696,56 @@ func (a *App) arrange() {
 			a.bar = append(a.bar, tb)
 		}
 	}
-	if len(a.bar) == 0 {
-		return
+	// A tab with no area here, as one new to the space or one that shows in every space, goes where the tab last in front here is.
+	home := leaves[0]
+	if i := a.tabIndex(a.front[space]); i >= 0 {
+		home = cmp.Or(root.find(a.tabs[i].area), home)
 	}
-	a.active = min(a.active, len(a.tabs)-1)
-	a.chosen = slices.Index(a.bar, a.tabs[a.active])
-	if a.chosen < 0 {
-		// The tab last in front here, or, as when that one was closed, the one that took its place in the bar.
-		a.chosen = slices.IndexFunc(a.bar, func(tb *tab) bool { return tb.id == a.front[space] })
-		if a.chosen < 0 {
-			a.chosen = slices.IndexFunc(a.bar, func(tb *tab) bool { return slices.Index(a.tabs, tb) >= a.active })
-			if a.chosen < 0 {
-				a.chosen = len(a.bar) - 1
-			}
+	for _, tb := range a.bar {
+		leaf := root.find(tb.area)
+		if leaf == nil {
+			leaf, tb.area = home, home.id
 		}
-		a.active = slices.Index(a.tabs, a.bar[a.chosen])
+		leaf.bar = append(leaf.bar, tb)
 	}
-	if a.front == nil {
-		a.front = map[string]int{}
+	for _, leaf := range leaves {
+		if len(leaf.bar) == 0 {
+			// The last area stays, for the tabs the space gets next.
+			root = cmp.Or(root.without(leaf.id), root)
+		}
 	}
-	a.front[space] = a.tabs[a.active].id
-	a.chosenWas = a.chosen
+	a.layouts[space] = root
+	if len(a.bar) == 0 {
+		return root
+	}
+
+	a.active = min(a.active, len(a.tabs)-1)
+	shown := a.tabs[a.active]
+	if !slices.Contains(a.bar, shown) {
+		// The tab last in front here, or, as when that one was closed, the one that took its place among the tabs.
+		at := slices.IndexFunc(a.bar, func(tb *tab) bool { return tb.id == a.front[space] })
+		if at < 0 {
+			at = slices.IndexFunc(a.bar, func(tb *tab) bool { return slices.Index(a.tabs, tb) >= a.active })
+		}
+		if at < 0 {
+			at = len(a.bar) - 1
+		}
+		shown = a.bar[at]
+		a.active = slices.Index(a.tabs, shown)
+	}
+	a.focus, a.front[space] = shown.area, shown.id
+	for _, leaf := range root.leaves() {
+		if leaf.id == a.focus {
+			leaf.front = shown.id
+		}
+		at := slices.IndexFunc(leaf.bar, func(tb *tab) bool { return tb.id == leaf.front })
+		if at < 0 {
+			// The tab the area showed was closed or went to another area, and the one that took its place in the bar shows.
+			at = min(leaf.chosenWas, len(leaf.bar)-1)
+		}
+		leaf.chosen, leaf.chosenWas, leaf.front = at, at, leaf.bar[at].id
+	}
+	return root
 }
 
 func (a *App) mark(pane *QueryPane, conf config.Connection) {
@@ -550,8 +760,8 @@ func (a *App) tabIndex(id int) int {
 	return slices.IndexFunc(a.tabs, func(tb *tab) bool { return tb.id == id })
 }
 
-// The tab shown stays shown.
-func (a *App) moveTab(from, to int) {
+// The tab shown stays shown, unless the tab moved comes to another area, which then shows it and has the focus.
+func (a *App) moveTab(from, to, area int) {
 	if from < 0 || to < 0 || from >= len(a.tabs) || to >= len(a.tabs) {
 		return
 	}
@@ -559,7 +769,40 @@ func (a *App) moveTab(from, to int) {
 	moved := a.tabs[from]
 	a.tabs = slices.Delete(a.tabs, from, from+1)
 	a.tabs = slices.Insert(a.tabs, to, moved)
+	if moved.area != area {
+		moved.area, shown, a.refocus = area, moved, true
+	}
 	a.active = slices.Index(a.tabs, shown)
+}
+
+// lands reports whether letting the tab of id go on side s of the area r changes anything.
+// It does not in the area the tab is in already, nor beside it when the tab is alone there, as the split would leave that area without a tab.
+func (a *App) lands(id int, r *area, s side) bool {
+	i := a.tabIndex(id)
+	if i < 0 {
+		return false
+	}
+	return a.tabs[i].area != r.id || s != sideMiddle && len(r.bar) > 1
+}
+
+// dropTab moves the tab of id to the area at of the space in view, or, for a side of it, to a new area there that takes half its room.
+// The tab comes to the front, in the area it went to.
+func (a *App) dropTab(id, at int, s side) {
+	space := a.connections.space()
+	root := a.layouts[space]
+	if root == nil {
+		return
+	}
+	r, i := root.find(at), a.tabIndex(id)
+	if r == nil || i < 0 || !a.lands(id, r, s) {
+		return
+	}
+	if s != sideMiddle {
+		a.areas++
+		a.layouts[space] = root.split(at, s, a.areas)
+		at = a.areas
+	}
+	a.moveTab(i, i, at)
 }
 
 // catalog returns what is known of the tables of the connection named conn, shared by its tabs.
@@ -584,11 +827,38 @@ func (a *App) catalog(conn string) *catalog {
 }
 
 func (a *App) closeTab(i int) {
-	a.tabs[i].pane.Close()
-	a.tabs = append(a.tabs[:i], a.tabs[i+1:]...)
-	if a.active > i || a.active >= len(a.tabs) {
-		a.active = max(a.active-1, 0)
+	closed, shown := a.tabs[i], a.tabs[a.active]
+	closed.pane.Close()
+	a.tabs = slices.Delete(a.tabs, i, i+1)
+	if shown != closed {
+		a.active = slices.Index(a.tabs, shown)
+		return
 	}
+	// The keyboard may have been in the tab closed, and goes to the one that comes to the front.
+	a.refocus = true
+	// The tab after it in its area comes to the front, or the one before it.
+	same := func(tb *tab) bool { return tb.area == closed.area }
+	if next := slices.IndexFunc(a.tabs[i:], same); next >= 0 {
+		a.active = i + next
+		return
+	}
+	for at := i - 1; at >= 0; at-- {
+		if same(a.tabs[at]) {
+			a.active = at
+			return
+		}
+	}
+	// Its area closes with it, and the focus goes to the area that takes its room.
+	for _, root := range a.layouts {
+		if near := root.beside(closed.area); near != nil {
+			if at := a.tabIndex(near.front); at >= 0 {
+				a.active = at
+				return
+			}
+		}
+	}
+	// Alone in its space: arrange chooses a tab of the space that comes into view.
+	a.active = min(i, max(len(a.tabs)-1, 0))
 }
 
 // sweeps reports whether sweep closes tb: a tab with edits not yet committed stays, as closing it would lose them without a word.

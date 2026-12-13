@@ -36,6 +36,10 @@ type QueryPane struct {
 	Color ui.Color
 	// ReadOnly says the connection takes no writes, so the rows shown are not offered for editing.
 	ReadOnly bool
+	// aside is set while the pane shows beside the one in front, which alone takes the shortcuts of the window, and the keyboard as it comes into view.
+	aside bool
+	// grab is set for the frames in which the editor is to take the keyboard from wherever it is.
+	grab bool
 	// history, if not nil, is where the queries run by hand are kept, shared by the tabs of the connection.
 	history     *history
 	historyOpen bool
@@ -264,13 +268,16 @@ func (p *QueryPane) View(c *ui.Context) {
 	if p.table == nil {
 		p.markTarget(t.Accent.Alpha(0.09))
 	}
-	if p.table != nil {
+	switch {
+	case p.aside:
+	case p.table != nil:
 		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.Reload)
-	} else {
+		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
+	default:
 		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
 		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyEnter, p.runAll)
+		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 	}
-	c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
@@ -315,7 +322,13 @@ func (p *QueryPane) View(c *ui.Context) {
 		} else {
 			hairline(c)
 			ui.SplitVerticalPercent(c, &p.split, func() {
-				code(c, p.editor, p.font).Fill().AutoFocus()
+				ed := code(c, p.editor, p.font).Fill()
+				switch {
+				case p.grab:
+					ed.Focus()
+				case !p.aside:
+					ed.AutoFocus()
+				}
 			}, func() {
 				p.resultView(c)
 			}).Grow(1).FillWidth()

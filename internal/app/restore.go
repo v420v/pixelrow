@@ -26,8 +26,37 @@ func (a *App) keep() {
 		return
 	}
 	kept := config.Tabs{Front: a.active, Queries: a.queries}
+	// held holds the ids of the areas that have a tab, which alone are kept: a layout stays in the file no longer than its tabs do.
+	held := map[int]bool{}
 	for _, tb := range a.tabs {
-		k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view}
+		held[tb.area] = true
+	}
+	for _, k := range a.unread {
+		held[k.Area] = true
+	}
+	// tops holds the id of the tab each area kept shows, and areas the ids of those areas.
+	tops, areas := map[int]bool{}, map[int]bool{}
+	for space, root := range a.layouts {
+		k := root.kept(held)
+		// One area is what a space has without a layout.
+		if k == nil || k.First == nil {
+			continue
+		}
+		if kept.Areas == nil {
+			kept.Areas = map[string]*config.Area{}
+		}
+		kept.Areas[space] = k
+		for _, leaf := range root.leaves() {
+			if held[leaf.id] {
+				tops[leaf.front], areas[leaf.id] = true, true
+			}
+		}
+	}
+	for _, tb := range a.tabs {
+		k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Top: tops[tb.id]}
+		if areas[tb.area] {
+			k.Area = tb.area
+		}
 		if conf, ok := a.connections.conf(tb.conn); ok {
 			k.Shown = a.front[conf.Space] == tb.id
 		}
@@ -58,6 +87,19 @@ func (a *App) restore() {
 	if err != nil {
 		return
 	}
+	// An area takes the id it had, which its tabs were kept with, and the areas made from here on are numbered after them.
+	seen := map[int]bool{}
+	for space, k := range kept.Areas {
+		if root := restoredArea(k, seen); root != nil {
+			if a.layouts == nil {
+				a.layouts = map[string]*area{}
+			}
+			a.layouts[space] = root
+		}
+	}
+	for id := range seen {
+		a.areas = max(a.areas, id)
+	}
 	// front is the tab to show, the one kept as in front or the last before it that came back, and shown the tab in front of each space.
 	front, shown := -1, map[string]int{}
 	for i, k := range kept.Tabs {
@@ -74,6 +116,14 @@ func (a *App) restore() {
 		}
 		if conf, ok := a.connections.conf(tb.conn); ok && k.Shown {
 			shown[conf.Space] = tb.id
+		}
+		for _, root := range a.layouts {
+			if leaf := root.find(k.Area); leaf != nil {
+				tb.area = leaf.id
+				if k.Top {
+					leaf.front = tb.id
+				}
+			}
 		}
 	}
 	if len(a.tabs) == 0 {
