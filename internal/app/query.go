@@ -168,6 +168,11 @@ func code(c *ui.Context, st *editor.State, font *ui.Font) ui.Element {
 	if font != nil {
 		st.Font = *font
 	}
+	// The caret is the color of the text it writes, where the toolkit's is the accent.
+	if st.Theme == nil {
+		st.Theme = &editor.Theme{}
+	}
+	st.Theme.Cursor = c.Theme().Text
 	return editor.View(c, st)
 }
 
@@ -321,7 +326,7 @@ func (p *QueryPane) View(c *ui.Context) {
 			ui.Column(c).Grow(1).FillWidth().Children(func() { p.resultView(c) })
 		} else {
 			hairline(c)
-			ui.SplitVerticalPercent(c, &p.split, func() {
+			split(c, func(first, second func()) ui.Element { return ui.SplitVerticalPercent(c, &p.split, first, second) }, func() {
 				ed := code(c, p.editor, p.font).Fill()
 				switch {
 				case p.grab:
@@ -421,7 +426,7 @@ func (p *QueryPane) setView(c *ui.Context) {
 	case r.planned():
 		p.planView(c, r)
 	case p.inspector.open:
-		ui.SplitPercent(c, &p.inspector.split, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
+		split(c, func(first, second func()) ui.Element { return ui.SplitPercent(c, &p.inspector.split, first, second) }, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
 	default:
 		p.rowsView(c, r)
 	}

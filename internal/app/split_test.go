@@ -191,12 +191,58 @@ func TestTabsSideBySide(t *testing.T) {
 			})
 		}
 
-		t.Run("shades the half a dragged tab would take before it is let go", func(t *testing.T) {
+		t.Run("makes room in a bar beside the tab that a held tab is over", func(t *testing.T) {
+			w := newSideWindow(t, 4)
+			was, _ := w.tester.Find("Query 2")
+			x, y := was.X+was.W/2, was.Y+was.H/2
+			w.hold(4, x, y)
+			w.settle()
+			w.tester.Move(x+1, y)
+			w.settle()
+			first, _ := w.tester.Find("Query 1")
+			now, _ := w.tester.Find("Query 2")
+			if now.X-first.X-first.W < was.W/2 {
+				t.Errorf("the tabs of the queries 1 and 2 are at %v and %v, want room for a tab between them", first, now)
+			}
+			w.tester.Release(x+1, y)
+			w.settle()
+			w.shows(">1 [4] 2 3")
+		})
+		t.Run("makes room for a held tab on the side it is held over, before it is let go", func(t *testing.T) {
+			w := newSideWindow(t, 3)
+			x, y := w.spot(0, 0.1, 0.5)
+			was, _ := w.tester.Find("Query 1")
+			w.hold(3, x, y)
+			w.settle()
+			now, _ := w.tester.Find("Query 1")
+			if now.X-was.X < w.sheet().W/4 {
+				t.Errorf("the tab of the query 1 went from %v to %v, want half the room to its left open", was.X, now.X)
+			}
+			if got, want := w.layout(), ">1 2 [3]"; got != want {
+				t.Errorf("the panes are %q before the tab is let go, want %q", got, want)
+			}
+		})
+		t.Run("shows what a held tab shows beside the pointer, and leaves its place in the bar empty", func(t *testing.T) {
+			w := newSideWindow(t, 2)
+			x, y := w.spot(0, 0.5, 0.5)
+			w.hold(2, x, y)
+			w.settle()
+			if w.tester.HasText("Query 2") {
+				t.Errorf("the tab of the held query shows in its bar among %q", w.tester.Texts())
+			}
+			body, ok := w.tester.Find("Ready")
+			if !ok || body.X < x || body.Y < y || body.X-x > heldWidth {
+				t.Errorf("what the held query shows is at %v, want beside the pointer at %v, %v", body, x, y)
+			}
+		})
+		t.Run("shows the shell of the window where a held tab would open a pane", func(t *testing.T) {
 			w := newSideWindow(t, 2)
 			x, y := w.spot(0, 0.9, 0.5)
-			leftWas, rightWas := w.color(0, 0.25, 0.8), w.color(0, 0.75, 0.8)
+			// Above the pointer, which what the held tab shows is under.
+			leftWas, rightWas := w.color(0, 0.25, 0.3), w.color(0, 0.75, 0.3)
 			w.hold(2, x, y)
-			left, right := w.color(0, 0.25, 0.8), w.color(0, 0.75, 0.8)
+			w.settle()
+			left, right := w.color(0, 0.25, 0.3), w.color(0, 0.75, 0.3)
 			w.tester.Release(x, y)
 			if left != leftWas || right == rightWas {
 				t.Errorf("with a tab over the right edge, the left half went from %v to %v and the right half from %v to %v", leftWas, left, rightWas, right)
@@ -510,6 +556,19 @@ func TestTabsSideBySide(t *testing.T) {
 		t.Run("gives each of two new panes half the room", func(t *testing.T) {
 			if left, right := widths(split(t)); left != right {
 				t.Errorf("the areas are %v and %v wide", left, right)
+			}
+		})
+		t.Run("shows the shell of the window between two panes", func(t *testing.T) {
+			w := split(t)
+			left, _ := widths(w)
+			x, y := int(w.sheet().X+left), int(w.sheet().Y+w.sheet().H/2)
+			img := w.tester.Image()
+			// A point of each pane away from its edges, and two of the room between them, either side of its middle.
+			pane, other := img.At(x-shellGap*4, y), img.At(x+shellGap*4, y)
+			for _, at := range []int{x - shellGap/2 + 1, x + shellGap/2 - 2} {
+				if got := img.At(at, y); got == pane || got == other {
+					t.Errorf("the window is %v at %d, the color of a pane, want the shell", got, at)
+				}
 			}
 		})
 		t.Run("gives the pane on the left what the line is dragged to the right", func(t *testing.T) {

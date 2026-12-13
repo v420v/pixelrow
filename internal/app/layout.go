@@ -60,9 +60,9 @@ func (r *area) find(id int) *area {
 	return nil
 }
 
-// split gives half the room of the area of tabs at to a new one of id fresh, on side s of it, and returns the root of the tree, which is the new split when at was the root.
+// split gives half the room of the area of tabs at to fresh, on side s of it, and returns the root of the tree, which is the new split when at was the root.
 // sideMiddle splits nothing.
-func (r *area) split(at int, s side, fresh int) *area {
+func (r *area) split(at int, s side, fresh *area) *area {
 	if r.first != nil {
 		r.first, r.second = r.first.split(at, s, fresh), r.second.split(at, s, fresh)
 		return r
@@ -70,11 +70,33 @@ func (r *area) split(at int, s side, fresh int) *area {
 	if r.id != at || s == sideMiddle {
 		return r
 	}
-	halves := &area{first: r, second: &area{id: fresh}, down: s == sideUp || s == sideDown, share: 0.5}
+	halves := &area{first: r, second: fresh, down: s == sideUp || s == sideDown, share: 0.5}
 	if s == sideLeft || s == sideUp {
 		halves.first, halves.second = halves.second, halves.first
 	}
 	return halves
+}
+
+// copy returns a tree of the same areas of tabs under splits of its own, to try on it what would change the tree and leave r as it is.
+func (r *area) copy() *area {
+	if r.first == nil {
+		return r
+	}
+	return &area{first: r.first.copy(), second: r.second.copy(), down: r.down, share: r.share}
+}
+
+// under returns the area of tabs at x, y of a room w wide and h high that the tree fills, and the side of what it shows that the point is on.
+// It returns nil over the bar of an area, and outside the room.
+func (r *area) under(x, y, w, h float32) (*area, side) {
+	leaves, _ := r.place(frame{w: 1, h: 1})
+	for _, p := range leaves {
+		left, top := p.x*w, p.y*h+barHeight+1
+		wide, high := p.w*w, p.h*h-barHeight-1
+		if x >= left && x < left+wide && y >= top && y < top+high {
+			return p.area, sideAt(x-left, y-top, wide, high)
+		}
+	}
+	return nil, sideMiddle
 }
 
 // without returns the tree once the area of tabs id is gone, whose room the area beside it takes, and nil when it was the only one.

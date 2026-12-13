@@ -110,7 +110,8 @@ It is kept in memory until the app quits and is never written to disk, since a q
 ## Show tabs side by side
 
 To see two tabs at once, drag a tab down from the tab bar and drop it on the tab that is showing.
-PixelRow shades the part of the window the tab will take.
+While you drag, PixelRow shows the tab's content small beside the pointer.
+The panes move to open the room the tab will take. Over a tab bar, the tabs move to open the tab's place.
 
 | Drop the tab | Result |
 | --- | --- |
@@ -123,9 +124,9 @@ The menu has these items when the pane has other tabs to keep.
 
 - Each pane has its own tab bar and shows one of its tabs. You can split a pane again to show more.
 - If a tab is the only one in its pane, dropping it near an edge of that pane leaves it where it is.
-- One pane has the focus. PixelRow draws a line across the top of its tab bar. Click a pane to give it the focus.
+- One pane has the focus. PixelRow dims the tab that each other pane shows. Click a pane to give it the focus.
 - A tab you open from the sidebar opens in the pane with the focus. <kbd>⌘</kbd><kbd>Enter</kbd> and <kbd>⌘</kbd><kbd>S</kbd> act on the tab that pane shows.
-- To resize two panes, drag the line between them.
+- PixelRow leaves a gap between two panes. To resize them, drag the gap.
 - PixelRow closes a pane when you close its last tab or drag it away. The pane next to it takes its room.
 - A tab keeps its text, its results, and its database session when it moves to another pane.
 - Each [space](../spaces/) has its own panes.

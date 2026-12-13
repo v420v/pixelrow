@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -49,6 +50,14 @@ type App struct {
 	// refocus is set when the focus went to another area by other means than a press in it, as by a tab let go there.
 	// The tab that area shows then takes the keyboard, which would stay in the area that had it and type there.
 	refocus bool
+	// lifted is the id of the tab the pointer holds, dragged by its place in a bar, or 0. lifting is where the bars write it as they are built, for the frame after.
+	lifted, lifting int
+	// liftedWidth is how wide the place of the held tab was in its bar, which is the room that opens for it in a bar.
+	liftedWidth float32
+	// sheets is where the sheets of the tabs lie in the room of the areas, as the last build placed them, for their shadows.
+	sheets []placed
+	// resizing is set while the pointer drags the line between two areas.
+	resizing bool
 	// front is the id of the tab last in front in each space, to come back to.
 	front map[string]int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
@@ -169,15 +178,30 @@ func (a *App) View(c *ui.Context) {
 	})
 	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
 	t := c.Theme()
-	shell := ui.Themed(c, bare(c)).Fill().Background(t.Surface)
+	shell := ui.Themed(c, rail(c)).Fill().Background(t.Surface).CaretColor(t.Text)
 	a.connections.wash(shell, t.Surface, 180)
 	shell.Children(func() {
-		ui.Split(c, &a.sidebarWidth, func() { a.connections.view(c) }, func() {
-			// The sheet goes up beside the window's buttons while the sidebar is under them, and starts below them when they are over it: on the right, or wider than the sidebar.
-			top := float32(shellGap)
-			if bar := c.TitleBar(); bar.Right > 0 || a.sidebarWidth < bar.Left {
-				top = max(top, bar.Height)
-			}
+		// The sheets go up beside the window's buttons while the sidebar is under them, and start below them when they are over it: on the right, or wider than the sidebar.
+		top := float32(shellGap)
+		if bar := c.TitleBar(); bar.Right > 0 || a.sidebarWidth < bar.Left {
+			top = max(top, bar.Height)
+		}
+		// The shadows of the sheets are painted under the split and not by the sheets: a pane of the split cuts off what is past its edge, and a shadow would end in a line where the sidebar begins.
+		// They are painted where the sheets lie, past the sidebar and the line of the split, under them and taking no press, as what is placed by hand would otherwise be over what is not.
+		ui.Column(c).Absolute().Left(a.sidebarWidth + 1).Top(top).Right(shellGap).Bottom(shellGap).
+			ZIndex(-1).HitTest(func(float32, float32, ui.Rect) bool { return false }).
+			Draw(func(p *ui.Painter, room ui.Rect) {
+				for _, s := range a.sheets {
+					above, right, bottom, left := s.apart()
+					at := ui.Rect{X: room.X + s.x*room.W + left, Y: room.Y + s.y*room.H + above, W: s.w*room.W - left - right, H: s.h*room.H - above - bottom}
+					p.Shadow(at, sheetRadius, 0, 2, 12, 0, sheetShadow)
+				}
+			})
+		sidebar := func() {
+			// Without the background a Themed has of its own, which would cover the shell's.
+			ui.Themed(c, bare(c)).Fill().Background(ui.Transparent).Children(func() { a.connections.view(c) })
+		}
+		ui.Split(c, &a.sidebarWidth, sidebar, func() {
 			// What shows of the shell around the sheet moves the window, as the title bar the sheet leaves no room for would.
 			// It is built beside the sheet and not around it, as a handle around it would take every press the sheet leaves, such as one on a label.
 			edge := func() ui.Element { return ui.Column(c).Shrink(0).DragWindow() }
@@ -185,8 +209,7 @@ func (a *App) View(c *ui.Context) {
 				edge().FillWidth().Height(top)
 				// No edge on the left, where the sidebar keeps its own room from the sheet.
 				ui.Row(c).Grow(1).FillWidth().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-					// The sheet is one color to its edges, its bars too, so that it is told from the shell all the way around without a line.
-					ui.Themed(c, t).Grow(1).MinWidth(0).Radius(sheetRadius).Clip().Background(t.Background).Shadow(0, 2, 12, 0, sheetShadow).Children(func() { a.tabsView(c) })
+					a.tabsView(c, t)
 					edge().Width(shellGap)
 				})
 				edge().FillWidth().Height(shellGap)
@@ -204,29 +227,94 @@ func titleStrip(c *ui.Context) ui.Element {
 	return ui.Row(c).FillWidth().Height(c.TitleBar().Height).Shrink(0).DragWindow()
 }
 
-func (a *App) tabsView(c *ui.Context) {
-	t := c.Theme()
+// t is the theme of the window, which the sheets of the tabs are in, and not that of the shell they are built on.
+func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 	root := a.arrange()
-	if len(a.bar) == 0 {
-		ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
-			ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
-			ui.Text(c, locales.TabsEmptyHint()).FontSize(smallText).TextColor(t.TextMuted)
-		})
-		return
-	}
-
+	// What the bars found in the frame before, as they are built after the areas are placed.
+	a.lifted, a.lifting = a.lifting, 0
 	act := tabAction{close: -1, from: -1}
-	leaves, splits := root.place(frame{w: 1, h: 1})
-	// The areas are built side by side in the sheet whatever the tree is, each placed by its frame: one built inside the halves of a split would lose what it holds, as where its editor is scrolled to, whenever an area beside it is split or closed.
-	sheet := ui.Column(c).Fill()
-	room := sheet.Bounds()
-	sheet.Children(func() {
-		for _, p := range leaves {
-			a.areaView(c, p, len(leaves) > 1, &act)
+	room := ui.Themed(c, t).Grow(1).MinWidth(0)
+	size := room.Bounds()
+	var held *heldTab
+	tree := root
+	if len(a.bar) > 0 {
+		if held = a.held(room, root, size); held != nil {
+			tree = held.tree
 		}
-		for _, p := range splits {
-			lineView(c, p, room)
+		if id, ok := ui.Drop[draggedTab](room); ok {
+			x, y, _ := room.PointerPosition()
+			if at, s := root.under(x, y, size.W, size.H); at != nil {
+				act.dropped, act.area, act.side = int(id), at.id, s
+			}
 		}
+	}
+	var leaves, splits []placed
+	if len(a.bar) > 0 {
+		leaves, splits = tree.place(frame{w: 1, h: 1})
+	}
+	several := len(leaves) > 1
+	if several {
+		// Each area is a sheet of its own, and the shell shows between them.
+		room.Background(ui.Transparent)
+	} else {
+		sheetOf(room, t).Clip()
+	}
+	// The areas go to where they are placed rather than jump there, but for the line between two that the pointer drags, which they follow.
+	glide := areaGlide
+	if a.resizing {
+		glide = 0
+	}
+	a.resizing = false
+	for i, p := range leaves {
+		key := func(part int) [2]int { return [2]int{p.area.id, part} }
+		leaves[i].frame = frame{
+			x: room.Animate(key(0), p.x, glide), y: room.Animate(key(1), p.y, glide),
+			w: room.Animate(key(2), p.w, glide), h: room.Animate(key(3), p.h, glide),
+		}
+	}
+	// A sheet for each area, and one for all the room without several: the room a held tab would take has none.
+	a.sheets = a.sheets[:0]
+	for _, p := range leaves {
+		if several && !held.opens(p.area) {
+			a.sheets = append(a.sheets, p)
+		}
+	}
+	if !several {
+		a.sheets = append(a.sheets, placed{frame: frame{w: 1, h: 1}})
+	}
+	room.Children(func() {
+		if len(a.bar) == 0 {
+			ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
+				ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
+				ui.Text(c, locales.TabsEmptyHint()).FontSize(smallText).TextColor(t.TextMuted)
+			})
+			return
+		}
+		// The areas are built side by side whatever the tree is, each placed by its frame: one built inside the halves of a split would lose what it holds, as where its editor is scrolled to, whenever an area beside it is split or closed.
+		ui.Column(c).Fill().Children(func() {
+			if several {
+				for _, p := range leaves {
+					// The room a tab held over a side of an area would take is left open for it: the shell shows there.
+					if !held.opens(p.area) {
+						c.Key(sheetKey(p.area.id))
+						p.within(ui.Column(c), 0).Children(func() { ui.Column(c).Fill().Radius(sheetRadius).Background(t.Background) })
+					}
+				}
+			}
+			for _, p := range leaves {
+				a.areaView(c, p, several, held, tree == root, &act)
+			}
+			if tree == root {
+				for _, p := range splits {
+					if lineView(c, p, size) {
+						a.resizing = true
+					}
+				}
+			}
+			if held != nil {
+				a.heldView(c, t, held, root, size)
+			}
+		})
 	})
 	a.refocus = false
 	switch {
@@ -242,6 +330,97 @@ func (a *App) tabsView(c *ui.Context) {
 		}
 	}
 }
+
+// areaGlide is how long an area takes to go where a tab held over the areas makes room for it, and back.
+const areaGlide = 160 * time.Millisecond
+
+// heldWidth is how wide, in DIPs, what a held tab shows is as it follows the pointer, and heldAway how far from the pointer its corner is, so that what is under the pointer shows.
+const heldWidth, heldAway = 260, 14
+
+// heldShape is the most that what a held tab shows is high, as a part of its width.
+const heldShape = 0.7
+
+// heldTab is a tab the pointer holds, dragged by its place in a bar, and what letting it go where it is would do.
+type heldTab struct {
+	tab *tab
+	// tree is the areas as they would be were the tab let go: those of the space, unless it would open an area of its own.
+	tree *area
+	// slot is the area of tree that the tab would be alone in, and nil when it would open none.
+	slot *area
+	// into is the id of the area the tab would join, or 0.
+	into int
+	// x and y are where the pointer is in the room of the areas.
+	x, y float32
+}
+
+// opens reports whether r is the room that letting the tab go would open for it.
+func (h *heldTab) opens(r *area) bool { return h != nil && h.slot == r }
+
+// held returns nil when no tab is dragged.
+// room is the element the areas are built in, which takes the tabs let go over what the areas show, and size where it lies.
+func (a *App) held(room ui.Element, root *area, size ui.Rect) *heldTab {
+	x, y, _ := room.PointerPosition()
+	id, over := ui.DragOver[draggedTab](room)
+	i := a.tabIndex(a.lifted)
+	if i < 0 {
+		return nil
+	}
+	h := &heldTab{tab: a.tabs[i], tree: root, x: x, y: y}
+	if !over || int(id) != h.tab.id {
+		return h
+	}
+	// The areas are found where they are with no tab held, not where they show: those move as the tab does, and finding them where they went to would move them again.
+	at, s := root.under(x, y, size.W, size.H)
+	if at == nil || !a.lands(h.tab.id, at, s) {
+		return h
+	}
+	if s == sideMiddle {
+		h.into = at.id
+		return h
+	}
+	from := root.find(h.tab.area)
+	h.tree = root.copy()
+	// An area the tab is alone in goes with it, and one it leaves others in stays.
+	h.slot = &area{id: -1}
+	if from != nil && len(from.bar) == 1 {
+		h.slot, h.tree = from, h.tree.without(from.id)
+	}
+	h.tree = h.tree.split(at.id, s, h.slot)
+	return h
+}
+
+// heldView shows what the held tab shows, small, beside the pointer.
+func (a *App) heldView(c *ui.Context, t *ui.Theme, h *heldTab, root *area, size ui.Rect) {
+	// As large as in its area before it is made small, so that it is laid out as it was there.
+	w, high := size.W, size.H
+	for _, p := range first(root.place(frame{w: 1, h: 1})) {
+		if p.area.id == h.tab.area {
+			w, high = p.w*size.W, p.h*size.H-barHeight-1
+		}
+	}
+	if w <= 0 || high <= 0 {
+		return
+	}
+	scale := min(1, heldWidth/w)
+	// The top of what the tab shows, as high as a window is to its width, rather than all of an area that is tall.
+	high = min(high, w*heldShape)
+	// Beside the pointer on the side that has the room for it.
+	left, top := h.x+heldAway, h.y+heldAway
+	if left+w*scale > size.W {
+		left = h.x - heldAway - w*scale
+	}
+	if top+high*scale > size.H {
+		top = h.y - heldAway - high*scale
+	}
+	c.Key([2]int{h.tab.id, h.tab.view})
+	body := ui.Column(c).Absolute().Left(left).Top(top).Width(w).Height(high).
+		TransformOrigin(0, 0).Scale(scale, scale).ZIndex(1).
+		Radius(sheetRadius/scale).Clip().Background(t.Background).Shadow(0, 2/scale, 12/scale, 0, sheetShadow)
+	a.tabBody(c, h.tab, body, false, false, false)
+}
+
+// first returns the first of two values, as the areas of tabs that place returns before those that are split.
+func first[T, U any](v T, _ U) T { return v }
 
 // tabAction is what the user did to the tabs while they were built, to apply once the loop over them is done.
 type tabAction struct {
@@ -263,9 +442,51 @@ type draggedTab int
 
 type barKey int
 
+type gapKey int
+
+// tabGlide is how long the tabs of a bar take to make room for a held tab, and to close its place.
+const tabGlide = 120 * time.Millisecond
+
+// tabGap builds the room that opens beside a tab for a held one, closed.
+// Its margin takes back the gap of the bar, so that the tabs lie as they do with no tab held.
+func tabGap(c *ui.Context) ui.Element {
+	return ui.Column(c).Shrink(0).Height(tabHeight).Width(0).Margin(0, 0, 0, -tabsGap)
+}
+
+type sheetKey int
+
+// sheetOf makes e a sheet: one color to its edges, its bars too, so that it is told from the shell all the way around without a line.
+func sheetOf(e ui.Element, t *ui.Theme) ui.Element {
+	return e.Radius(sheetRadius).Background(t.Background)
+}
+
+// apart returns the room p leaves on each side for the shell to show between it and the area beyond: half of shellGap, and none on a side at the edge of the room.
+func (p placed) apart() (top, right, bottom, left float32) {
+	// The shares are parts of 1, which a sum of them misses by less than this.
+	const near = 1e-4
+	half := func(beside bool) float32 {
+		if beside {
+			return shellGap / 2
+		}
+		return 0
+	}
+	return half(p.y > near), half(p.x+p.w < 1-near), half(p.y+p.h < 1-near), half(p.x > near)
+}
+
+// within places e where p lies, with top DIPs more room above it.
+func (p placed) within(e ui.Element, top float32) ui.Element {
+	above, right, bottom, left := p.apart()
+	return e.Absolute().LeftPercent(p.x*100).TopPercent(p.y*100).WidthPercent(p.w*100).HeightPercent(p.h*100).Padding(top+above, right, bottom, left)
+}
+
 // several is set when the space has other areas, and the one with the focus is to be told from them.
-func (a *App) areaView(c *ui.Context, p placed, several bool, act *tabAction) {
+// held is the tab the pointer holds, or nil, and still is set while the areas are where they are with no tab held: only then do their bars take a tab let go on them.
+func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, still bool, act *tabAction) {
 	r := p.area
+	if len(r.bar) == 0 {
+		// The room open for a held tab, which is no area yet.
+		return
+	}
 	tb := r.bar[r.chosen]
 	// Read each time, so a color or readonly changed in the config file shows after a reload.
 	if conf, ok := a.connections.conf(tb.conn); ok {
@@ -280,30 +501,57 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, act *tabAction) {
 	refocus := a.refocus && r.id == a.focus
 	typed := !tb.asleep && tb.diagram == nil && tb.view == 0 && tb.pane.table == nil
 	tb.pane.grab = refocus && typed
-	within := func(e ui.Element) ui.Element {
-		return e.Absolute().LeftPercent(p.x * 100).TopPercent(p.y * 100).WidthPercent(p.w * 100).HeightPercent(p.h * 100)
+	var body ui.Element
+	// What a held tab shows is beside the pointer, and not in its area.
+	if held == nil || held.tab != tb {
+		// The key gives each tab its own editor and table state, which it keeps as it goes from one area to another.
+		c.Key([2]int{tb.id, tb.view})
+		// The room of the bar is left above it, which is built after it to lie over it.
+		body = p.within(ui.Column(c), barHeight+1)
+		a.tabBody(c, tb, body, several, several && refocus && !typed, held != nil && held.into == r.id)
 	}
-	// The key gives each tab its own editor and table state, which it keeps as it goes from one area to another.
-	c.Key([2]int{tb.id, tb.view})
-	// The room of the bar is left above it, which is built after it to lie over it.
-	body := within(ui.Column(c)).Padding(barHeight+1, 0, 0, 0)
+	c.Key(barKey(r.id))
+	above, _, _, _ := p.apart()
+	top := p.within(ui.Column(c), 0).Height(barHeight + 1 + above)
+	if held.opens(r) {
+		// The bar of an area that goes with its only tab is built for the tab to stay held by, and does not show in the room open for it.
+		top.Opacity(0)
+	}
+	top.Children(func() {
+		strip := ui.Column(c).FillWidth().Height(barHeight + 1).Shrink(0)
+		if several {
+			strip.Radius(sheetRadius, sheetRadius, 0, 0).Clip()
+		}
+		strip.Children(func() {
+			// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
+			bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
+			bar.Children(func() {
+				a.tabBar(c, r, still, act)
+			})
+			// Let go past the last tab, a dragged tab goes to the end.
+			if still {
+				if id, ok := ui.Drop[draggedTab](bar); ok {
+					act.from, act.to, act.area = a.tabIndex(int(id)), len(a.tabs)-1, r.id
+				}
+			}
+			hairline(c)
+		})
+	})
+	if several && r.id != a.focus && held == nil && (body.PressedInside() || top.PressedInside()) {
+		act.focus = tb.id
+	}
+}
+
+// tabBody builds what the tab tb shows in body.
+// round is set in an area that is a sheet of its own, focus when it is to take the keyboard, and shade when a held tab would join the area.
+func (a *App) tabBody(c *ui.Context, tb *tab, body ui.Element, round, focus, shade bool) {
 	body.Children(func() {
 		shown := ui.Column(c).Fill()
-		if several && refocus && !typed {
+		if round {
+			shown.Radius(0, 0, sheetRadius, sheetRadius).Clip()
+		}
+		if focus {
 			shown.Focus()
-		}
-		landing := sideMiddle
-		id, over := ui.DragOver[draggedTab](shown)
-		if over {
-			x, y, _ := shown.PointerPosition()
-			size := shown.Bounds()
-			landing = sideAt(x, y, size.W, size.H)
-			over = a.lands(int(id), r, landing)
-		}
-		if id, ok := ui.Drop[draggedTab](shown); ok {
-			x, y, _ := shown.PointerPosition()
-			size := shown.Bounds()
-			act.dropped, act.area, act.side = int(id), r.id, sideAt(x, y, size.W, size.H)
 		}
 		shown.Children(func() {
 			switch {
@@ -318,64 +566,32 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, act *tabAction) {
 			default:
 				tb.pane.View(c)
 			}
-			if over {
-				landingView(c, landing)
+			if shade {
+				landingView(c)
 			}
 		})
 	})
-	c.Key(barKey(r.id))
-	top := within(ui.Column(c)).Height(barHeight + 1)
-	if several && r.id == a.focus {
-		// A line of the accent along the top tells the area with the focus from the others.
-		top.InsetShadow(0, 2, 0, 0, c.Theme().Accent)
-	}
-	top.Children(func() {
-		// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
-		bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
-		bar.Children(func() {
-			a.tabBar(c, r, several, act)
-		})
-		// Let go past the last tab, a dragged tab goes to the end.
-		if id, ok := ui.Drop[draggedTab](bar); ok {
-			act.from, act.to, act.area = a.tabIndex(int(id)), len(a.tabs)-1, r.id
-		}
-		hairline(c)
-	})
-	if several && r.id != a.focus && (body.PressedInside() || top.PressedInside()) {
-		act.focus = tb.id
-	}
 }
 
-// The shade is over the part of an area that a tab let go there would take: all of it for the middle, and the half on its side otherwise.
-func landingView(c *ui.Context, s side) {
-	t := c.Theme()
-	e := ui.Column(c).Absolute().LeftPercent(0).TopPercent(0).WidthPercent(100).HeightPercent(100)
-	switch s {
-	case sideLeft:
-		e.WidthPercent(50)
-	case sideRight:
-		e.LeftPercent(50).WidthPercent(50)
-	case sideUp:
-		e.HeightPercent(50)
-	case sideDown:
-		e.TopPercent(50).HeightPercent(50)
-	}
-	e.Background(t.Accent.Alpha(0.14)).Border(1, t.Accent.Alpha(0.6))
+// The shade is over what an area shows when a held tab would join the area: that of a control under the pointer, as no room opens there to tell where the tab goes.
+func landingView(c *ui.Context) {
+	ui.Column(c).Absolute().LeftPercent(0).TopPercent(0).WidthPercent(100).HeightPercent(100).
+		Background(c.Theme().Text.Alpha(shadeRest))
 }
 
 // The pointer drags the line between the halves of an area that is split, to give one more of the room and the other less.
 // room is where the sheet of the areas lies, to know how far a drag goes in the shares of the halves.
-func lineView(c *ui.Context, p placed, room ui.Rect) {
-	t := c.Theme()
+// It reports whether the pointer holds the line.
+func lineView(c *ui.Context, p placed, room ui.Rect) bool {
 	r := p.area
-	// Wider than the line that shows, for the pointer to find it.
-	const grip = 7
+	// As wide as the shell that shows between the areas, which is what the pointer takes. No line shows there: the shell tells two sheets apart, and their edges moving with the pointer say what is dragged.
+	const grip = shellGap
 	c.Key(r)
 	handle := ui.Column(c).Absolute().Center()
 	if r.down {
-		handle.LeftPercent(p.x*100).WidthPercent(p.w*100).TopPercent((p.y+p.h*r.share)*100).Height(grip).Translate(0, -(grip-1)/2).Cursor(ui.CursorResizeNS)
+		handle.LeftPercent(p.x*100).WidthPercent(p.w*100).TopPercent((p.y+p.h*r.share)*100).Height(grip).Translate(0, -grip/2).Cursor(ui.CursorResizeNS)
 	} else {
-		handle.TopPercent(p.y*100).HeightPercent(p.h*100).LeftPercent((p.x+p.w*r.share)*100).Width(grip).Translate(-(grip-1)/2, 0).Cursor(ui.CursorResizeEW)
+		handle.TopPercent(p.y*100).HeightPercent(p.h*100).LeftPercent((p.x+p.w*r.share)*100).Width(grip).Translate(-grip/2, 0).Cursor(ui.CursorResizeEW)
 	}
 	// The share is written as the view is built, as the toolkit has no handler for a drag: it gives each move to one build alone, so that a view built twice for a frame moves the line once.
 	dx, dy, held := handle.Dragged()
@@ -386,41 +602,51 @@ func lineView(c *ui.Context, p placed, room ui.Rect) {
 			r.drag(dx, room.W*p.w)
 		}
 	}
-	color := t.Border
-	if held || handle.Hovered() {
-		color = t.Accent
-	}
-	handle.Children(func() {
-		line := ui.Column(c).Shrink(0).Background(color)
-		if r.down {
-			line.FillWidth().Height(1)
-		} else {
-			line.FillHeight().Width(1)
-		}
-	})
+	return held
 }
 
-func (a *App) tabBar(c *ui.Context, r *area, several bool, act *tabAction) {
+// still is set while the areas are where they are with no tab held: only then do the tabs take one let go on them.
+func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 	t := c.Theme()
 	tabs := ui.TabsBase(c, &r.chosen, len(r.bar))
 	// The tabs lie on the bar as the items of the tree lie on the sidebar: rounded, and apart.
-	tabs.List.Height(barHeight).AlignItems(ui.Center).Gap(2).Padding(0, t.Space(2)).Children(func() {
+	tabs.List.Height(barHeight).AlignItems(ui.Center).Gap(tabsGap).Padding(0, t.Space(2)).Children(func() {
 		for at, tb := range r.bar {
 			// The index among all the tabs, which is what closing and moving go by.
 			i := slices.Index(a.tabs, tb)
+			// Room opens beside a tab that a held one is over, on the side the held one would land: it takes this tab's place, pushing it the other way.
+			from := a.tabIndex(a.lifted)
+			gap := still && from >= 0 && from != i
+			var before ui.Element
+			if gap && from > i {
+				c.Key(gapKey(tb.id))
+				before = tabGap(c)
+			}
 			c.Key(tb.id)
 			// The tabs keep their width and the bar scrolls, rather than squeeze them until none can be read.
 			item := tabs.Tab(at).Row().Shrink(0).Height(tabHeight).Gap(t.Space(1.5)).AlignItems(ui.Center).Padding(0, t.Space(1.5), 0, t.Space(3)).
 				BorderWidth(0, 0, 0, 0).Radius(itemRadius)
 			// The tab shown is marked as the item chosen in the tree is, and the others stay back.
-			// Among several areas, only the one with the focus marks its tab so: the others mark theirs as a tab under the pointer.
+			// Among several areas, only the one with the focus marks its tab so, which is what tells it from the others: they mark theirs as a tab under the pointer, its name as far back as those of the tabs not shown.
 			name, title := t.TextMuted, t.TextMuted
+			item.Drag(draggedTab(tb.id))
+			// A held tab leaves its place in the bar empty, and nothing of it follows the pointer but what it shows: the copy of the place that the toolkit draws there is of nothing.
+			lifted := item.Dragging()
+			// Its place closes, as the room for it opens where it is held.
+			place := item.Animate("place", map[bool]float32{false: 1, true: 0}[lifted], tabGlide)
+			if lifted {
+				if a.lifted != tb.id {
+					a.liftedWidth = item.LayoutBounds().W
+				}
+				a.lifting = tb.id
+				item.Width(a.liftedWidth * place).Padding(0)
+			}
 			switch {
+			case lifted:
 			case tb.id == r.front && r.id == a.focus:
 				name, title = t.Text, t.Text
 				item.Background(glass(c).SurfacePressed)
 			case tb.id == r.front:
-				name, title = t.Text, t.Text
 				item.Background(glass(c).SurfaceHover)
 			case item.Hovered():
 				// A shade that the color of the bar shows through.
@@ -448,20 +674,30 @@ func (a *App) tabBar(c *ui.Context, r *area, several bool, act *tabAction) {
 					act.close = i
 				}
 			})
-			item.Drag(draggedTab(tb.id))
-			if item.Dragging() {
-				item.Opacity(0.4)
-			}
-			// A line on the edge the dragged tab would land beside: it takes this tab's place, pushing it the other way.
-			if id, over := ui.DragOver[draggedTab](item); over && int(id) != tb.id {
-				edge := float32(2)
-				if a.tabIndex(int(id)) < i {
-					edge = -2
+			over := false
+			if still {
+				id, held := ui.DragOver[draggedTab](item)
+				over = held && int(id) != tb.id
+				if id, ok := ui.Drop[draggedTab](item); ok {
+					act.from, act.to, act.area = a.tabIndex(int(id)), i, r.id
 				}
-				item.InsetShadow(edge, 0, 0, 0, t.Accent)
 			}
-			if id, ok := ui.Drop[draggedTab](item); ok {
-				act.from, act.to, act.area = a.tabIndex(int(id)), i, r.id
+			// The room is the tab's own for a held tab: over either, the held tab lands here, so that the room opening under the pointer does not send it elsewhere.
+			open := func(room ui.Element) {
+				if _, held := ui.DragOver[draggedTab](room); held || over {
+					room.Width(room.Animate("open", a.liftedWidth, tabGlide)).Margin(0)
+				} else {
+					room.Width(room.Animate("open", 0, tabGlide))
+				}
+				if id, ok := ui.Drop[draggedTab](room); ok {
+					act.from, act.to, act.area = a.tabIndex(int(id)), i, r.id
+				}
+			}
+			if gap && from > i {
+				open(before)
+			}
+			if lifted {
+				continue
 			}
 			item.Children(func() {
 				// The connection's color marks its tabs, in full on the one shown.
@@ -478,6 +714,10 @@ func (a *App) tabBar(c *ui.Context, r *area, several bool, act *tabAction) {
 					act.close = i
 				}
 			})
+			if gap && from < i {
+				c.Key(gapKey(tb.id))
+				open(tabGap(c))
+			}
 		}
 	})
 }
@@ -799,7 +1039,7 @@ func (a *App) dropTab(id, at int, s side) {
 	}
 	if s != sideMiddle {
 		a.areas++
-		a.layouts[space] = root.split(at, s, a.areas)
+		a.layouts[space] = root.split(at, s, &area{id: a.areas})
 		at = a.areas
 	}
 	a.moveTab(i, i, at)
