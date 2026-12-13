@@ -59,9 +59,51 @@ func glass(c *ui.Context) *ui.Theme {
 	return lightGlass
 }
 
-// The shell is built with these in place of the themes: the same, but for the line the toolkit draws between the panes of a split, which would cut the shell in two.
-// The line still shows in the accent under the pointer, to say that it can be dragged.
+// The sidebar is built with these in place of the themes: the same, but for the line the toolkit draws between the panes of a split, which would cut the shell in two.
 var lightBare, darkBare = bareOf(lightTheme), bareOf(darkTheme)
+
+// The split of the shell is built with these: bare, but for the accent, in which the toolkit draws the line of a split under the pointer and while it is dragged.
+// The shell shows no line there either: the sheet moving with the pointer says what is dragged, and its edge is where the pointer takes it.
+var lightRail, darkRail = railOf(lightBare), railOf(darkBare)
+
+// railShade is how much of the text shows around the line of the split when the keyboard has it, which nothing else would tell.
+const railShade = 0.3
+
+func railOf(t *ui.Theme) *ui.Theme {
+	r := *t
+	r.Accent, r.Focus = ui.Transparent, t.Text.Alpha(railShade)
+	return &r
+}
+
+// steady holds, for each theme a split is built in, the same with its border for its accent.
+// The views are built on the UI thread alone, which is what reads and writes it.
+var steady = map[*ui.Theme]*ui.Theme{}
+
+// split builds the split that build makes of first and second, with a line that stays as it is under the pointer and while it is dragged.
+// The toolkit draws that line in the accent of the theme the split is built in, so it is built in one whose accent is its border, and its panes in the theme of c.
+func split(c *ui.Context, build func(first, second func()) ui.Element, first, second func()) ui.Element {
+	t := c.Theme()
+	line := steady[t]
+	if line == nil {
+		same := *t
+		same.Accent = t.Border
+		line, steady[t] = &same, &same
+	}
+	// Without the background a Themed has of its own, which would cover what the split lies on.
+	pane := func(fn func()) func() {
+		return func() { ui.Themed(c, t).Fill().Background(ui.Transparent).Children(fn) }
+	}
+	around := ui.Themed(c, line).Background(ui.Transparent)
+	around.Children(func() { build(pane(first), pane(second)).Fill() })
+	return around
+}
+
+func rail(c *ui.Context) *ui.Theme {
+	if c.Theme().Dark {
+		return darkRail
+	}
+	return lightRail
+}
 
 func bareOf(t *ui.Theme) *ui.Theme {
 	b := *t
@@ -90,6 +132,8 @@ const (
 	rowHeight = 26
 	// tabHeight leaves the bar a little around a tab.
 	tabHeight = 30
+	// tabsGap is what lies between two tabs of a bar.
+	tabsGap   = 2
 	smallText = 12
 	tinyText  = 11
 	// itemRadius rounds what a panel fills: the search field, the items of the tree and the buttons under the pointer or chosen, and the tabs.
@@ -101,7 +145,7 @@ const (
 	// fieldHeight and fieldRadius shape the field of a table's condition, a pill as the address of a browser is.
 	fieldHeight = 34
 	fieldRadius = 11
-	// shellGap is how much of the shell shows around the sheet of the tabs, and sheetRadius rounds the sheet, as a window is rounded.
+	// shellGap is how much of the shell shows around the sheet of the tabs and between two of them, and sheetRadius rounds a sheet, as a window is rounded.
 	shellGap    = 8
 	sheetRadius = 10
 	// dialogRadius rounds a dialog, more than what it holds, as a window is rounded more than its panels' items.

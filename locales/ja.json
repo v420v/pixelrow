@@ -86,6 +86,8 @@
   "tabsAsleepHint": "このタブは前回の起動時のものです。{connection} に接続すると、もう一度表示します。",
   "tabsAsleepConnect": "接続",
   "tabsClose": "タブを閉じる",
+  "tabsSplitRight": "右に分割",
+  "tabsSplitDown": "下に分割",
   "tabsCloseNamed": "{connection} {title} を閉じる",
   "tabsQuery": "クエリ {number}",
   "resultSet": "結果 {number}",

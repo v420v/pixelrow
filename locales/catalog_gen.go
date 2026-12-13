@@ -1312,6 +1312,40 @@ func (msgs Messages) TabsClose() string {
 	return Catalog.Format(msgs.locale, "tabsClose", nil)
 }
 
+// TabsSplitRight says "Split Right"
+// in the language the app shows.
+//
+// In the menu of a tab, when the tab is not the only one where it is. Moves
+// the tab to a new area of tabs on the right of the others, which both show
+// side by side.
+func TabsSplitRight() string { return In(i18n.Locale()).TabsSplitRight() }
+
+// TabsSplitRight says "Split Right"
+// in the language of msgs.
+//
+// In the menu of a tab, when the tab is not the only one where it is. Moves
+// the tab to a new area of tabs on the right of the others, which both show
+// side by side.
+func (msgs Messages) TabsSplitRight() string {
+	return Catalog.Format(msgs.locale, "tabsSplitRight", nil)
+}
+
+// TabsSplitDown says "Split Down"
+// in the language the app shows.
+//
+// In the menu of a tab, as tabsSplitRight, with the new area below the
+// others.
+func TabsSplitDown() string { return In(i18n.Locale()).TabsSplitDown() }
+
+// TabsSplitDown says "Split Down"
+// in the language of msgs.
+//
+// In the menu of a tab, as tabsSplitRight, with the new area below the
+// others.
+func (msgs Messages) TabsSplitDown() string {
+	return Catalog.Format(msgs.locale, "tabsSplitDown", nil)
+}
+
 // TabsCloseNamed says "Close {connection} {title}"
 // in the language the app shows.
 //

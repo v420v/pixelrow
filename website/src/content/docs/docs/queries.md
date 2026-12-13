@@ -1,6 +1,6 @@
 ---
 title: Running queries
-description: Write SQL with completion, run one statement or all of them, read a plan as a tree, and read, sort, and copy the results.
+description: Write SQL with completion, run one statement or all of them, read a plan as a tree, read, sort, and copy the results, and show tabs side by side.
 ---
 
 Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> to open a query on the connection selected in the sidebar.
@@ -107,9 +107,33 @@ Choosing one puts it in the editor without running it.
 The history is shared by the tabs of a connection, and holds the last 200 queries.
 It is kept in memory until the app quits and is never written to disk, since a query can contain sensitive values.
 
+## Show tabs side by side
+
+To see two tabs at once, drag a tab down from the tab bar and drop it on the tab that is showing.
+While you drag, PixelRow shows the tab's content small beside the pointer.
+The panes move to open the room the tab will take. Over a tab bar, the tabs move to open the tab's place.
+
+| Drop the tab | Result |
+| --- | --- |
+| Within a quarter of a pane's width or height from its left, right, top, or bottom edge | A new pane on that side, which takes half the pane's room |
+| In the middle of another pane | The tab joins that pane's tabs |
+| On another pane's tab bar | The tab joins that pane's tabs, at that place |
+
+You can also right-click a tab and choose **Split Right** or **Split Down**.
+The menu has these items when the pane has other tabs to keep.
+
+- Each pane has its own tab bar and shows one of its tabs. You can split a pane again to show more.
+- If a tab is the only one in its pane, dropping it near an edge of that pane leaves it where it is.
+- One pane has the focus. PixelRow dims the tab that each other pane shows. Click a pane to give it the focus.
+- A tab you open from the sidebar opens in the pane with the focus. <kbd>⌘</kbd><kbd>Enter</kbd> and <kbd>⌘</kbd><kbd>S</kbd> act on the tab that pane shows.
+- PixelRow leaves a gap between two panes. To resize them, drag the gap.
+- PixelRow closes a pane when you close its last tab or drag it away. The pane next to it takes its room.
+- A tab keeps its text, its results, and its database session when it moves to another pane.
+- Each [space](../spaces/) has its own panes.
+
 ## Tabs on the next launch
 
-When the app quits, it saves the open tabs, and the next launch opens them again: in the same order, with the same tab in front of each space.
+When the app quits, it saves the open tabs, and the next launch opens them again: in the same order and the same panes, with the same tab showing in each pane.
 
 - A query comes back with the text of its editor. Its results do not, and nothing runs until you run it.
 - A table comes back with its condition and the view that was showing, and a diagram with its schema. Both show **Not connected** at first, because the app connects to a database only when you ask it to. Click **Connect** to show one again. Once the connection is open in the sidebar, each of its tabs shows again as you come to it.

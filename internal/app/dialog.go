@@ -11,7 +11,7 @@ func dialog(c *ui.Context, open *bool, width float32, fn func()) {
 	t := c.Theme()
 	ui.Modal(c, open, func() {
 		// Without the background a Themed has of its own, which would cover the panel's.
-		ui.Themed(c, glass(c)).Background(ui.Transparent).Width(width).Gap(t.Space(3)).Shrink(1).MinHeight(0).Children(fn)
+		ui.Themed(c, glass(c)).Background(ui.Transparent).CaretColor(t.Text).Width(width).Gap(t.Space(3)).Shrink(1).MinHeight(0).Children(fn)
 	}).Background(lifted(t)).Radius(dialogRadius)
 }
 

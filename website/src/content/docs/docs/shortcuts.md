@@ -9,6 +9,8 @@ description: Every keyboard shortcut in PixelRow.
 | --- | --- |
 | <kbd>⌘</kbd><kbd>T</kbd> | Opens a new query on the connection selected in the sidebar |
 
+When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts for a query and for a table act on the pane with the focus.
+
 ## In a query
 
 | Keys | What it does |
