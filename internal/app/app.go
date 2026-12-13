@@ -93,6 +93,8 @@ type Options struct {
 	ChooseFile func() (string, error)
 	// SetLanguage, if not nil, makes the app show the language tag, one of its catalogs', or the system's for "", as App.SetLocale does.
 	SetLanguage func(tag string)
+	// SetTheme, if not nil, makes the app light for "light", dark for "dark", and as the system is for "".
+	SetTheme func(theme string)
 	// Askpass is the path of a program that calls tools.Askpass, for ssh to get passphrases from: the app's own executable.
 	Askpass string
 }
@@ -120,6 +122,7 @@ func New(o Options) *App {
 		onTable:      a.openTable,
 		onDisconnect: a.disconnected,
 		onLanguage:   o.SetLanguage,
+		onTheme:      o.SetTheme,
 		// A config file that cannot be read leaves no spaces, and the sidebar still has a page to say so on.
 		spaces: spacesOf(nil),
 	}

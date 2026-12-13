@@ -39,6 +39,15 @@ It must go at the top of the file, above the first table.
 language = "ja"
 ```
 
+## `theme`
+
+The colors of the app: `"light"`, `"dark"`, or `"system"`. Defaults to `"system"`, which follows your system's appearance.
+Like `language`, it must go above the first table.
+
+```toml
+theme = "dark"
+```
+
 ## `restore_tabs`
 
 Whether the app opens the [tabs of the last launch](../queries/#tabs-on-the-next-launch) again. Defaults to `true`.

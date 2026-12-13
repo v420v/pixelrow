@@ -138,6 +138,10 @@ const template = `# Connections of PixelRow.
 # It goes here, above the first table.
 # language = "ja"
 
+# The colors of the app: "light", "dark" or "system". Without it, the app follows the system.
+# It goes above the first table too.
+# theme = "dark"
+
 # The app opens the tabs of the last time again, and keeps them, with the text of their queries, in tabs.json to do so.
 # false keeps none, and removes that file.
 # restore_tabs = false
@@ -264,6 +268,8 @@ type File struct {
 	// Language is the language the app shows, as a BCP 47 tag such as "ja", or "" to follow the system's.
 	// Whether the app speaks it is for the app to check: this package does not know its languages.
 	Language string
+	// Theme is "light" or "dark", or "" to follow the system's appearance.
+	Theme string
 	// ForgetTabs is set when the app is to keep no tabs from one run to the next, by restore_tabs = false.
 	ForgetTabs bool
 	Editor     Editor
@@ -296,6 +302,7 @@ func Load(path string) (File, error) {
 	}
 	var file struct {
 		Language    string                `toml:"language"`
+		Theme       string                `toml:"theme"`
 		RestoreTabs *bool                 `toml:"restore_tabs"`
 		Connections map[string]Connection `toml:"connections"`
 		Tools       map[string]string     `toml:"tools"`
@@ -325,6 +332,13 @@ func Load(path string) (File, error) {
 	}
 
 	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
+	switch theme := strings.TrimSpace(file.Theme); theme {
+	case "light", "dark":
+		out.Theme = theme
+	case "", "system":
+	default:
+		return File{}, fmt.Errorf("unknown theme %q: write one of light, dark, system", theme)
+	}
 	out.Editor.Font = strings.TrimSpace(file.Editor.Font)
 	if size := file.Editor.Size; size != nil {
 		// Written so that nan, which TOML has and which compares as neither small nor large, is refused too.

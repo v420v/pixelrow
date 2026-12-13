@@ -138,6 +138,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 			want string
 		}{
 			{
+				name: "refuses a theme the app does not have",
+				text: "theme = \"sepia\"\n",
+				want: `unknown theme "sepia": write one of light, dark, system`,
+			},
+			{
 				name: "refuses a size of the editor too small to read",
 				text: "[editor]\nsize = 7\n",
 				want: "editor has an invalid size 7: write one from 8 to 40",
@@ -508,6 +513,47 @@ func TestReadingTheConfigFile(t *testing.T) {
 				got, err := Load(write(t, tt.text))
 				if err != nil || got.ForgetTabs != tt.want {
 					t.Errorf("got %v, %v, want %v", got.ForgetTabs, err, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("for its theme", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// want is "" for the appearance of the system.
+			want string
+		}{
+			{
+				name: "follows the system when the file names no theme",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name: "takes the light theme",
+				text: "theme = \"light\"\n",
+				want: "light",
+			},
+			{
+				name: "takes the dark theme",
+				text: "theme = \"dark\"\n",
+				want: "dark",
+			},
+			{
+				name: "follows the system when the file says so",
+				text: "theme = \"system\"\n",
+			},
+			{
+				name: "takes the theme without the blanks around it",
+				text: "theme = \" dark \"\n",
+				want: "dark",
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.Theme != tt.want {
+					t.Errorf("got %q, %v, want %q", got.Theme, err, tt.want)
 				}
 			})
 		}
