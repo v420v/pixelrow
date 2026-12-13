@@ -56,6 +56,11 @@ type connections struct {
 	// language is what onLanguage was last called with, once languageSet.
 	language    string
 	languageSet bool
+	// onTheme, if not nil, is called with the theme the config file names, "light" or "dark", or "" for none.
+	onTheme func(theme string)
+	// theme is what onTheme was last called with, once themeSet.
+	theme    string
+	themeSet bool
 	// onSweep is called to close the tabs of the space that shows, and canSweep tells whether it has any to close.
 	onSweep  func()
 	canSweep func() bool
@@ -646,6 +651,10 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 	if s.onLanguage != nil && (lang != s.language || !s.languageSet) {
 		s.language, s.languageSet = lang, true
 		s.onLanguage(lang)
+	}
+	if s.onTheme != nil && (file.Theme != s.theme || !s.themeSet) {
+		s.theme, s.themeSet = file.Theme, true
+		s.onTheme(file.Theme)
 	}
 	s.font = editorFont(file.Editor)
 
