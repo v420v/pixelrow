@@ -5,7 +5,7 @@
 <h1 align="center">PixelRow</h1>
 
 <p align="center">
-  A desktop database client inspired by Spaces in Arc Browser, where connections and tabs are grouped by project and switch together.
+  A desktop database client that groups your connections and tabs by project, inspired by Arc Browser's Spaces.
 </p>
 
 <p align="center">
@@ -41,14 +41,14 @@
 
 ## What is PixelRow
 
-PixelRow is a database client I built for my own use. I work on several projects at once, and wanted a better way to keep the database connections and tabs organized.
+PixelRow is a database client I built for my own use. I work on several projects at once, and I wanted a better way to keep each project's connections and tabs organized.
 
-Each project has its own "space" containing its connections and tabs. Swipe the sidebar to switch between spaces.
+Each project gets its own space, which holds its connections and tabs. Swipe the sidebar to switch between spaces.
 
 ### Key features
 
-- **Spaces**: Keep each project's connections and tabs together. Swipe the sidebar to switch between projects, and their connections and tabs switch with it.
-- **Read-only**: Connections marked with `readonly = true` reject write operations, helping prevent accidental data modifications.
+- **Spaces**: Keep each project's connections and tabs together. When you swipe the sidebar to another project, its connections and tabs come with it.
+- **Read-only**: A connection with `readonly = true` rejects writes, so you can't change its data by accident.
 - **Supported databases**: PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB, SQLite, and Redis.
 
 <p align="center">
@@ -66,9 +66,9 @@ go tool mygo dev      # run with automatic reloading
 go tool mygo build    # build the app into build/
 ```
 
-Click + above the sidebar to add a connection. Connections made there are saved apart from the config file, and on macOS their passwords go to the keychain.
+To add a connection, click **+** above the sidebar. PixelRow saves these connections in a separate file, and on macOS it stores their passwords in the keychain.
 
-Or write one in `~/.config/pixelrow/config.toml`, which PixelRow creates on first launch with example configurations, and click Reload:
+You can also add connections to `~/.config/pixelrow/config.toml`. PixelRow creates this file on first launch, with examples. After you edit it, click **Reload**:
 
 ```toml
 [connections.local]
@@ -81,7 +81,7 @@ database = "postgres"
 ```
 
 > [!WARNING]
-> A password written in this file is stored in plain text. PixelRow creates the file with permissions set to `0600` (owner-readable and writable only) and, when the file holds a password or passphrase, refuses to load it if the permissions are different.
+> Passwords in this file are stored in plain text. PixelRow creates the file with `0600` permissions, so only you can read and write it. If the file holds a password or passphrase and has any other permissions, PixelRow refuses to load it.
 
 ## Documentation
 
