@@ -93,6 +93,24 @@ A `path` that starts with `~/` is relative to your home folder. Any other relati
 
 A space has either `color` or `colors`, never both.
 
+## `[editor]`
+
+The font and the text size of the editors: the SQL of a query, the filter above the rows of a table, the DDL of a table and the whole value of a cell.
+
+```toml
+[editor]
+font = "JetBrains Mono"
+size = 15
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `font` | string | The family of a font installed on your system. Defaults to the system's monospaced font |
+| `size` | number | The text size, from `8` to `40`. Defaults to `13` |
+
+A font your system does not have is not an error: the editors stay in the system's monospaced font.
+Tabs that are already open change when the file is reloaded.
+
 ## `[tools]`
 
 Paths to the command-line tools the app runs, for when it cannot find them on its own.

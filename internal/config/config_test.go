@@ -138,6 +138,26 @@ func TestReadingTheConfigFile(t *testing.T) {
 			want string
 		}{
 			{
+				name: "refuses a size of the editor too small to read",
+				text: "[editor]\nsize = 7\n",
+				want: "editor has an invalid size 7: write one from 8 to 40",
+			},
+			{
+				name: "refuses a size of the editor too large for a pane",
+				text: "[editor]\nsize = 40.5\n",
+				want: "editor has an invalid size 40.5: write one from 8 to 40",
+			},
+			{
+				name: "refuses a size of the editor that is not a number",
+				text: "[editor]\nsize = nan\n",
+				want: "editor has an invalid size NaN: write one from 8 to 40",
+			},
+			{
+				name: "refuses a key the editor does not have",
+				text: "[editor]\nfamily = \"Menlo\"\n",
+				want: `unknown key "editor.family"`,
+			},
+			{
 				name: "names the line of what is not TOML",
 				text: "host = \n",
 				want: "line 1: ",
@@ -488,6 +508,58 @@ func TestReadingTheConfigFile(t *testing.T) {
 				got, err := Load(write(t, tt.text))
 				if err != nil || got.ForgetTabs != tt.want {
 					t.Errorf("got %v, %v, want %v", got.ForgetTabs, err, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("for its editor", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// want has a zero field for what the app decides itself.
+			want Editor
+		}{
+			{
+				name: "leaves the font and the size of the editor to the app when the file names none",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name: "takes the font and the size the file names",
+				text: "[editor]\nfont = \"JetBrains Mono\"\nsize = 15\n",
+				want: Editor{Font: "JetBrains Mono", Size: 15},
+			},
+			{
+				name: "takes a size that is not a whole number",
+				text: "[editor]\nsize = 13.5\n",
+				want: Editor{Size: 13.5},
+			},
+			{
+				name: "takes a font without a size",
+				text: "[editor]\nfont = \"Menlo\"\n",
+				want: Editor{Font: "Menlo"},
+			},
+			{
+				name: "takes the font without the blanks around its name",
+				text: "[editor]\nfont = \" Menlo \"\n",
+				want: Editor{Font: "Menlo"},
+			},
+			{
+				name: "takes the smallest size",
+				text: "[editor]\nsize = 8\n",
+				want: Editor{Size: 8},
+			},
+			{
+				name: "takes the largest size",
+				text: "[editor]\nsize = 40\n",
+				want: Editor{Size: 40},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.Editor != tt.want {
+					t.Errorf("got %+v, %v, want %+v", got.Editor, err, tt.want)
 				}
 			})
 		}

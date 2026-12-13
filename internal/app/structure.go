@@ -31,6 +31,8 @@ type structure struct {
 	indexes ui.ListState
 	keys    ui.ListState
 	ddl     *editor.State
+	// font is the font of the DDL, read as it is built, or nil for the toolkit's own.
+	font *ui.Font
 }
 
 func (s *structure) view(c *ui.Context) {
@@ -147,7 +149,7 @@ func (s *structure) infoView(c *ui.Context) {
 
 	if s.ddl != nil {
 		heading(c, "DDL").Margin(t.Space(4), 0, 0, 0)
-		editor.View(c, s.ddl).FillWidth()
+		code(c, s.ddl, s.font).FillWidth()
 	}
 }
 
