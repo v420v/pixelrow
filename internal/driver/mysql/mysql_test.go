@@ -275,7 +275,9 @@ func TestOrdering(t *testing.T) {
 	tests := []struct {
 		name       string
 		descending bool
-		want       string
+		// then, if not "", is a second column sorted by, descending.
+		then string
+		want string
 	}{
 		{
 			name: "puts NULL after every value, which MySQL sorts before them",
@@ -286,10 +288,19 @@ func TestOrdering(t *testing.T) {
 			descending: true,
 			want:       " ORDER BY `na``me` IS NOT NULL, `na``me` DESC",
 		},
+		{
+			name: "sorts by a second column where the first is equal, each in its own direction",
+			then: "age",
+			want: " ORDER BY `na``me` IS NULL, `na``me`, `age` IS NOT NULL, `age` DESC",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectOf(Driver{}, driver.Query{Schema: "s", Table: "t", Order: "na`me", Descending: tt.descending})
+			order := []driver.Order{{Column: "na`me", Descending: tt.descending}}
+			if tt.then != "" {
+				order = append(order, driver.Order{Column: tt.then, Descending: true})
+			}
+			got := selectOf(Driver{}, driver.Query{Schema: "s", Table: "t", Order: order})
 			if want := "SELECT * FROM `s`.`t`" + tt.want; got != want {
 				t.Errorf("got %q want %q", got, want)
 			}

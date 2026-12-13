@@ -110,19 +110,19 @@ func (Driver) Statements(text string) []driver.Span { return dialect.Statements(
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // PostgreSQL puts it there by itself, so only a database that does not is told.
 func (d Driver) Select(q driver.Query) (string, bool) {
-	order := ""
-	if q.Order != "" {
-		order = d.QuoteIdent(q.Order)
-		switch {
-		case q.Descending && d.NullsFirst:
-			order += " DESC NULLS FIRST"
-		case q.Descending:
-			order += " DESC"
+	term := func(o driver.Order) string {
+		switch name := d.QuoteIdent(o.Column); {
+		case o.Descending && d.NullsFirst:
+			return name + " DESC NULLS FIRST"
+		case o.Descending:
+			return name + " DESC"
 		case d.NullsFirst:
-			order += " NULLS LAST"
+			return name + " NULLS LAST"
+		default:
+			return name
 		}
 	}
-	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, term, d.QuoteIdent), true
 }
 
 type conn struct {

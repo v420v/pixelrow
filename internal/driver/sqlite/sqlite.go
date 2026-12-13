@@ -112,14 +112,13 @@ func (Driver) Statements(text string) []driver.Span { return sqltext.SQLite.Stat
 // Select asks for NULL after every value, and before them all going down, which is where the rows read are sorted to.
 // SQLite sorts NULL the other way unless told.
 func (d Driver) Select(q driver.Query) (string, bool) {
-	order := ""
-	if q.Order != "" {
-		order = d.QuoteIdent(q.Order) + " NULLS LAST"
-		if q.Descending {
-			order = d.QuoteIdent(q.Order) + " DESC NULLS FIRST"
+	term := func(o driver.Order) string {
+		if o.Descending {
+			return d.QuoteIdent(o.Column) + " DESC NULLS FIRST"
 		}
+		return d.QuoteIdent(o.Column) + " NULLS LAST"
 	}
-	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, order, d.QuoteIdent), true
+	return sqltext.Select(d.QuoteIdent(q.Schema)+"."+d.QuoteIdent(q.Table), q, term, d.QuoteIdent), true
 }
 
 type conn struct {

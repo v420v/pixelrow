@@ -326,12 +326,16 @@ func TestWords(t *testing.T) {
 
 func TestQueryOfATable(t *testing.T) {
 	quote := func(name string) string { return `"` + name + `"` }
+	term := func(o driver.Order) string {
+		if o.Descending {
+			return quote(o.Column) + " DESC"
+		}
+		return quote(o.Column)
+	}
 	tests := []struct {
 		name string
 		q    driver.Query
-		// order is what sorts by the column of q, as the database writes it.
-		order string
-		want  string
+		want string
 	}{
 		{
 			name: "reads every row when nothing more is asked",
@@ -358,16 +362,24 @@ func TestQueryOfATable(t *testing.T) {
 			want: `SELECT * FROM t ORDER BY "a", "b"`,
 		},
 		{
-			name:  "sorts by the column asked for first, and by the keys where it is equal",
-			q:     driver.Query{Order: "name", Keys: []string{"id"}},
-			order: `"name" DESC`,
-			want:  `SELECT * FROM t ORDER BY "name" DESC, "id"`,
+			name: "sorts by the column asked for first, and by the keys where it is equal",
+			q:    driver.Query{Order: []driver.Order{{Column: "name", Descending: true}}, Keys: []string{"id"}},
+			want: `SELECT * FROM t ORDER BY "name" DESC, "id"`,
 		},
 		{
-			name:  "sorts by a key once when it is the column asked for",
-			q:     driver.Query{Order: "id", Keys: []string{"id"}},
-			order: `"id"`,
-			want:  `SELECT * FROM t ORDER BY "id"`,
+			name: "sorts by a key once when it is the column asked for",
+			q:    driver.Query{Order: []driver.Order{{Column: "id"}}, Keys: []string{"id"}},
+			want: `SELECT * FROM t ORDER BY "id"`,
+		},
+		{
+			name: "sorts by the columns asked for in their order, then by the keys",
+			q:    driver.Query{Order: []driver.Order{{Column: "country"}, {Column: "name", Descending: true}}, Keys: []string{"id"}},
+			want: `SELECT * FROM t ORDER BY "country", "name" DESC, "id"`,
+		},
+		{
+			name: "sorts by a key once when it is the second column asked for",
+			q:    driver.Query{Order: []driver.Order{{Column: "name"}, {Column: "b"}}, Keys: []string{"a", "b"}},
+			want: `SELECT * FROM t ORDER BY "name", "b", "a"`,
 		},
 		{
 			name: "reads a page of rows after those passed over",
@@ -375,15 +387,14 @@ func TestQueryOfATable(t *testing.T) {
 			want: "SELECT * FROM t LIMIT 100 OFFSET 200",
 		},
 		{
-			name:  "puts the condition, the order and the page in the order SQL takes them",
-			q:     driver.Query{Where: "id > 1", Order: "name", Keys: []string{"id"}, Limit: 100},
-			order: `"name"`,
-			want:  "SELECT * FROM t WHERE (id > 1\n) ORDER BY \"name\", \"id\" LIMIT 100 OFFSET 0",
+			name: "puts the condition, the order and the page in the order SQL takes them",
+			q:    driver.Query{Where: "id > 1", Order: []driver.Order{{Column: "name"}}, Keys: []string{"id"}, Limit: 100},
+			want: "SELECT * FROM t WHERE (id > 1\n) ORDER BY \"name\", \"id\" LIMIT 100 OFFSET 0",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := Select("t", tt.q, tt.order, quote); got != tt.want {
+			if got := Select("t", tt.q, term, quote); got != tt.want {
 				t.Errorf("got %q want %q", got, tt.want)
 			}
 		})

@@ -194,6 +194,40 @@ func TestRowsOfATable(t *testing.T) {
 				t.Errorf("asked %q want %q", last(), want)
 			}
 		})
+		// The second header is not the key's, which the query orders by after the others in any case.
+		heldSteps := []struct {
+			name   string
+			mods   ui.Modifiers
+			header string
+			// want is how the query orders the rows, and columns how many headers show an order.
+			want    string
+			columns int
+		}{
+			{name: "are read in the order of another header alone on a plain click of it", header: "id", want: `"id"`, columns: 1},
+			{name: "are sorted by a second column, where the first is equal, on a Shift-click of its header", mods: ui.Shift, header: "name", want: `"id", "name"`, columns: 2},
+			{name: "are read the other way in the second column on its second Shift-click", mods: ui.Shift, header: "name", want: `"id", "name" DESC`, columns: 2},
+			{name: "are sorted by the first column alone again on the third Shift-click of the second", mods: ui.Shift, header: "name", want: `"id"`, columns: 1},
+			{name: "are read the other way in the only column on a Shift-click of it", mods: ui.Shift, header: "id", want: `"id" DESC`, columns: 1},
+			{name: "are read in the order of the key again once no header is in the order", mods: ui.Shift, header: "id", want: `"id"`},
+			// The steps after these start from the order the rows had before them.
+			{name: "are read in the order of a header clicked after no header was in the order", header: "name", want: `"name", "id"`, columns: 1},
+			{name: "are read the other way on the second click of that header", header: "name", want: `"name" DESC, "id"`, columns: 1},
+		}
+		for _, tt := range heldSteps {
+			t.Run(tt.name, func(t *testing.T) {
+				tester.Frame()
+				asked := len(*queries)
+				if err := tester.ClickWith(tt.mods, tt.header); err != nil {
+					t.Fatal(err)
+				}
+				wait()
+				tester.Frame()
+				want := all + " WHERE (id > 1 -- some\n) ORDER BY " + tt.want + " LIMIT 100 OFFSET 0"
+				if last() != want || len(*queries) != asked+1 || len(p.result.sort) != tt.columns {
+					t.Errorf("asked %q, %d queries, with %d headers in the order\nwant  %q, 1 query, with %d", last(), len(*queries)-asked, len(p.result.sort), want, tt.columns)
+				}
+			})
+		}
 		t.Run("are all written by an export, under the condition and in the order shown, on a session of its own", func(t *testing.T) {
 			read, _, _ := p.exportRows(p.result)
 			var out strings.Builder

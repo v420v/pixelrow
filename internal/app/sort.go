@@ -13,28 +13,37 @@ import (
 
 // sorted is the order the pane last asked the database for the rows of its table in.
 type sorted struct {
-	order ui.SortOrder
+	order []ui.SortOrder
 	// from is the result the rows were asked again from, until the one that answers has taken its table over.
 	from *result
 	// stay is set where the rows that answer are left as far down as those of from were.
 	stay bool
 }
 
-// sortBy puts the rows of r in the order its header was clicked into.
+// sortKey is one of the columns the rows read are sorted by, by its place among the columns.
+type sortKey struct {
+	col        int
+	descending bool
+}
+
+// sortBy puts the rows of r in the order its headers were clicked into.
 // The rows of the pane's table are read again in that order from its database, which knows them all, and any others are sorted here.
 func (p *QueryPane) sortBy(c *ui.Context, r *result) {
-	col, err := strconv.Atoi(r.sort.Column)
+	keys, ok := r.sortKeys()
 	// A page on its way would arrive out of order, and a commit ends by reading the rows again.
-	if err != nil || col < 0 || col >= len(r.cols) || p.busy() {
-		r.sort = r.sortWas
+	if !ok || p.busy() {
+		r.sort = slices.Clone(r.sortWas)
 		return
 	}
-	r.sortWas = r.sort
+	r.sortWas = slices.Clone(r.sort)
 	if r.query != nil && p.table.paged {
 		// The order is the table's from here on: of the rows a commit reads again, and of those an export writes.
-		p.table.order, p.table.descending = r.cols[col].Name, r.sort.Descending
-		r.query.Order, r.query.Descending = p.table.order, p.table.descending
-		p.sorted.order = r.sort
+		p.table.order = nil
+		for _, k := range keys {
+			p.table.order = append(p.table.order, driver.Order{Column: r.cols[k.col].Name, Descending: k.descending})
+		}
+		r.query.Order = p.table.order
+		p.sorted.order = slices.Clone(r.sort)
 		// Edits not yet committed would be lost to the rows read again, so the rows read are sorted then.
 		if r.edits.count() == 0 {
 			p.loadTable(tablePage, false)
@@ -43,27 +52,48 @@ func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 	}
 	// Rows read after these would not be in their order.
 	r.more, r.stopped = false, r.stopped || r.more
-	r.sortRows(col, r.sort.Descending)
+	// The last header taken out of the order leaves the rows read as they are: the order they came in is not kept.
+	if len(keys) == 0 {
+		return
+	}
+	r.sortRows(keys)
 	c.Invalidate()
 }
 
-// sortRows sorts the rows read by the values they were read with in col, and keeps the edits on the rows they were made to.
+// It reports false when the header names a column the result does not have.
+func (r *result) sortKeys() ([]sortKey, bool) {
+	var keys []sortKey
+	for _, o := range r.sort {
+		col, err := strconv.Atoi(o.Column)
+		if err != nil || col < 0 || col >= len(r.cols) {
+			return nil, false
+		}
+		keys = append(keys, sortKey{col: col, descending: o.Descending})
+	}
+	return keys, true
+}
+
+// sortRows sorts the rows read by the values they were read with, by the first of keys first, and keeps the edits on the rows they were made to.
 // The rows not yet committed stay above them.
-func (r *result) sortRows(col int, descending bool) {
+func (r *result) sortRows(keys []sortKey) {
 	if r.edits != nil && r.edits.editing {
 		r.endEdit(true)
 	}
-	number := r.cols[col].Kind == driver.KindNumber
 	order := make([]int, len(r.rows))
 	for i := range order {
 		order[i] = i
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
-		n := compareValues(r.rows[a][col], r.rows[b][col], number)
-		if descending {
-			return -n
+		for _, k := range keys {
+			n := compareValues(r.rows[a][k.col], r.rows[b][k.col], r.cols[k.col].Kind == driver.KindNumber)
+			if k.descending {
+				n = -n
+			}
+			if n != 0 {
+				return n
+			}
 		}
-		return n
+		return 0
 	})
 	rows, to := make([][]driver.Value, len(order)), make([]int, len(order))
 	for i, from := range order {
@@ -111,8 +141,8 @@ func (p *QueryPane) inherit(r *result) {
 	if r.query == nil {
 		return
 	}
-	if r.sort == (ui.SortOrder{}) {
-		r.sort, r.sortWas = p.sorted.order, p.sorted.order
+	if len(r.sort) == 0 {
+		r.sort, r.sortWas = slices.Clone(p.sorted.order), slices.Clone(p.sorted.order)
 	}
 	old := p.sorted.from
 	if old == nil || old == r {

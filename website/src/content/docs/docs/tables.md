@@ -31,6 +31,13 @@ The field completes the columns of the table, and <kbd>Shift</kbd><kbd>Enter</kb
 ### Sort
 
 Click a header to sort by that column, and click again to sort descending.
+
+To sort by more than one column, hold <kbd>Shift</kbd> or <kbd>⌘</kbd> and click another header.
+The first column sorts the rows, and the next one sorts the rows that are equal in the first.
+While you sort by more than one column, a number in each header shows its place in the order.
+<kbd>Shift</kbd>-click that header again to sort it descending, and a third time to remove it from the order.
+A click without a key sorts by that column alone again.
+
 The database does the sorting, so the order applies to the whole table, not just the rows already loaded.
 While there are uncommitted edits, only the loaded rows are sorted, so that no edit is lost.
 

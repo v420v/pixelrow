@@ -435,7 +435,7 @@ func TestOrdering(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer conn.Close()
-			res, err := conn.Query(ctx, selectOf(d, driver.Query{Schema: "main", Table: "notes", Order: "stars", Descending: tt.descending}))
+			res, err := conn.Query(ctx, selectOf(d, driver.Query{Schema: "main", Table: "notes", Order: []driver.Order{{Column: "stars", Descending: tt.descending}}}))
 			if err != nil {
 				t.Fatal(err)
 			}

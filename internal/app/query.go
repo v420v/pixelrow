@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,8 +122,8 @@ type result struct {
 	edits *edits
 	// links holds the foreign key of each column that has one, for a result of the pane's table.
 	links map[int]*link
-	// sort is the order the header shows, and sortWas the one the rows are in.
-	sort, sortWas ui.SortOrder
+	// sort is the order the header shows, the first column sorted by first, and sortWas the one the rows are in.
+	sort, sortWas []ui.SortOrder
 	// id keys the table so that each result starts with fresh scroll and column state.
 	id int
 }
@@ -423,7 +424,7 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 		Row:      t.Accent.Alpha(0.05),
 	}
 	r.table.RowHeight = rowHeight
-	r.table.Sort = &r.sort
+	r.table.SortBy = &r.sort
 	// The rows stay as they are while a commit runs, which ends by reading them again.
 	editing := r.edits != nil && !p.running
 	r.table.CellMenu = p.cellMenu(c, r, editing)
@@ -439,7 +440,7 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 			c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
 		}
 	}
-	if r.sort != r.sortWas {
+	if !slices.Equal(r.sort, r.sortWas) {
 		p.sortBy(c, r)
 	}
 	// A double click or Enter edits the cell the keys are on.
@@ -562,7 +563,7 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 	}
 	p.sorted.from, p.sorted.stay = p.result, stay
 	t := p.table
-	q := driver.Query{Schema: t.schema, Table: t.table, Where: t.where, Order: t.order, Descending: t.descending, Limit: limit}
+	q := driver.Query{Schema: t.schema, Table: t.table, Where: t.where, Order: t.order, Limit: limit}
 	// Taken here, as the pane's fields belong to the UI thread.
 	editable := !p.ReadOnly
 	p.begin(func(ctx context.Context) []*result {

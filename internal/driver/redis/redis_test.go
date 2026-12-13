@@ -347,7 +347,7 @@ func TestBrowsingKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, paged := (Driver{}).Select(driver.Query{Schema: tt.schema, Table: tt.table, Where: "id > 1", Order: "key", Limit: 100, Offset: 100})
+			got, paged := (Driver{}).Select(driver.Query{Schema: tt.schema, Table: tt.table, Where: "id > 1", Order: []driver.Order{{Column: "key"}}, Limit: 100, Offset: 100})
 			if got != tt.want || paged {
 				t.Errorf("got %s, paged %v, want %s", got, paged, tt.want)
 			}
