@@ -208,7 +208,7 @@ func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 	return names, wrapErr(ctx, rows.Err())
 }
 
-// listed is the condition that leaves out of the tables those the server lists and has no rows to read from, or "".
+// listed is the condition that leaves out of the tables a query may name those the server lists and has no rows to read from, or "".
 // t is what the query calls information_schema.tables.
 func (c *conn) listed(t string) string {
 	// TiDB lists a sequence as MariaDB does, and has nothing to select from one.
@@ -219,9 +219,14 @@ func (c *conn) listed(t string) string {
 }
 
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
+	return c.tables(ctx, schema, " AND table_type <> 'SEQUENCE'")
+}
+
+// only is a condition on information_schema.tables that starts with AND, or "" for all the server lists there.
+func (c *conn) tables(ctx context.Context, schema, only string) ([]driver.Table, error) {
 	rows, err := c.sc.QueryContext(ctx, `
 		SELECT table_name, table_type FROM information_schema.tables
-		WHERE table_schema = ?`+c.listed("tables")+` ORDER BY table_name`, schema)
+		WHERE table_schema = ?`+only+` ORDER BY table_name`, schema)
 	if err != nil {
 		return nil, wrapErr(ctx, err)
 	}
@@ -269,19 +274,37 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 	if r.Kind == driver.KindProcedure {
 		kind = "PROCEDURE"
 	}
-	rows, err := c.sc.QueryContext(ctx, "SHOW CREATE "+kind+" "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(r.Name))
+	created, err := c.created(ctx, kind, schema, r.Name)
 	if err != nil {
-		return "", wrapErr(ctx, err)
+		return "", err
+	}
+	// The server lists a routine to a user it does not show the body of.
+	if !created.Valid {
+		privilege := "SHOW_ROUTINE"
+		if c.maria {
+			privilege = "SHOW CREATE ROUTINE"
+		}
+		return "", fmt.Errorf("the server does not show this user how %q of %q is created: connect as a user with the %s privilege, or as the one who defined it", r.Name, schema, privilege)
+	}
+	return created.String, nil
+}
+
+// kind is the word SHOW CREATE takes for what name is.
+// What it returns is not valid when the server answered and kept the statement to itself.
+func (c *conn) created(ctx context.Context, kind, schema, name string) (sql.NullString, error) {
+	rows, err := c.sc.QueryContext(ctx, "SHOW CREATE "+kind+" "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(name))
+	if err != nil {
+		return sql.NullString{}, wrapErr(ctx, err)
 	}
 	defer rows.Close()
 	cols, err := rows.Columns()
 	if err != nil {
-		return "", err
+		return sql.NullString{}, err
 	}
-	// The statement is in the column named for it, "Create Function" or "Create Procedure", among others that differ from one server to another.
+	// The statement is in the column named for it, such as "Create Function", among others that differ from one server to another.
 	at := slices.IndexFunc(cols, func(name string) bool { return strings.HasPrefix(name, "Create ") })
 	if at < 0 || !rows.Next() {
-		return "", cmp.Or(wrapErr(ctx, rows.Err()), fmt.Errorf("the server did not write how %q of %q is created: refresh the connection", r.Name, schema))
+		return sql.NullString{}, cmp.Or(wrapErr(ctx, rows.Err()), fmt.Errorf("the server did not write how %q of %q is created: refresh the connection", name, schema))
 	}
 	vals := make([]sql.NullString, len(cols))
 	dest := make([]any, len(cols))
@@ -289,17 +312,74 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 		dest[i] = &vals[i]
 	}
 	if err := rows.Scan(dest...); err != nil {
+		return sql.NullString{}, err
+	}
+	return vals[at], wrapErr(ctx, rows.Err())
+}
+
+// mariadb-dump takes a sequence by name as it takes a table, and leaves it out of a dump of tables that does not name it.
+// TiDB is dumped with mysqldump, which knows nothing of sequences, so its list is that of its tables.
+func (c *conn) Dumped(ctx context.Context, schema string) ([]driver.Table, error) {
+	if c.maria {
+		return c.tables(ctx, schema, "")
+	}
+	return c.Tables(ctx, schema)
+}
+
+// MySQL has no sequences, and no table of this type to list.
+func (c *conn) Sequences(ctx context.Context, schema string) ([]string, error) {
+	rows, err := c.sc.QueryContext(ctx, `
+		SELECT table_name FROM information_schema.tables
+		WHERE table_schema = ? AND table_type = 'SEQUENCE' ORDER BY table_name`, schema)
+	if err != nil {
+		return nil, wrapErr(ctx, err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, wrapErr(ctx, rows.Err())
+}
+
+func (c *conn) Sequence(ctx context.Context, schema, name string) (string, error) {
+	created, err := c.created(ctx, "SEQUENCE", schema, name)
+	if err != nil {
 		return "", err
 	}
-	// The server lists a routine to a user it does not show the body of.
-	if !vals[at].Valid {
-		privilege := "SHOW_ROUTINE"
-		if c.maria {
-			privilege = "SHOW CREATE ROUTINE"
-		}
-		return "", fmt.Errorf("the server does not show this user how %q of %q is created: connect as a user with the %s privilege, or as the one who defined it", r.Name, schema, privilege)
+	if !created.Valid {
+		return "", fmt.Errorf("the server does not show this user how the sequence %q of %q is created: connect as a user who may read it", name, schema)
 	}
-	return vals[at].String, wrapErr(ctx, rows.Err())
+	// TiDB has nothing to select from a sequence, so where one stands is left out.
+	if c.tidb {
+		return sequenceText(created.String, "", 0, 0), nil
+	}
+	ident := Driver{}.QuoteIdent(schema) + "." + Driver{}.QuoteIdent(name)
+	var next, start int64
+	err = wrapErr(ctx, c.sc.QueryRowContext(ctx, "SELECT next_not_cached_value, start_value FROM "+ident).Scan(&next, &start))
+	// A user the server shows the sequence to and does not let read it still gets how it is created.
+	if _, refused := errors.AsType[*driver.Error](err); refused {
+		return sequenceText(created.String, "", 0, 0), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return sequenceText(created.String, ident, next, start), nil
+}
+
+// sequenceText puts together what is read of a sequence: the statement that creates it without its end, and the next value it gives, which is start for one that has given none.
+// ident is how a statement names the sequence, or "" when where it stands is not known.
+func sequenceText(created, ident string, next, start int64) string {
+	text := created + ";"
+	if ident != "" && next != start {
+		// As mariadb-dump writes it: the value is the next to give, and not one given.
+		text += fmt.Sprintf("\nSELECT SETVAL(%s, %d, 0);", ident, next)
+	}
+	return text
 }
 
 // A user who may not read the list of the server's users gets the one of the session alone, whose grants the server always shows.

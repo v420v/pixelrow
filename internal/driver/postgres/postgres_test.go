@@ -455,3 +455,43 @@ func TestTheDDLOfCockroachDB(t *testing.T) {
 		})
 	}
 }
+
+func TestSequences(t *testing.T) {
+	for _, c := range []struct {
+		name                           string
+		create, set, dependency, owner string
+		want                           string
+	}{
+		{
+			name:   "writes the statement that creates a sequence, ended",
+			create: "CREATE SEQUENCE public.numbers AS bigint START WITH 1",
+			want:   "CREATE SEQUENCE public.numbers AS bigint START WITH 1;",
+		},
+		{
+			name:   "writes where a sequence stands after how it is created, for one that has given a value",
+			create: "CREATE SEQUENCE public.numbers",
+			set:    "SELECT setval('public.numbers', 42, true);",
+			want:   "CREATE SEQUENCE public.numbers;\nSELECT setval('public.numbers', 42, true);",
+		},
+		{
+			name:       "names the column that owns a sequence, as that of a serial column does",
+			create:     "CREATE SEQUENCE public.orders_id_seq",
+			dependency: "a",
+			owner:      "public.orders.id",
+			want:       "CREATE SEQUENCE public.orders_id_seq OWNED BY public.orders.id;",
+		},
+		{
+			name:       "says of the sequence of an identity column that the column creates it",
+			create:     "CREATE SEQUENCE public.orders_id_seq",
+			dependency: "i",
+			owner:      "public.orders.id",
+			want:       "-- The sequence of the identity column public.orders.id, which is created with the column.\nCREATE SEQUENCE public.orders_id_seq;",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := sequenceText(c.create, c.set, c.dependency, c.owner); got != c.want {
+				t.Errorf("got %q want %q", got, c.want)
+			}
+		})
+	}
+}

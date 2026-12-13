@@ -57,7 +57,7 @@ CREATE TABLE riders (
     CONSTRAINT riders_city_fk FOREIGN KEY (home_city) REFERENCES cities (id) ON DELETE SET NULL
 );
 
--- Trip numbers come from a sequence. TiDB lists it among the tables and has no rows to read from it, so the app leaves it out.
+-- Trip numbers come from a sequence. TiDB lists it among the tables and has no rows to read from it, so the app shows it in a folder of its own.
 CREATE SEQUENCE trip_numbers START WITH 700001 INCREMENT BY 1;
 
 CREATE TABLE trips (

@@ -38,6 +38,8 @@ type connections struct {
 	onDiagram func(conn, schema string)
 	// onRoutine is called to open r of schema, as treeActions.openRoutine is.
 	onRoutine func(conn, schema string, r driver.Routine, read func(done func(ddl string, err error)))
+	// onSequence is called to open the sequence name of schema, as treeActions.openSequence is.
+	onSequence func(conn, schema, name string, read func(done func(ddl string, err error)))
 	// onRole is called to open r, as treeActions.openRole is.
 	onRole func(conn string, r driver.Role, read func(done func(grants string, err error)))
 	// onRefresh is called when the user asks to read a connection's tables again.
@@ -452,6 +454,10 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 				openRoutine: func(schema string, r driver.Routine, read func(done func(ddl string, err error))) {
 					s.selected = name
 					s.onRoutine(name, schema, r, read)
+				},
+				openSequence: func(schema, sequence string, read func(done func(ddl string, err error))) {
+					s.selected = name
+					s.onSequence(name, schema, sequence, read)
 				},
 				dump:    s.dumpIn(n),
 				diagram: func(schema string) { s.onDiagram(name, schema) },

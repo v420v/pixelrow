@@ -1078,6 +1078,36 @@ func (msgs Messages) SidebarRoutines() string {
 	return Catalog.Format(msgs.locale, "sidebarRoutines", nil)
 }
 
+// SidebarSequences says "Sequences"
+// in the language the app shows.
+//
+// The folder of the sequences of a schema, after its routines. A sequence
+// is what a database gives numbers from, one after another.
+func SidebarSequences() string { return In(i18n.Locale()).SidebarSequences() }
+
+// SidebarSequences says "Sequences"
+// in the language of msgs.
+//
+// The folder of the sequences of a schema, after its routines. A sequence
+// is what a database gives numbers from, one after another.
+func (msgs Messages) SidebarSequences() string {
+	return Catalog.Format(msgs.locale, "sidebarSequences", nil)
+}
+
+// SidebarSequence says "Sequence"
+// in the language the app shows.
+//
+// The tooltip of a sequence in the tree.
+func SidebarSequence() string { return In(i18n.Locale()).SidebarSequence() }
+
+// SidebarSequence says "Sequence"
+// in the language of msgs.
+//
+// The tooltip of a sequence in the tree.
+func (msgs Messages) SidebarSequence() string {
+	return Catalog.Format(msgs.locale, "sidebarSequence", nil)
+}
+
 // SidebarFunction says "Function"
 // in the language the app shows.
 //

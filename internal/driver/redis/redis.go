@@ -347,6 +347,12 @@ func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string
 	return "", fmt.Errorf("the app lists no functions of Redis, so %q is none", r.Name)
 }
 
+func (c *conn) Sequences(context.Context, string) ([]string, error) { return nil, nil }
+
+func (c *conn) Sequence(_ context.Context, _, name string) (string, error) {
+	return "", fmt.Errorf("Redis keeps no sequences, so %q is none", name)
+}
+
 func (c *conn) Exec(context.Context, string, ...driver.Value) (int64, error) {
 	return 0, errors.New("the keys of Redis are changed with its commands, such as SET and HSET, not in the grid")
 }

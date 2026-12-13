@@ -43,6 +43,8 @@ func (routineConn) Routines(_ context.Context, schema string) ([]driver.Routine,
 	return nil, nil
 }
 
+func (routineConn) Sequences(context.Context, string) ([]string, error) { return nil, nil }
+
 var errHidden = errors.New("the server does not show this user how shop.forget_events is created")
 
 func (routineConn) Definition(_ context.Context, schema string, r driver.Routine) (string, error) {

@@ -28,6 +28,7 @@ func (roleConn) Tables(context.Context, string) ([]driver.Table, error) {
 	return []driver.Table{{Name: "orders"}}, nil
 }
 func (roleConn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
+func (roleConn) Sequences(context.Context, string) ([]string, error)        { return nil, nil }
 func (c roleConn) Roles(context.Context) ([]driver.Role, error) {
 	if c.fails != nil {
 		return nil, c.fails

@@ -92,6 +92,8 @@ CREATE TABLE disputes (
 );
 
 CREATE SEQUENCE statement_numbers START 1000;
+-- Two values given, so that the sequence stands somewhere.
+SELECT nextval('statement_numbers'), nextval('statement_numbers');
 
 CREATE SCHEMA audit;
 

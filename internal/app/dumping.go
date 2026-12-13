@@ -101,6 +101,15 @@ func (d *dumper) listTables(conn, schema string) ([]driver.Table, error) {
 		return nil, err
 	}
 	defer c.Close()
+	return dumped(ctx, c, schema)
+}
+
+// dumped returns what a dump of some of schema chooses from.
+// Not the tables of the tree where the database's program takes more by name: what is left out of the list is left out of such a dump.
+func dumped(ctx context.Context, c driver.Conn, schema string) ([]driver.Table, error) {
+	if d, ok := c.(driver.Dumping); ok {
+		return d.Dumped(ctx, schema)
+	}
 	return c.Tables(ctx, schema)
 }
 

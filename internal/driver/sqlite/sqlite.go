@@ -188,6 +188,12 @@ func (c *conn) Definition(_ context.Context, _ string, r driver.Routine) (string
 	return "", fmt.Errorf("SQLite keeps no functions or procedures, so %q is none", r.Name)
 }
 
+func (c *conn) Sequences(context.Context, string) ([]string, error) { return nil, nil }
+
+func (c *conn) Sequence(_ context.Context, _, name string) (string, error) {
+	return "", fmt.Errorf("SQLite keeps no sequences, so %q is none", name)
+}
+
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
 	var tables []driver.Table
 	err := c.read(ctx, `

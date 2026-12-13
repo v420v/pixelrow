@@ -225,6 +225,95 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 	return string(rows[0][0]), nil
 }
 
+func (c *conn) Sequences(ctx context.Context, schema string) ([]string, error) {
+	rows, err := c.read(ctx, `
+		SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = $1 AND c.relkind = 'S' ORDER BY 1`, schema)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(rows))
+	for i, r := range rows {
+		names[i] = string(r[0])
+	}
+	return names, nil
+}
+
+func (c *conn) Sequence(ctx context.Context, schema, name string) (string, error) {
+	gone := fmt.Errorf("%q has no sequence %q anymore: refresh the connection", schema, name)
+	if c.cockroach {
+		return c.cockroachSequence(ctx, schema, name, gone)
+	}
+	// last_value is NULL for a sequence that has given no value, and for one the user may not read.
+	// owner is the column the sequence goes with: 'a' for one it is owned by, as that of a serial column, and 'i' for an identity column, whose sequence no statement creates apart from it.
+	rows, err := c.read(ctx, `
+		SELECT format('CREATE SEQUENCE %I.%I AS %s START WITH %s INCREMENT BY %s MINVALUE %s MAXVALUE %s CACHE %s%s',
+				s.schemaname, s.sequencename, s.data_type, s.start_value, s.increment_by, s.min_value, s.max_value, s.cache_size,
+				CASE WHEN s.cycle THEN ' CYCLE' ELSE '' END),
+			CASE WHEN s.last_value IS NOT NULL THEN
+				format('SELECT setval(%L, %s, true);', format('%I.%I', s.schemaname, s.sequencename), s.last_value) END,
+			o.deptype, o.owner
+		FROM pg_sequences s
+		LEFT JOIN LATERAL (
+			SELECT d.deptype, format('%I.%I.%I', tn.nspname, t.relname, a.attname) AS owner
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid
+				AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
+			JOIN pg_class t ON t.oid = d.refobjid
+			JOIN pg_namespace tn ON tn.oid = t.relnamespace
+			JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+			WHERE n.nspname = s.schemaname AND c.relname = s.sequencename AND c.relkind = 'S'
+			LIMIT 1) o ON true
+		WHERE s.schemaname = $1 AND s.sequencename = $2`, schema, name)
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", gone
+	}
+	r := rows[0]
+	return sequenceText(string(r[0]), string(r[1]), string(r[2]), string(r[3])), nil
+}
+
+// sequenceText puts together what is read of a sequence: the statement that creates it without its end, the one that sets it or "", and the column it goes with, which dependency says how, or "" for none.
+func sequenceText(create, set, dependency, owner string) string {
+	var b strings.Builder
+	switch dependency {
+	case "i":
+		b.WriteString("-- The sequence of the identity column " + owner + ", which is created with the column.\n")
+	case "a":
+		create += " OWNED BY " + owner
+	}
+	b.WriteString(create + ";")
+	if set != "" {
+		b.WriteString("\n" + set)
+	}
+	return b.String()
+}
+
+// CockroachDB writes the statement itself, and names the type of a sequence by a number where PostgreSQL writes it.
+func (c *conn) cockroachSequence(ctx context.Context, schema, name string, gone error) (string, error) {
+	rows, err := c.read(ctx, "SELECT create_statement FROM [SHOW CREATE SEQUENCE "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(name)+"]")
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", gone
+	}
+	text := ended(string(rows[0][0]))
+	state, err := c.read(ctx, `
+		SELECT format('SELECT setval(%L, %s, true);', format('%I.%I', schemaname, sequencename), last_value)
+		FROM pg_sequences WHERE schemaname = $1 AND sequencename = $2 AND last_value IS NOT NULL`, schema, name)
+	if err != nil {
+		return "", err
+	}
+	if len(state) > 0 {
+		text += "\n" + string(state[0][0])
+	}
+	return text, nil
+}
+
 // The roles of the server itself, which start with pg_, are left out.
 func (c *conn) Roles(ctx context.Context) ([]driver.Role, error) {
 	rows, err := c.read(ctx, `SELECT rolname FROM pg_roles WHERE rolname NOT LIKE 'pg\_%' ORDER BY 1`)
