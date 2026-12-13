@@ -316,7 +316,7 @@ func open(config string) *session {
 		// Nothing is saved here: it is given so that the panes show the button that exports, as the app's do.
 		SaveFile: func(string) (string, error) { return "", nil },
 	})
-	s.tt = ui.NewTesterWith(s.app.View, width, height+barHeight, ui.TesterOptions{Dark: true})
+	s.tt = ui.NewTesterWith(s.app.View, width, height+barHeight, ui.TesterOptions{})
 	s.tt.SetScale(float32(pixels) / width)
 	// The app draws its title bar itself, as in its own window, where the system tells it the room its buttons take: here the frame does.
 	s.tt.SetTitleBar(ui.TitleBar{Height: barHeight, Left: (lightX + 2*lightSpacing + 2*lightRadius) * width / pixels, Bottom: (lightY + lightRadius) * width / pixels})
