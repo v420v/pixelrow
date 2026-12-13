@@ -47,7 +47,8 @@ type Tab struct {
 	// Area is the ID of the area that holds the tab, and 0 when the file says nothing of it, as one written before the app had areas.
 	Area int `json:"area,omitempty"`
 	// Top is set for the tab its area shows.
-	Top bool `json:"top,omitempty"`
+	Top    bool `json:"top,omitempty"`
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 // TabsPath is the file of the tabs, beside that of the connections made in the app.

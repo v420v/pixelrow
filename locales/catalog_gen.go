@@ -1346,6 +1346,56 @@ func (msgs Messages) TabsSplitDown() string {
 	return Catalog.Format(msgs.locale, "tabsSplitDown", nil)
 }
 
+// TabsPin says "Pin Tab"
+// in the language the app shows.
+//
+// In the menu of a tab. Keeps the tab first in its bar, without the button
+// that closes it, and out of what Close Tabs closes.
+func TabsPin() string { return In(i18n.Locale()).TabsPin() }
+
+// TabsPin says "Pin Tab"
+// in the language of msgs.
+//
+// In the menu of a tab. Keeps the tab first in its bar, without the button
+// that closes it, and out of what Close Tabs closes.
+func (msgs Messages) TabsPin() string {
+	return Catalog.Format(msgs.locale, "tabsPin", nil)
+}
+
+// TabsUnpin says "Unpin Tab"
+// in the language the app shows.
+//
+// In the menu of a pinned tab, in place of tabsPin. Makes the tab one like
+// the others again.
+func TabsUnpin() string { return In(i18n.Locale()).TabsUnpin() }
+
+// TabsUnpin says "Unpin Tab"
+// in the language of msgs.
+//
+// In the menu of a pinned tab, in place of tabsPin. Makes the tab one like
+// the others again.
+func (msgs Messages) TabsUnpin() string {
+	return Catalog.Format(msgs.locale, "tabsUnpin", nil)
+}
+
+// TabsUnpinNamed says "Unpin {connection} {title}"
+// in the language the app shows.
+//
+// What assistive technology calls the pin on a pinned tab, a button that
+// unpins it.
+func TabsUnpinNamed(connection string, title string) string {
+	return In(i18n.Locale()).TabsUnpinNamed(connection, title)
+}
+
+// TabsUnpinNamed says "Unpin {connection} {title}"
+// in the language of msgs.
+//
+// What assistive technology calls the pin on a pinned tab, a button that
+// unpins it.
+func (msgs Messages) TabsUnpinNamed(connection string, title string) string {
+	return Catalog.Format(msgs.locale, "tabsUnpinNamed", map[string]any{"connection": connection, "title": title})
+}
+
 // TabsCloseNamed says "Close {connection} {title}"
 // in the language the app shows.
 //

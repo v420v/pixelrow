@@ -53,7 +53,7 @@ func (a *App) keep() {
 		}
 	}
 	for _, tb := range a.tabs {
-		k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Top: tops[tb.id]}
+		k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Top: tops[tb.id], Pinned: tb.pinned}
 		if areas[tb.area] {
 			k.Area = tb.area
 		}
@@ -111,6 +111,7 @@ func (a *App) restore() {
 			}
 			continue
 		}
+		tb.pinned = k.Pinned
 		if i <= kept.Front {
 			front = len(a.tabs) - 1
 		}
@@ -132,7 +133,10 @@ func (a *App) restore() {
 	a.queries = kept.Queries
 	// Adding each tab brought it to the front of its space.
 	maps.Copy(a.front, shown)
-	a.show(max(front, 0))
+	// The file may not have the pinned tabs first: it is the user's to write, and a tab before them may not have come back.
+	a.active = max(front, 0)
+	a.order()
+	a.show(a.active)
 }
 
 // restored adds the tab k was kept of, or returns nil when it cannot be: a table or a diagram needs its connection, and a query keeps its text without one.
