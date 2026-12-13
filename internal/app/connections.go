@@ -973,7 +973,7 @@ func chosenLook(c *ui.Context, item ui.Element, chosen bool) {
 	}
 }
 
-// editorFont is the font of an [editor] table. The system's monospaced font follows the one the table names, for what that one lacks, or when the system does not have it.
+// The system's monospaced font follows the one the table names, for what that one lacks, or when the system does not have it.
 func editorFont(e config.Editor) ui.Font {
 	font := ui.Font{Size: float32(e.Size)}
 	if e.Font != "" {

@@ -75,5 +75,22 @@ func TestEditorFont(t *testing.T) {
 		if got, want := a.tabs[0].pane.editor.Font, (ui.Font{Size: 20}); got != want {
 			t.Errorf("got %+v, want %+v", got, want)
 		}
+		// Each rule starts from what the one before it left in the config file.
+		t.Run("stays as it is through a config file with a mistake", func(t *testing.T) {
+			write(conn + "[editor]\nsize = 2\n")
+			a.connections.reload()
+			tester.Frame()
+			if got, want := a.tabs[0].pane.editor.Font, (ui.Font{Size: 20}); got != want {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+		t.Run("goes back to the app's own when the config file names none any more", func(t *testing.T) {
+			write(conn)
+			a.connections.reload()
+			tester.Frame()
+			if got := a.tabs[0].pane.editor.Font; got != (ui.Font{}) {
+				t.Errorf("got %+v, want the zero font", got)
+			}
+		})
 	})
 }

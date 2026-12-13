@@ -156,7 +156,7 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 	return p
 }
 
-// code builds the editor of st in the font that font points to, whose zero fields, as a nil font, leave the toolkit's own.
+// The zero fields of font, as a nil font, leave the toolkit's own.
 func code(c *ui.Context, st *editor.State, font *ui.Font) ui.Element {
 	if font != nil {
 		st.Font = *font

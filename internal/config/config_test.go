@@ -148,6 +148,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: "editor has an invalid size 40.5: write one from 8 to 40",
 			},
 			{
+				name: "refuses a size of the editor that is not a number",
+				text: "[editor]\nsize = nan\n",
+				want: "editor has an invalid size NaN: write one from 8 to 40",
+			},
+			{
 				name: "refuses a key the editor does not have",
 				text: "[editor]\nfamily = \"Menlo\"\n",
 				want: `unknown key "editor.family"`,
@@ -531,6 +536,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 			},
 			{
 				name: "takes a font without a size",
+				text: "[editor]\nfont = \"Menlo\"\n",
+				want: Editor{Font: "Menlo"},
+			},
+			{
+				name: "takes the font without the blanks around its name",
 				text: "[editor]\nfont = \" Menlo \"\n",
 				want: Editor{Font: "Menlo"},
 			},

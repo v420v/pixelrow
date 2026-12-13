@@ -247,11 +247,11 @@ type Space struct {
 type Editor struct {
 	// Font is the family of a font of the system, or several by commas of which the first one there is used, or "" for the app's own.
 	Font string
-	// Size is the size of the text, or 0 for the app's own.
+	// Size is the size of the text in DIPs, or 0 for the app's own.
 	Size float64
 }
 
-// The sizes an [editor] table can give: below, the text cannot be read, and above, a line no longer fits a pane.
+// The sizes an [editor] table can give, in DIPs: below, the text cannot be read, and above, a line no longer fits a pane.
 const minEditorSize, maxEditorSize = 8, 40
 
 type File struct {
@@ -327,7 +327,8 @@ func Load(path string) (File, error) {
 	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
 	out.Editor.Font = strings.TrimSpace(file.Editor.Font)
 	if size := file.Editor.Size; size != nil {
-		if *size < minEditorSize || *size > maxEditorSize {
+		// Written so that nan, which TOML has and which compares as neither small nor large, is refused too.
+		if !(*size >= minEditorSize && *size <= maxEditorSize) {
 			return File{}, fmt.Errorf("editor has an invalid size %v: write one from %d to %d", *size, minEditorSize, maxEditorSize)
 		}
 		out.Editor.Size = *size
