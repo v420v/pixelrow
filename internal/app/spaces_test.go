@@ -12,6 +12,7 @@ import (
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/locales"
 )
 
 // nodesOf returns connections written as "name" or "name@space", in that order.
@@ -295,9 +296,9 @@ func TestTitleBar(t *testing.T) {
 	// A window whose title bar the app draws.
 	tester.SetTitleBar(ui.TitleBar{Height: 28, Left: 78, Bottom: 20})
 	tester.Frame()
-	t.Run("starts the sidebar below the buttons of a window whose title bar the app draws", func(t *testing.T) {
-		if below, _ := tester.Find("CONNECTIONS"); below.Y != heading.Y+28 {
-			t.Errorf("the heading of the sidebar is at %v, and without a title bar to draw at %v", below.Y, heading.Y)
+	t.Run("starts the sidebar below the window's buttons, in line with the bottom of the bar of the tabs", func(t *testing.T) {
+		if below, _ := tester.Find("CONNECTIONS"); below.Y != heading.Y || below.Y < shellGap+barHeight {
+			t.Errorf("the heading of the sidebar is at %v, and without a title bar to draw at %v, want both below %v", below.Y, heading.Y, shellGap+barHeight)
 		}
 	})
 	t.Run("starts the tabs at the top of the window, beside its buttons, while the sidebar is under them", func(t *testing.T) {
@@ -305,12 +306,13 @@ func TestTitleBar(t *testing.T) {
 			t.Errorf("the tab is at %v want %v, where it is without a title bar to draw", beside.Y, tab.Y)
 		}
 	})
-	t.Run("starts the tabs below the buttons of a window when the sidebar is narrower than they are", func(t *testing.T) {
+	t.Run("starts the tabs after the window's buttons and the button that hides the sidebar when the sidebar is narrower than they are", func(t *testing.T) {
 		a.sidebarWidth = 60
 		defer func() { a.sidebarWidth = 260 }()
 		tester.Frame()
-		if below, _ := tester.Find("Query 1"); below.Y != tab.Y-shellGap+28 {
-			t.Errorf("the tab is at %v want %v, below a title bar of 28", below.Y, tab.Y-shellGap+28)
+		button, _ := tester.Find(locales.SidebarHide())
+		if after, _ := tester.Find("Query 1"); after.Y != tab.Y || button.X < 78 || after.X < button.X+button.W {
+			t.Errorf("the tab is at %v, %v and the button at %v, want the tab at the height %v, after the button, and the button after buttons 78 wide", after.X, after.Y, button.X, tab.Y)
 		}
 	})
 	t.Run("starts the tabs below the buttons of a window that has them on the right", func(t *testing.T) {

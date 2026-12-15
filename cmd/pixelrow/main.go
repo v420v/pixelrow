@@ -95,9 +95,11 @@ func main() {
 			Title: "PixelRow",
 			// The app draws the title bar itself, under the window's buttons, so that it has the color of the space in view.
 			TitleBarStyle: mygo.TitleBarHidden,
-			Width:         1280,
-			Height:        800,
-			Content:       ui.View(a.View),
+			// In line with the bar of the tabs, which starts after the window's buttons while the sidebar is hidden: 19 leaves buttons 14 high as much of the bar above them as below.
+			TrafficLightPosition: &mygo.Point{X: 19, Y: 19},
+			Width:                1280,
+			Height:               800,
+			Content:              ui.View(a.View),
 		})
 	})
 	if err := mygo.App.Run(); err != nil {

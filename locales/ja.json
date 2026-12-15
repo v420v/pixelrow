@@ -3,6 +3,8 @@
   "sidebarConnections": "接続",
   "sidebarCloseTabs": "タブを閉じる",
   "sidebarCloseTabsTip": "このスペースのタブを閉じる",
+  "sidebarHide": "サイドバーを隠す",
+  "sidebarShow": "サイドバーを表示",
   "sidebarOpenConfig": "設定ファイルを開く",
   "sidebarOpenConfigTip": "{path} を開く",
   "sidebarReload": "再読み込み",

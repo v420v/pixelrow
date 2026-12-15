@@ -46,6 +46,12 @@ To stop keeping a password of `config.toml` in plain text, delete that connectio
 The app reads the config file when it starts, and again only when you click **Reload**.
 If the file has an error, the sidebar shows what is wrong, with the line number for a syntax error. Connections that were already loaded stay as they were.
 
+## Hide the sidebar
+
+To give the tabs the whole window, click **Hide Sidebar**.
+The button is at the window's top left, after the window's own buttons on macOS, and stays there while the sidebar is hidden.
+To bring the sidebar back, click the same button, now **Show Sidebar**. The sidebar slides in from the left.
+
 ## The tree of a connection
 
 Click a connection to connect. PixelRow connects only to the connections you open. It never connects on its own.
