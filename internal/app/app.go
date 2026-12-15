@@ -56,6 +56,8 @@ type App struct {
 	liftedWidth float32
 	// sheets is where the sheets of the tabs lie in the room of the areas, as the last build placed them, for their shadows.
 	sheets []placed
+	// inset is how far past its left edge the bar of the area at the top left of the sheets starts, to keep clear of the window's buttons and of the button that hides the sidebar, as View last found it.
+	inset float32
 	// resizing is set while the pointer drags the line between two areas.
 	resizing bool
 	// front is the id of the tab last in front in each space, to come back to.
@@ -179,19 +181,31 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
+	hidden := a.connections.hidden
 	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
 	t := c.Theme()
 	shell := ui.Themed(c, rail(c)).Fill().Background(t.Surface).CaretColor(t.Text)
 	a.connections.wash(shell, t.Surface, 180)
+	// How much of the sidebar is in the window, from 0 to 1: it slides in from the left edge as it shows, and out as it hides.
+	var shown float32 = 1
+	if hidden {
+		shown = 0
+	}
+	shown = shell.Animate("sidebar", shown, sidebarGlide)
 	shell.Children(func() {
-		// The sheets go up beside the window's buttons while the sidebar is under them, and start below them when they are over it: on the right, or wider than the sidebar.
+		// Past the sidebar and the line of the split, as far as the sidebar is in, and no less than past the shell at the window's edge.
+		left := max(shellGap, shown*(a.sidebarWidth+1))
+		// The sheets start below the window's buttons where those are on the right, and beside them where they are on the left: the bar of the tabs then starts after them, and after the button that hides the sidebar, when the sidebar does not hold them.
+		bar := c.TitleBar()
 		top := float32(shellGap)
-		if bar := c.TitleBar(); bar.Right > 0 || a.sidebarWidth < bar.Left {
-			top = max(top, bar.Height)
+		toggleX, toggleY := toggleAt(bar)
+		a.inset = max(0, toggleX+toggleSize-left)
+		if bar.Right > 0 {
+			top, a.inset = max(top, bar.Height), 0
 		}
 		// The shadows of the sheets are painted under the split and not by the sheets: a pane of the split cuts off what is past its edge, and a shadow would end in a line where the sidebar begins.
 		// They are painted where the sheets lie, past the sidebar and the line of the split, under them and taking no press, as what is placed by hand would otherwise be over what is not.
-		ui.Column(c).Absolute().Left(a.sidebarWidth + 1).Top(top).Right(shellGap).Bottom(shellGap).
+		ui.Column(c).Absolute().Left(left).Top(top).Right(shellGap).Bottom(shellGap).
 			ZIndex(-1).HitTest(func(float32, float32, ui.Rect) bool { return false }).
 			Draw(func(p *ui.Painter, room ui.Rect) {
 				for _, s := range a.sheets {
@@ -204,30 +218,70 @@ func (a *App) View(c *ui.Context) {
 			// Without the background a Themed has of its own, which would cover the shell's.
 			ui.Themed(c, bare(c)).Fill().Background(ui.Transparent).Children(func() { a.connections.view(c) })
 		}
-		ui.Split(c, &a.sidebarWidth, sidebar, func() {
-			// What shows of the shell around the sheet moves the window, as the title bar the sheet leaves no room for would.
-			// It is built beside the sheet and not around it, as a handle around it would take every press the sheet leaves, such as one on a label.
-			edge := func() ui.Element { return ui.Column(c).Shrink(0).DragWindow() }
+		// What shows of the shell around the sheet moves the window, as the title bar the sheet leaves no room for would.
+		// It is built beside the sheet and not around it, as a handle around it would take every press the sheet leaves, such as one on a label.
+		edge := func() ui.Element { return ui.Column(c).Shrink(0).DragWindow() }
+		tabs := func() {
 			ui.Column(c).Fill().Children(func() {
 				edge().FillWidth().Height(top)
-				// No edge on the left, where the sidebar keeps its own room from the sheet.
 				ui.Row(c).Grow(1).FillWidth().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+					// Beside the sidebar at rest there is no edge, as the split keeps the sidebar's room from the sheet.
+					if shown < 1 {
+						edge().Width(left)
+					}
 					a.tabsView(c, t)
 					edge().Width(shellGap)
 				})
 				edge().FillWidth().Height(shellGap)
 			})
-		}).Fill()
+		}
+		// The split is for the sidebar at rest, to be made wider and narrower.
+		// On its way it is placed by hand, over the room the tabs leave it, as wide as it is at rest so that what it holds slides and is not laid out anew.
+		switch {
+		case shown >= 1:
+			ui.Split(c, &a.sidebarWidth, sidebar, tabs).Fill()
+		case shown > 0:
+			tabs()
+			ui.Column(c).Absolute().Left((shown - 1) * a.sidebarWidth).Top(0).Bottom(0).Width(a.sidebarWidth).Children(sidebar)
+		default:
+			tabs()
+		}
+		// Built last, to lie over the sidebar and the tabs alike, and placed by the window alone, so that it stays where it is as the sidebar hides and shows.
+		label := locales.SidebarHide()
+		if hidden {
+			label = locales.SidebarShow()
+		}
+		iconButton(c, iconSidebar, label).OnClick(a.connections.toggle).Absolute().Left(toggleX).Top(toggleY)
 	})
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
 	a.editor.dialog(c)
 }
 
-// titleStrip builds the part of the title bar at the top of a panel, in a window whose title bar the app draws under the window's buttons.
-// It moves the window as a title bar does, and takes no room in a window with a title bar of its own, or in full screen.
+// sidebarGlide is how long the sidebar takes to slide in and out, as areaGlide is for the areas.
+const sidebarGlide = areaGlide
+
+// toggleSize is the side of the button that hides the sidebar, as iconButton builds it.
+const toggleSize = 24
+
+// toggleAt returns where the button that hides the sidebar lies in the window.
+// It is in line with the bar of the tabs, after the window's buttons where they are on the left, as those are placed in that line too.
+// Where they are on the right it is in their title bar, which the tabs start below.
+func toggleAt(bar ui.TitleBar) (x, y float32) {
+	if bar.Right > 0 {
+		return shellGap, (bar.Height - toggleSize) / 2
+	}
+	return max(bar.Left, shellGap) + shellGap, shellGap + (barHeight-toggleSize)/2
+}
+
+// titleStrip builds the part of the title bar at the top of the sidebar, which holds the window's buttons where they are on the left, and the button that hides the sidebar.
+// It moves the window as a title bar does, and is as high as the bar of the tabs beside it and the shell above that, or as the title bar of a window whose buttons are on the right.
 func titleStrip(c *ui.Context) ui.Element {
-	return ui.Row(c).FillWidth().Height(c.TitleBar().Height).Shrink(0).DragWindow()
+	height := float32(shellGap + barHeight)
+	if bar := c.TitleBar(); bar.Right > 0 {
+		height = bar.Height
+	}
+	return ui.Row(c).FillWidth().Height(height).Shrink(0).DragWindow()
 }
 
 // t is the theme of the window, which the sheets of the tabs are in, and not that of the shell they are built on.
@@ -533,16 +587,24 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 		}
 		strip.Children(func() {
 			// No scroll bar, which would lie over the tabs and take the clicks meant for them: the bar scrolls by wheel and by swipe.
-			bar := ui.ScrollHorizontal(c).FillWidth().Shrink(0).Scrollbars(false)
-			bar.Children(func() {
-				a.tabBar(c, r, still, act)
-			})
-			// Let go past the last tab, a dragged tab goes to the end.
-			if still {
-				if id, ok := ui.Drop[draggedTab](bar); ok {
-					act.from, act.to, act.area = a.tabIndex(int(id)), len(a.tabs)-1, r.id
+			ui.Row(c).FillWidth().Shrink(0).Children(func() {
+				// The shares are parts of 1, which an area at the left and the top misses by less than this.
+				const near = 1e-4
+				if a.inset > 0 && p.x < near && p.y < near {
+					// What is over this room, the window's buttons and the one that hides the sidebar, is not the bar's, and the rest of it moves the window.
+					ui.Column(c).Width(a.inset).Height(barHeight).Shrink(0).DragWindow()
 				}
-			}
+				bar := ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false)
+				bar.Children(func() {
+					a.tabBar(c, r, still, act)
+				})
+				// Let go past the last tab, a dragged tab goes to the end.
+				if still {
+					if id, ok := ui.Drop[draggedTab](bar); ok {
+						act.from, act.to, act.area = a.tabIndex(int(id)), len(a.tabs)-1, r.id
+					}
+				}
+			})
 			hairline(c)
 		})
 	})

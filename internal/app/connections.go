@@ -51,6 +51,11 @@ type connections struct {
 	onEdit   func(conn string)
 	onDelete func(conn string)
 	footer   func(c *ui.Context)
+	// scrolls holds where the tree of each space is scrolled to, by its name.
+	// It is kept here and not by the tree, which is built anew as the sidebar hides and shows.
+	scrolls map[string]*ui.ScrollState
+	// hidden is set while the sidebar is out of the window, and the tabs take its room.
+	hidden bool
 	// font is the font of the editors, as the config file last gave it. Its zero fields are for the toolkit to fill.
 	font ui.Font
 	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
@@ -341,7 +346,7 @@ func (s *connections) view(c *ui.Context) {
 				// A space keeps how far down its page is scrolled while others come and go.
 				c.Key(sp.name)
 				// A search looks in the space that shows: each page holds what it finds among its own connections.
-				s.tree(c, sp.nodes, query).Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
+				s.tree(c, sp.nodes, query).TrackScroll(s.scroll(sp.name)).Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
 			}
 		})
 		s.dots(c)
@@ -351,6 +356,18 @@ func (s *connections) view(c *ui.Context) {
 			ui.Text(c, locales.SidebarConfigOpenFailed(s.fileErr.Error())).TextColor(t.Danger).FontSize(11).Padding(t.Space(2))
 		}
 	})
+}
+
+func (s *connections) toggle() { s.hidden = !s.hidden }
+
+func (s *connections) scroll(space string) *ui.ScrollState {
+	if s.scrolls == nil {
+		s.scrolls = map[string]*ui.ScrollState{}
+	}
+	if s.scrolls[space] == nil {
+		s.scrolls[space] = &ui.ScrollState{}
+	}
+	return s.scrolls[space]
 }
 
 // tree builds the connections of nodes that query finds, as wide as the sidebar and scrolling by itself.

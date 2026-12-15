@@ -78,6 +78,38 @@ func (msgs Messages) SidebarCloseTabsTip() string {
 	return Catalog.Format(msgs.locale, "sidebarCloseTabsTip", nil)
 }
 
+// SidebarHide says "Hide Sidebar"
+// in the language the app shows.
+//
+// The button at the top left of the window, after the window's own buttons,
+// that closes the sidebar, so that the tabs take the whole window.
+func SidebarHide() string { return In(i18n.Locale()).SidebarHide() }
+
+// SidebarHide says "Hide Sidebar"
+// in the language of msgs.
+//
+// The button at the top left of the window, after the window's own buttons,
+// that closes the sidebar, so that the tabs take the whole window.
+func (msgs Messages) SidebarHide() string {
+	return Catalog.Format(msgs.locale, "sidebarHide", nil)
+}
+
+// SidebarShow says "Show Sidebar"
+// in the language the app shows.
+//
+// The same button, while the sidebar is closed: it opens the sidebar beside
+// the tabs again.
+func SidebarShow() string { return In(i18n.Locale()).SidebarShow() }
+
+// SidebarShow says "Show Sidebar"
+// in the language of msgs.
+//
+// The same button, while the sidebar is closed: it opens the sidebar beside
+// the tabs again.
+func (msgs Messages) SidebarShow() string {
+	return Catalog.Format(msgs.locale, "sidebarShow", nil)
+}
+
 // SidebarOpenConfig says "Open Config File"
 // in the language the app shows.
 //
