@@ -1,6 +1,6 @@
 {
   "name": "PixelRow",
-  "identifier": "com.example.pixelrow",
+  "identifier": "io.github.v420v.pixelrow",
   "version": "0.1.0",
   "main": "./cmd/pixelrow",
   "out": "build",
