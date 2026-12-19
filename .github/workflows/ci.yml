@@ -14,23 +14,35 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# macOS alone, which is where the app is written and its tests are known to pass.
+# Ubuntu, but for the one job that needs macOS itself. The app builds without cgo, so Ubuntu builds it for the other systems too.
 jobs:
+  # The names of the jobs are those the ruleset of main requires, so a job that is renamed is one a pull request waits for without end.
   build:
     name: Build and vet
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CGO_ENABLED: 0
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: go build ./...
-      - run: go vet ./...
+      # Each system has files of its own, such as the store of its passwords, that the others do not compile.
+      - name: Build and vet for Linux
+        run: go build ./... && go vet ./...
+      - name: Build and vet for macOS
+        run: go build ./... && go vet ./...
+        env:
+          GOOS: darwin
+      - name: Build and vet for Windows
+        run: go build ./... && go vet ./...
+        env:
+          GOOS: windows
 
   format:
     name: Format
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +60,7 @@ jobs:
 
   test:
     name: Test
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -56,6 +68,18 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race ./...
+
+  # The tests of the keychain, which is on macOS alone: every other test runs the same on Ubuntu.
+  test-macos:
+    name: Test (macOS keychain)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./internal/tools/
 
   website:
     name: Website
@@ -77,7 +101,7 @@ jobs:
 
   generated:
     name: Generated code
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
