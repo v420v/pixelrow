@@ -450,12 +450,27 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	// The rows stay as they are while a commit runs, which ends by reading them again.
 	editing := r.edits != nil && !p.running
 	r.table.CellMenu = p.cellMenu(c, r, editing)
-	table := ui.Table(c, &r.table, r.columns, r.shown(), func(row, col int) {
-		// The table builds only the rows in view, so building one near the end means the user scrolled there.
-		if col == 0 && row >= r.shown()-loadAhead {
-			p.loadMore()
+	// The numbers of the rows come before the columns of the result, so the table counts each of those one further than the result does.
+	columns := append([]ui.TableColumn{numbers(r.shown())}, r.columns...)
+	// onNumber is set when a number was double clicked, which the table reports as it does one on a cell.
+	onNumber := false
+	table := ui.Table(c, &r.table, columns, r.shown(), func(row, col int) {
+		if col == 0 {
+			// The table builds only the rows in view, so building one near the end means the user scrolled there.
+			if row >= r.shown()-loadAhead {
+				p.loadMore()
+			}
+			// Over the room the table leaves on the two sides of the cell too, so that the whole of the cell is the number's.
+			number := ui.Row(c).Grow(1).Height(rowHeight).Margin(0, -numberPad/2).Padding(0, numberPad/2).Justify(ui.End).AlignItems(ui.Center)
+			number.Children(func() {
+				ui.Text(c, strconv.Itoa(row+1)).TextColor(t.TextMuted).Font(monospace).FontSize(smallText).SingleLine()
+			})
+			if number.RowDoubleClicked() {
+				onNumber = true
+			}
+			return
 		}
-		p.cellView(c, r, cell{row, col})
+		p.cellView(c, r, cell{row, col - 1})
 	}).Fill()
 	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
 		if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
@@ -465,8 +480,8 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	if !slices.Equal(r.sort, r.sortWas) {
 		p.sortBy(c, r)
 	}
-	// A double click or Enter edits the cell the keys are on.
-	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() {
+	// A double click or Enter edits the cell the keys are on. A double click on a number is on no cell.
+	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() && !onNumber {
 		r.beginEdit(cell{r.row, col})
 	}
 }
@@ -847,6 +862,23 @@ func finish(res driver.Results) (command string, err error) {
 	for res.NextResultSet() {
 	}
 	return command, res.Close()
+}
+
+// numberDigit is the width of a digit of the number of a row, in the font and the size the cells are drawn in, rounded up.
+// numberPad is what the table leaves on the two sides of a cell together, which is the toolkit's to decide: a toolkit that leaves more cuts the numbers short.
+// numbersID is the ID of the column, which no column of a result has, as theirs are numbers.
+const (
+	numberDigit = 8
+	numberPad   = 20
+	numbersID   = "#"
+)
+
+// numbers is the column that numbers the rows shown from 1, as wide as the number of the last of them.
+// It is a column of row headers: a click on a number chooses its whole row, and no sort, move or resize is its to take.
+func numbers(rows int) ui.TableColumn {
+	// Never narrower than two digits, so that a result of a few rows has a column to click.
+	digits := max(len(strconv.Itoa(rows)), 2)
+	return ui.TableColumn{ID: numbersID, Width: float32(digits*numberDigit + numberPad), Align: ui.End, Fixed: true, RowHeader: true}
 }
 
 func (r *result) setColumns(cols []driver.Column) {

@@ -45,6 +45,7 @@ While there are uncommitted edits, only the loaded rows are sorted, so that no e
 
 Double-click a cell, or press <kbd>Enter</kbd> on it, to edit it. <kbd>Enter</kbd> confirms the new value and <kbd>Esc</kbd> cancels.
 Right-click a cell for **Set NULL**, **Add Row**, **Delete Row**, and **Restore Row**.
+Right-click a row's number for **Add Row**, **Delete Row**, and **Restore Row**.
 
 Nothing is written until you commit. The bar below the rows shows the number of pending changes:
 

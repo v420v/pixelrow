@@ -232,7 +232,8 @@ func (r *result) valueAt(at cell) driver.Value {
 // chosenCells returns the rows and columns of the block of cells chosen, in the order shown.
 // With clicked set, a cell outside the block is the block instead, as a menu opened on it means that cell.
 func (r *result) chosenCells(at cell, clicked bool) (rows, cols []int) {
-	if clicked && !r.table.CellSelected(at.row, at.col) {
+	// The table counts the numbers of the rows as its first column, so at is one further there.
+	if clicked && !r.table.CellSelected(at.row, at.col+1) {
 		return []int{at.row}, []int{at.col}
 	}
 	for _, row := range slices.Sorted(r.chosen.All()) {
@@ -275,9 +276,8 @@ func (r *result) clip(rows, cols []int, f format, headers bool) string {
 	return strings.TrimSuffix(out.String(), "\n")
 }
 
-// copyItems adds the ways to copy the cells chosen, or the cell at, to its menu.
-func (r *result) copyItems(c *ui.Context, m *ui.Menu, at cell) {
-	rows, cols := r.chosenCells(at, true)
+// copyItems adds the ways to copy the cells of rows and cols to its menu.
+func (r *result) copyItems(c *ui.Context, m *ui.Menu, rows, cols []int) {
 	for _, item := range []struct {
 		label   string
 		format  format
