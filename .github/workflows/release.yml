@@ -1,0 +1,105 @@
+name: Release
+
+# A tag such as v0.1.0 builds the app of that version and puts it in a draft of a release, for a person to read and publish.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+# Two runs for one tag would write the same release at once.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and draft the release
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The history, to tell whether the tag is of a commit of main.
+          fetch-depth: 0
+          # The token that writes the release stays out of the reach of the tests and of the build.
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      # A release is of what was reviewed and merged, and a tag can be put on any commit.
+      - name: The tag is of a commit of main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tag $TAG is of a commit that is not on main. Merge it first, then tag the commit of main."
+            exit 1
+          fi
+
+      # The files are named for the version of mygo.json, so a tag of another version would publish them under the wrong one.
+      - name: The tag is the version of mygo.json
+        run: |
+          version=$(jq -r .version mygo.json)
+          if [ "$TAG" != "v$version" ]; then
+            echo "The tag is $TAG and mygo.json has the version $version. Set the version in mygo.json, merge that, and tag the commit v$version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - run: go test ./...
+
+      # Signed ad hoc, for no developer ID is set: macOS asks the user before it opens the app the first time.
+      # Without the installer of Windows, which is made on Windows: its app is an archive to unpack.
+      - name: Build for macOS and Windows
+        run: go tool mygo build -platform darwin/universal,windows/amd64,windows/arm64 -skip-installer
+
+      - name: Gather the files of the release
+        run: |
+          mkdir release
+          cp "build/darwin-universal/pixelrow-$VERSION.dmg" "release/pixelrow-$VERSION-macos.dmg"
+          for arch in amd64 arm64; do
+            # The folder in the archive holds the app with the files it reads beside itself.
+            mv "build/windows-$arch" "build/PixelRow"
+            (cd build && zip -qr "../release/pixelrow-$VERSION-windows-$arch.zip" PixelRow)
+            mv "build/PixelRow" "build/windows-$arch"
+          done
+          # For a user to check that what was downloaded is what was built, as nothing else vouches for an app that is not notarized.
+          (cd release && shasum -a 256 * > SHA256SUMS)
+          ls -l release
+          cat release/SHA256SUMS
+
+      # A draft, so that nothing is public until its notes are read and it is published by hand.
+      # The notes start with how to open the app, and GitHub writes what changed after them.
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GitHub takes a second draft for a tag that has one, which would leave two to tell apart.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The tag $TAG has a release already. Delete it, or its draft, on GitHub and run this again."
+            exit 1
+          fi
+          # A version such as 0.2.0-rc1 is not the one to offer as the latest.
+          kind=""
+          case "$VERSION" in *-*) kind=--prerelease ;; esac
+          cat > notes.md <<EOF
+          ## Install
+
+          | System | File |
+          | --- | --- |
+          | macOS 13 or later, Apple silicon and Intel | \`pixelrow-$VERSION-macos.dmg\` |
+          | Windows, x64 | \`pixelrow-$VERSION-windows-amd64.zip\` |
+          | Windows, Arm | \`pixelrow-$VERSION-windows-arm64.zip\` |
+
+          PixelRow is not signed with a developer certificate, so your system asks before it opens the app the first time.
+
+          - **macOS:** Open the disk image and drag PixelRow to Applications. Open PixelRow once, and click **Done** in the warning. Then open **System Settings > Privacy & Security**, click **Open Anyway**, and confirm.
+          - **Windows:** Unpack the archive and open \`PixelRow.exe\` in its folder. If Windows shows **Windows protected your PC**, click **More info**, then **Run anyway**.
+
+          To check a download, compare its SHA-256 with the one in \`SHA256SUMS\`.
+          EOF
+          gh release create "$TAG" release/* --draft --verify-tag --title "PixelRow $VERSION" --notes-file notes.md --generate-notes $kind
+
