@@ -366,10 +366,25 @@ func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 
 // cellMenu is the context menu of the cells of a result: what copies them, and with editing what changes them.
 func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.Menu, row, col int) {
+	// col is the table's, which counts the numbers of the rows as its first column.
 	return func(m *ui.Menu, row, col int) {
-		e := r.edits
-		at := cell{row, col}
-		r.copyItems(c, m, at)
+		if col == 0 {
+			// The menu of a number is that of its row: every column of the rows chosen, which the click that opened it made this row alone unless it was one of them.
+			rows, _ := r.chosenCells(cell{}, false)
+			cols := make([]int, len(r.cols))
+			for i := range cols {
+				cols[i] = i
+			}
+			r.copyItems(c, m, rows, cols)
+			if editing {
+				m.Separator()
+				r.rowItems(m, row)
+			}
+			return
+		}
+		at := cell{row, col - 1}
+		rows, cols := r.chosenCells(at, true)
+		r.copyItems(c, m, rows, cols)
 		// The click that opened the menu put the keys on its cell, which is the one the panel shows.
 		if m.Item(locales.EditViewValue()).Chosen() {
 			p.inspector.open = true
@@ -389,16 +404,21 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 			r.setCell(at, driver.Value{Null: true})
 		}
 		m.Separator()
-		if m.Item(locales.EditAddRow()).Chosen() {
-			r.addRow()
-		}
-		if e.deleted[row-len(e.inserted)] {
-			if m.Item(locales.EditRestoreRow()).Chosen() {
-				r.deleteRows(row)
-			}
-		} else if m.Item(locales.EditDeleteRow()).Danger().Chosen() {
+		r.rowItems(m, row)
+	}
+}
+
+func (r *result) rowItems(m *ui.Menu, row int) {
+	e := r.edits
+	if m.Item(locales.EditAddRow()).Chosen() {
+		r.addRow()
+	}
+	if e.deleted[row-len(e.inserted)] {
+		if m.Item(locales.EditRestoreRow()).Chosen() {
 			r.deleteRows(row)
 		}
+	} else if m.Item(locales.EditDeleteRow()).Danger().Chosen() {
+		r.deleteRows(row)
 	}
 }
 

@@ -79,6 +79,17 @@ PixelRow shows every other plan as rows:
 - The instructions that `EXPLAIN` returns in SQLite.
 - A plan of more than 1,000 rows.
 
+## Row numbers
+
+Each row of the results starts with its number, counted from 1 in the order the rows are shown.
+The number is the row's place in the results, not a value from the database. After you sort, the first row shown is still 1.
+
+- To select a whole row, click its number. To select the rows between two numbers, click one, then hold <kbd>Shift</kbd> and click the other.
+- To select every row, click the corner above the numbers.
+- Right-click a number to copy its row, with every column. If the row is one of several selected rows, the menu copies all of them.
+- Double-clicking a number doesn't edit a cell.
+- The numbers scroll sideways with the columns. They don't stay in view in a wide result.
+
 ## Read a whole value
 
 A cell shows only the beginning of a long value.
