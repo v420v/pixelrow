@@ -1,13 +1,42 @@
 ---
 title: Getting started
-description: Build PixelRow from source, add a connection, and open it.
+description: Install PixelRow, add a connection, and open it.
 ---
 
-PixelRow is built from source. It is written in Go and is developed and tested on macOS.
+PixelRow runs on macOS and Windows. It is developed and tested on macOS.
 
-## Build the app
+## Install the app
 
-You need [Go](https://go.dev/dl/) 1.27 or later.
+Download PixelRow from the [latest release](https://github.com/v420v/pixelrow/releases/latest).
+
+| System | File |
+| --- | --- |
+| macOS 13 or later, Apple silicon and Intel | `pixelrow-<version>-macos.dmg` |
+| Windows, x64 | `pixelrow-<version>-windows-amd64.zip` |
+| Windows, Arm | `pixelrow-<version>-windows-arm64.zip` |
+
+PixelRow isn't signed with a developer certificate, so your system asks before it opens the app the first time.
+
+To open it on macOS:
+
+1. Open the disk image.
+2. Drag PixelRow to Applications.
+3. Open PixelRow.
+4. Click **Done** in the warning.
+5. Open **System Settings > Privacy & Security**.
+6. Click **Open Anyway**.
+7. Confirm that you want to open PixelRow.
+
+To open it on Windows:
+
+1. Unpack the archive.
+2. Open `PixelRow.exe` in its folder.
+3. If Windows shows **Windows protected your PC**, click **More info**.
+4. Click **Run anyway**.
+
+## Build from source
+
+You can also build PixelRow yourself. You need [Go](https://go.dev/dl/) 1.27 or later.
 
 ```sh
 git clone https://github.com/v420v/pixelrow.git

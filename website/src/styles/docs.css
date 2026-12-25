@@ -1,4 +1,4 @@
-/* The documents wear the colors of the home page: the paper, the ink and the purple of the icon, and in the dark the app's own background. */
+/* The documents wear the colors of the home page: its paper, its ink and the purple of the icon, and in the dark the app's own background. */
 :root {
   --sl-color-accent-low: #2b2157;
   --sl-color-accent: #8b6cf7;
@@ -19,15 +19,15 @@
   --sl-color-accent-low: #e4dcfd;
   --sl-color-accent: #6a48e0;
   --sl-color-accent-high: #35237a;
-  --sl-color-white: #3b3a4a;
-  --sl-color-gray-1: #3b3a4a;
-  --sl-color-gray-2: #4d4c5c;
-  --sl-color-gray-3: #666575;
-  --sl-color-gray-4: #9b9aa6;
-  --sl-color-gray-5: #d6d4cd;
-  --sl-color-gray-6: #efece3;
-  --sl-color-gray-7: #f7f4ec;
-  --sl-color-black: #fdfbf5;
+  --sl-color-white: #1d1c24;
+  --sl-color-gray-1: #1d1c24;
+  --sl-color-gray-2: #3f3e4a;
+  --sl-color-gray-3: #6c6b7a;
+  --sl-color-gray-4: #9b9aa8;
+  --sl-color-gray-5: #dddce0;
+  --sl-color-gray-6: #f0efee;
+  --sl-color-gray-7: #f6f5f4;
+  --sl-color-black: #fcfbfa;
 }
 
 .sl-markdown-content h1,
@@ -40,5 +40,5 @@ h1#_top {
 /* A picture of the app is a window on the page, as on the home page. */
 .sl-markdown-content img {
   border-radius: 10px;
-  box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 24px 60px -24px rgb(30 29 38 / 0.5);
+  box-shadow: 0 0 0 1px rgb(29 28 36 / 0.16), 0 24px 60px -24px rgb(40 30 90 / 0.4);
 }
