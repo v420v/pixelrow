@@ -1,16 +1,23 @@
-/* The paper, the ink and the purple are those of the icon. The window has the shell of the app in the light, and the terminal the app's own background in the dark. */
+/* The purple is that of the icon, and the washes of the sky and of the blocks are those the app gives its spaces. The terminal and the foot of the page have the app's own background in the dark. */
 :root {
-  --paper: #fdfbf5;
-  --ink: #3b3a4a;
-  --muted: #666575;
-  --purple: #8b6cf7;
+  --paper: #fcfbfa;
+  --ink: #1d1c24;
+  --muted: #6c6b7a;
+  /* The gray of half a heading on the paper, which is dark enough for text of its size alone. */
+  --soft: #858492;
+  /* The gray of text on the sky, whose colors are darker than the paper. */
+  --on-wash: #56556a;
+  --card: #f4f3f1;
+  --purple: #6a48e0;
   --window: #f1f1f2;
   --app: #1e2024;
   --app-text: #d6d9df;
   --app-muted: #8a8f99;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --edge: clamp(20px, 5vw, 72px);
+  --edge: clamp(16px, 4vw, 40px);
+  --page: 1180px;
+  --pad: clamp(20px, 4vw, 56px);
 }
 
 * { box-sizing: border-box; }
@@ -21,105 +28,124 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 400 clamp(17px, 1.25vw, 20px)/1.55 var(--sans);
+  font: 400 17px/1.55 var(--sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 a { color: inherit; }
 
-h1, h2 {
+h1, h2, h3 {
   margin: 0;
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.045em;
+  font-weight: 600;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 
-h1 { font-size: clamp(2.8rem, 8vw, 7.4rem); }
-h2 { font-size: clamp(2.6rem, 6.4vw, 6rem); }
+h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1.04; }
+h2 { font-size: clamp(1.9rem, 3.6vw, 2.75rem); line-height: 1.08; }
+h3 { font-size: 1.1rem; line-height: 1.25; letter-spacing: -0.02em; }
+h1 span, h2 span { color: var(--soft); }
 
 code { font-family: var(--mono); font-size: 0.9em; }
 
 p code {
   padding: 0.1em 0.35em;
   border-radius: 6px;
-  background: rgb(59 58 74 / 0.08);
+  background: rgb(29 28 36 / 0.07);
 }
 
 .lead {
-  max-width: 34em;
-  margin: 1.6em 0 0;
-  font-size: clamp(1.15rem, 1.7vw, 1.6rem);
-  line-height: 1.45;
+  max-width: 36em;
+  margin: 1.3em auto 0;
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.5;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
-/* What home.ts draws by hand goes behind the text it marks. */
-[data-sketch] { position: relative; isolation: isolate; }
-[data-sketch] > svg.sketch {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  z-index: -1;
+.fine { margin: 1.4em auto 0; max-width: 40em; font-size: 0.85rem; color: var(--muted); }
+.fine a:hover { color: var(--purple); }
+
+.label {
+  margin: 0 0 1.1em;
+  font: 500 0.78rem/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--purple);
 }
 
-.mark { display: inline-block; padding: 0 0.12em; margin: 0 -0.06em; }
-/* Without the script the mark is a plain block of the purple. */
-html:not(.js) .mark { background: rgb(139 108 247 / 0.35); }
+.more { font-weight: 550; text-decoration: none; }
+.more span { display: inline-block; margin-left: 0.35em; transition: transform 0.15s ease; }
+.more:hover { color: var(--purple); }
+.more:hover span { transform: translateX(3px); }
 
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px var(--edge);
-}
-.nav a { text-decoration: none; font-weight: 600; }
-.nav nav { display: flex; align-items: center; gap: 1.6em; }
-.nav .github { display: flex; padding: 11px; margin: -11px; }
-.nav nav a:hover { color: var(--purple); }
-.brand { display: flex; align-items: center; gap: 0.3em; font-size: 1.15em; letter-spacing: -0.02em; }
-
-.hero { padding: clamp(32px, 6vh, 80px) var(--edge) clamp(72px, 12vh, 140px); }
-
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.8em; margin: 2.4em 0 0; }
-.button {
-  display: inline-block;
-  padding: 0.75em 1.4em;
-  font-weight: 700;
-  text-decoration: none;
-  border-radius: 10px;
-}
-html:not(.js) .button { border: 3px solid var(--ink); }
-.button:hover { color: var(--purple); }
-.link { font-weight: 600; text-decoration: none; }
-.link span { display: inline-block; padding-bottom: 0.25em; }
-.link:hover { color: var(--purple); }
-
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.5fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 72px);
-  padding: clamp(24px, 6vh, 72px) 0 clamp(48px, 9vh, 110px) var(--edge);
+/* The colors run out toward the foot of the sky, where the paper of the page begins. */
+.sky {
+  background:
+    linear-gradient(to bottom, transparent 45%, var(--paper) 92%),
+    radial-gradient(60% 55% at 12% 0%, #d8cbff 0, transparent 70%),
+    radial-gradient(55% 50% at 92% 4%, #ffd2ea 0, transparent 70%),
+    radial-gradient(75% 60% at 50% 34%, #d3e6ff 0, transparent 75%),
+    var(--paper);
   overflow: hidden;
 }
 
-.caption h2 { font-size: clamp(2.2rem, 4.6vw, 4.8rem); }
-.caption p { margin: 1.2em 0 0; max-width: 24em; color: var(--muted); }
-
-/* The window is as wide as its place, or as its height in the stage lets it be, and runs off the right edge a little, as a window too large for the page. */
-.window-place { margin-right: calc(-1 * var(--edge)); }
-.app {
-  position: relative;
-  width: min(100%, 82vh * 2600 / 1794);
-  aspect-ratio: 2600 / 1794;
+.nav, .hero, .spaces {
+  width: min(100%, var(--page) + 2 * var(--edge));
+  margin-inline: auto;
+  padding-inline: var(--edge);
 }
-/* The strokes behind the window show at its left and its foot. */
-.scribble { position: absolute; inset: 12% -3% -5.5% -4.5%; }
+
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 16px;
+}
+.nav a, footer nav a { text-decoration: none; font-size: 0.92rem; font-weight: 500; }
+.nav nav, footer nav { display: flex; align-items: center; gap: 1.7em; }
+.nav nav a:not(.button) { color: var(--on-wash); }
+footer nav a { color: var(--muted); }
+.nav nav a:not(.button):hover, footer nav a:hover { color: var(--ink); }
+.brand { display: flex; align-items: center; gap: 0.45em; font-size: 1.05rem !important; font-weight: 600 !important; letter-spacing: -0.02em; text-decoration: none; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.72em 1.35em;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.98rem;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.button:hover { background: #34323f; }
+.button:active { transform: scale(0.98); }
+/* A quiet button is glass, as it stands on the sky. */
+.button.quiet { background: rgb(255 255 255 / 0.6); box-shadow: inset 0 0 0 1px rgb(29 28 36 / 0.1); color: var(--ink); }
+.button.quiet:hover { background: rgb(255 255 255 / 0.9); }
+.button.small { padding: 0.5em 1.05em; }
+
+/* The bar lies on the top of the sky, which leaves it its height. */
+.sky { padding-top: 68px; }
+.hero { padding-block: clamp(48px, 9vh, 104px) clamp(40px, 6vh, 64px); text-align: center; }
+.hero .lead, .hero .fine { color: var(--on-wash); }
+.hero h1 { max-width: 13em; margin-inline: auto; }
+.hero h1 span { display: block; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; margin: 2em 0 0; }
+
+/* The room below the window is for its shadow, which the sky would cut off. */
+.spaces { padding-bottom: clamp(56px, 9vh, 104px); }
+.app { position: relative; aspect-ratio: 2600 / 1794; }
 .window {
   position: relative;
   container-type: inline-size;
@@ -129,7 +155,7 @@ html:not(.js) .button { border: 3px solid var(--ink); }
   border-radius: 1.3% / 1.884%;
   overflow: hidden;
   background: var(--window);
-  box-shadow: 0 0 0 1px rgb(59 58 74 / 0.25), 0 40px 90px -20px rgb(30 29 38 / 0.55);
+  box-shadow: 0 0 0 1px rgb(29 28 36 / 0.16), 0 30px 80px -20px rgb(40 30 90 / 0.45);
 }
 /* The pictures lie on one another, and slide.ts shows one at a time. */
 .window img {
@@ -195,99 +221,235 @@ html:not(.js) .button { border: 3px solid var(--ink); }
 .lights::before { left: 2.154cqw; background: #febc2e; }
 .lights::after { left: 4.308cqw; background: #28c840; }
 
-.features { padding: clamp(48px, 9vh, 110px) var(--edge) 0; }
-.features h2 { max-width: 16em; font-size: clamp(2rem, 4.4vw, 4rem); }
-/* The film plays beside the list of what it shows, so that neither stands alone. */
-.tour {
-  display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(40px, 6vw, 96px);
-  margin-top: clamp(48px, 8vh, 88px);
-}
-.app.first { width: 100%; }
-.features ul {
-  display: grid;
-  gap: clamp(20px, 3vh, 34px);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.features h3, .databases h2 {
-  margin: 0;
-  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-.features p { margin: 0.35em 0 0; color: var(--muted); }
 
-.databases { margin-top: clamp(40px, 6vh, 64px); }
-.start { padding: clamp(96px, 18vh, 220px) var(--edge) 0; }
+.frame {
+  width: min(100% - 2 * var(--edge), var(--page));
+  margin-inline: auto;
+}
+.frame > * { padding-block: clamp(44px, 8vh, 84px); }
 
+.databases { padding-block: clamp(36px, 6vh, 56px); text-align: center; }
+.databases h2 {
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.marquee {
+  display: flex;
+  /* Narrower than one list, so that the second is there before the first has gone. */
+  max-width: 720px;
+  margin: 1.5em auto 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
 .databases ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1.2em 2.4em;
-  margin: 1.4em 0 0;
+  flex: none;
+  gap: 2.6em;
+  margin: 0;
+  /* The space after the last name is the gap between two, so that the second list follows the first without a step. */
+  padding: 0 2.6em 0 0;
+  list-style: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+  animation: pass 28s linear infinite;
+}
+.marquee:hover ul, .marquee:focus ul { animation-play-state: paused; }
+@keyframes pass { to { transform: translateX(-100%); } }
+.databases li { display: flex; align-items: center; gap: 0.5em; white-space: nowrap; }
+.databases img { width: 24px; height: 24px; }
+
+.words > p:not(.label) { max-width: 28em; margin: 1em 0 0; color: var(--muted); }
+.words > p:has(.more) { margin-top: 1.6em; color: var(--ink); }
+
+.colors, .source {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 88px);
+}
+
+.strips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 20px);
+  margin: 0;
   padding: 0;
   list-style: none;
-  font-weight: 600;
 }
-.databases li { display: flex; align-items: center; gap: 0.55em; }
-.databases img { width: 28px; height: 28px; }
+/* The strips step down from one to the next. */
+.strips li:nth-child(2) { margin-top: 12%; }
+.strips li:nth-child(3) { margin-top: 24%; }
+.strip {
+  --zoom: 4.22;
+  position: relative;
+  aspect-ratio: 5 / 8;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(29 28 36 / 0.12), 0 24px 50px -24px rgb(40 30 90 / 0.4);
+}
+.strip img { position: absolute; left: 0; top: 0; width: calc(var(--zoom) * 100%); max-width: none; }
+.strips code {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.head h2 { max-width: 14em; }
+.head h2 span { display: block; }
+
+/* The stage is plain, so that the colors of the window on it and of the blocks below are the only ones. */
+.stage {
+  margin-top: clamp(32px, 5vh, 52px);
+  padding: clamp(18px, 4.5vw, 56px) clamp(18px, 4.5vw, 56px) 0;
+  border-radius: clamp(18px, 2.4vw, 28px);
+  overflow: hidden;
+  background: var(--card);
+}
+/* The window stands on the foot of the stage, which cuts off its last rows. */
+.stage .app { margin-bottom: -4%; }
+
+/* A block has the color of a space, and its words change sides from one block to the next. */
+.blocks {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.blocks li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+  padding: clamp(24px, 4.5vw, 56px) clamp(24px, 4.5vw, 56px) 0;
+  border-radius: clamp(18px, 2.4vw, 28px);
+  overflow: hidden;
+}
+.blocks li:nth-child(even) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+.blocks li:nth-child(even) .words { order: 1; }
+.violet { background: linear-gradient(135deg, #e6deff, #f6ddf3); }
+.green { background: linear-gradient(135deg, #d9f3e4, #e3f1d6); }
+.peach { background: linear-gradient(135deg, #ffe6d8, #ffeccb); }
+.blocks .words { padding-bottom: clamp(24px, 4.5vw, 56px); }
+.blocks h3 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); letter-spacing: -0.035em; }
+.blocks .words p { margin-top: 0.6em; color: #4d4c5c; font-size: 1.05rem; }
+/* The picture stands on the foot of its block, as the window does on the stage. */
+.crop {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(29 28 36 / 0.1), 0 24px 60px -20px rgb(40 30 90 / 0.35);
+}
+.crop img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--zoom) * 100%);
+  max-width: none;
+  transform: translate(var(--x), var(--y));
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.list li { padding: 24px; border-radius: 20px; background: var(--card); }
+.list p { margin: 0.35em 0 0; color: var(--muted); font-size: 0.95rem; }
+
+/* The page ends in the dark of the app, lit from above by the purple of the icon. */
+.download {
+  margin-block: clamp(44px, 8vh, 84px) 0;
+  padding: clamp(88px, 16vh, 168px) var(--pad);
+  border-radius: clamp(18px, 2.4vw, 28px);
+  text-align: center;
+  color: #f2f1f6;
+  background:
+    radial-gradient(60% 70% at 50% 0%, rgb(124 92 255 / 0.55) 0, transparent 70%),
+    var(--app);
+}
+.download > img {
+  display: block;
+  margin: 0 auto 28px;
+  border-radius: 22%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 0 90px 10px rgb(139 108 247 / 0.65);
+}
+.download h2 { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1.04; }
+.download .lead { color: #c3c5d0; }
+.download .button { background: #fff; color: var(--ink); }
+.download .button:hover { background: #e6e3f5; }
+.download .button.quiet { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); color: #fff; }
+.download .button.quiet:hover { background: rgb(255 255 255 / 0.18); }
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5em 1.6em;
+  margin: 2.2em 0 0;
+  font-size: 0.85rem;
+}
+.files a { color: #cfc5ff; text-underline-offset: 3px; }
+.files a:hover { color: #fff; }
+.download .fine { color: #a6a9b6; }
+.download .fine a:hover { color: #fff; }
 
 .terminal {
   position: relative;
-  max-width: 980px;
-  margin: clamp(40px, 7vh, 72px) 0 2em;
-  padding: 56px 28px 28px;
-  border-radius: 14px;
+  margin: 0;
+  padding: 50px 24px 22px;
+  border-radius: 16px;
   background: var(--app);
   color: var(--app-text);
-  box-shadow: 0 30px 70px -24px rgb(30 29 38 / 0.5);
   overflow-x: auto;
 }
-.terminal .lights, .terminal .lights::before, .terminal .lights::after { width: 12px; }
+.terminal .lights, .terminal .lights::before, .terminal .lights::after { width: 11px; }
 .terminal .lights { left: 18px; top: 18px; }
-.terminal .lights::before { left: 20px; }
-.terminal .lights::after { left: 40px; }
-.terminal pre { margin: 0; font: 0.9em/1.9 var(--mono); }
-.terminal b { color: var(--purple); font-weight: 400; user-select: none; }
+.terminal .lights::before { left: 19px; }
+.terminal .lights::after { left: 38px; }
+.terminal pre { margin: 0; font: 0.85rem/1.9 var(--mono); }
+.terminal b { color: #a48cff; font-weight: 400; user-select: none; }
 .terminal span { color: var(--app-muted); }
-.start > p:not(.lead):not(.actions) { max-width: 38em; color: var(--muted); }
 
-footer {
-  margin-top: clamp(120px, 22vh, 260px);
-  padding: 0 var(--edge) 64px;
-  color: var(--muted);
-  font-size: 0.9em;
-}
-footer p { max-width: 52em; margin: 0.6em 0; }
-footer .small { font-size: 0.85em; }
-footer a:hover { color: var(--purple); }
+footer { color: var(--muted); font-size: 0.85rem; }
+footer.frame > div { padding-block: 28px 40px; }
+.ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; color: var(--ink); }
+footer p { max-width: 56em; margin: 0.5em 0; }
+footer p a:hover { color: var(--purple); }
 
-/* On a narrow window the app goes above its caption. */
 @media (max-width: 860px) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
-    padding: 20px var(--edge) 56px;
-  }
+  .colors, .source { grid-template-columns: minmax(0, 1fr); }
+  .blocks li, .blocks li:nth-child(even) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .blocks li:nth-child(even) .words { order: 0; }
+  .list { grid-template-columns: minmax(0, 1fr); }
   /* A window as wide as a phone could not be read, so it is wider, and shows its left side: the sidebar, which is what slides. */
-  .window-place { order: -1; margin-right: 0; }
-  .app { width: min(165%, 46svh * 2600 / 1794); }
-  .tour { grid-template-columns: minmax(0, 1fr); gap: 56px; }
-  .features ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
+  .spaces .app, .stage .app { width: 170%; }
 }
 
-/* On a phone the bar keeps only what the hero does not show: its button already says Get started. */
-@media (max-width: 480px) {
+@media (max-width: 560px) {
+  /* A strip of a phone is too narrow for its line of the config file. */
+  .strips code { display: none; }
   .nav nav { gap: 1.1em; }
-  .nav nav a[href="#start"] { display: none; }
+  /* The hero has the buttons to download with, a line below the bar. */
+  .nav nav .button { display: none; }
+  .actions .button { width: 100%; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .button, .more span { transition: none; }
+  /* At rest the names are all there at once, on as many lines as they need. */
+  .marquee { mask-image: none; }
+  .databases ul { flex: auto; flex-wrap: wrap; justify-content: center; gap: 1em 2.2em; padding: 0; animation: none; }
+  .databases ul[aria-hidden] { display: none; }
 }
