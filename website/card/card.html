@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- The card a link to the site shows where it is shared. AGENTS.md has the command that draws public/card.jpg from this page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  /* The sky of the home page, with its colors where the window does not cover them. */
+  body {
+    position: relative;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: #1d1c24;
+    background:
+      radial-gradient(60% 80% at 0% 0%, #d8cbff 0, transparent 70%),
+      radial-gradient(55% 75% at 100% 0%, #ffd2ea 0, transparent 70%),
+      radial-gradient(80% 90% at 45% 100%, #d3e6ff 0, transparent 78%),
+      #fcfbfa;
+  }
+  .words { position: absolute; left: 68px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 34px; font-weight: 650; letter-spacing: -0.02em; }
+  .brand img { width: 64px; height: 64px; border-radius: 22%; box-shadow: 0 12px 28px -10px rgb(74 60 140 / 0.5); }
+  h1 { margin: 34px 0 0; font-size: 60px; line-height: 1.04; font-weight: 700; letter-spacing: -0.045em; }
+  h1 span { display: block; color: #6c6b7a; }
+  p { margin: 30px 0 0; font-size: 23px; font-weight: 500; color: #56556a; white-space: nowrap; }
+  /* The window is larger than the card, which shows its corner: the sidebar of the space and the first rows. */
+  .window {
+    position: absolute;
+    left: 572px;
+    top: 84px;
+    width: 1240px;
+    aspect-ratio: 2600 / 1794;
+    container-type: inline-size;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgb(29 28 36 / 0.16), 0 40px 90px -20px rgb(40 30 90 / 0.5);
+  }
+  .window img { display: block; width: 100%; height: 100%; }
+  /* The three buttons of a Mac's window, placed as home.css places them. */
+  .lights, .lights::before, .lights::after { position: absolute; width: 1.365cqw; aspect-ratio: 1; border-radius: 50%; }
+  .lights { left: 1.49cqw; top: 1.26cqw; background: #ff5f57; }
+  .lights::before, .lights::after { content: ""; top: 0; }
+  .lights::before { left: 2.154cqw; background: #febc2e; }
+  .lights::after { left: 4.308cqw; background: #28c840; }
+</style>
+</head>
+<body>
+<div class="words">
+  <div class="brand"><img src="../public/icon.svg" alt="">PixelRow</div>
+  <h1>A database client <span>with a space for every project.</span></h1>
+  <p>Free and open source · macOS and Windows</p>
+</div>
+<div class="window">
+  <img src="../public/shots/table.png" alt="">
+  <span class="lights"></span>
+</div>
+</body>
+</html>

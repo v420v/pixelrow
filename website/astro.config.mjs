@@ -2,6 +2,9 @@ import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
 // The site is served from the root of its host unless BASE_PATH names a folder, as a project page of GitHub Pages has.
+// Where a link is shared, the card is fetched by its whole address, which only a build that was given SITE_URL knows.
+const card = process.env.SITE_URL && new URL("card.jpg", new URL((process.env.BASE_PATH ?? "").replace(/\/?$/, "/"), process.env.SITE_URL)).href;
+
 export default defineConfig({
   site: process.env.SITE_URL,
   base: process.env.BASE_PATH,
@@ -13,6 +16,14 @@ export default defineConfig({
       description: "How to use PixelRow, a desktop database client with a space for every project.",
       logo: { src: "./public/icon.svg" },
       favicon: "/icon.svg",
+      head: card
+        ? [
+            { tag: "meta", attrs: { property: "og:image", content: card } },
+            { tag: "meta", attrs: { property: "og:image:width", content: "2400" } },
+            { tag: "meta", attrs: { property: "og:image:height", content: "1260" } },
+            { tag: "meta", attrs: { name: "twitter:image", content: card } },
+          ]
+        : [],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/v420v/pixelrow" }],
       customCss: ["./src/styles/docs.css"],
       sidebar: [

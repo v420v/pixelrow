@@ -5,17 +5,21 @@ import { Image } from "astro:assets";
 import table from "../../public/shots/table.png";
 import support from "../../public/shots/support.png";
 
-const slides = Object.entries(
-  import.meta.glob<{ default: ImageMetadata }>("../../public/shots/slide-*.png", { eager: true }),
-)
-  .sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }))
-  .map(([, file]) => file.default);
+import slide from "../../public/shots/slide.json";
+import { place } from "../scripts/place";
+
+const parts = import.meta.glob<{ default: ImageMetadata }>("../../public/shots/slide-*.png", { eager: true });
+const part = (frame: number, part: number) => parts[`../../public/shots/slide-${String(frame + 1).padStart(2, "0")}-${part + 1}.png`]!.default;
 ---
 
 <div class="space-swipe not-content">
   <Image class="on" src={table} alt="PixelRow in the space Storefront, showing the rows of a table" loading="eager" />
-  {slides.map((slide) => <Image src={slide} alt="" />)}
   <Image src={support} alt="The space Support, with its own connections, tabs, and colors" />
+  {slide.map((frame, i) => (
+    <span class="still" data-on={frame.on}>
+      {frame.parts.map((at, j) => <Image src={part(i, j)} alt="" style={place(at)} />)}
+    </span>
+  ))}
 </div>
 
 <style>
@@ -26,7 +30,7 @@ const slides = Object.entries(
     overflow: hidden;
     box-shadow: 0 0 0 1px rgb(29 28 36 / 0.16), 0 24px 60px -24px rgb(40 30 90 / 0.4);
   }
-  /* The pictures lie on one another, and slide.ts shows one at a time. */
+  /* The pictures lie on one another, and slide.ts shows a space, or a frame of the slide on one. */
   .space-swipe img {
     position: absolute;
     inset: 0;
@@ -35,6 +39,10 @@ const slides = Object.entries(
     opacity: 0;
   }
   .space-swipe img.on { opacity: 1; }
+  /* A frame of the slide is its parts, each where its own style puts it. */
+  .still { position: absolute; inset: 0; opacity: 0; }
+  .still.on, .still img { opacity: 1; }
+  .still img { inset: auto; }
 </style>
 
 <script>

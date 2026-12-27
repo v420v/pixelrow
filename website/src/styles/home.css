@@ -1,4 +1,4 @@
-/* The purple is that of the icon, and the washes of the sky and of the blocks are those the app gives its spaces. The terminal and the foot of the page have the app's own background in the dark. */
+/* The purple is that of the icon, and the washes of the sky and of the blocks are those the app gives its spaces. The terminal has the app's own background in the dark. */
 :root {
   --paper: #fcfbfa;
   --ink: #1d1c24;
@@ -109,6 +109,7 @@ p code {
 .nav a, footer nav a { text-decoration: none; font-size: 0.92rem; font-weight: 500; }
 .nav nav, footer nav { display: flex; align-items: center; gap: 1.7em; }
 .nav nav a:not(.button) { color: var(--on-wash); }
+.nav .star { display: inline-flex; align-items: center; gap: 0.4em; }
 footer nav a { color: var(--muted); }
 .nav nav a:not(.button):hover, footer nav a:hover { color: var(--ink); }
 .brand { display: flex; align-items: center; gap: 0.45em; font-size: 1.05rem !important; font-weight: 600 !important; letter-spacing: -0.02em; text-decoration: none; }
@@ -143,6 +144,42 @@ footer nav a { color: var(--muted); }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; margin: 2em 0 0; }
 
+/* One button in two halves: the left downloads, and the right opens the menu of the other files. */
+.pick { flex-wrap: nowrap; gap: 2px; }
+.pick > .button { border-radius: 999px 8px 8px 999px; padding-right: 1.1em; }
+.pick details { position: relative; display: flex; }
+.pick summary { border-radius: 8px 999px 999px 8px; padding-inline: 0.75em 0.9em; cursor: pointer; list-style: none; }
+.pick summary::-webkit-details-marker { display: none; }
+.pick summary svg { transition: transform 0.15s ease; }
+.pick details[open] summary svg { transform: rotate(180deg); }
+.pick ul {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  min-width: 15em;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(29 28 36 / 0.08), 0 18px 40px -12px rgb(40 30 90 / 0.3);
+  text-align: left;
+}
+.pick li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 2em;
+  padding: 0.6em 0.8em;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.pick li a:hover { background: var(--card); }
+.pick li span { color: var(--muted); font-family: var(--mono); font-size: 0.85em; }
+
 /* The room below the window is for its shadow, which the sky would cut off. */
 .spaces { padding-bottom: clamp(56px, 9vh, 104px); }
 .app { position: relative; aspect-ratio: 2600 / 1794; }
@@ -157,7 +194,7 @@ footer nav a { color: var(--muted); }
   background: var(--window);
   box-shadow: 0 0 0 1px rgb(29 28 36 / 0.16), 0 30px 80px -20px rgb(40 30 90 / 0.45);
 }
-/* The pictures lie on one another, and slide.ts shows one at a time. */
+/* The pictures lie on one another, and slide.ts shows a space, or a frame of the slide on one. */
 .window img {
   position: absolute;
   inset: 0;
@@ -166,6 +203,10 @@ footer nav a { color: var(--muted); }
   opacity: 0;
 }
 .window img.on { opacity: 1; }
+/* A frame of the slide is its parts, each where its own style puts it. */
+.still { position: absolute; inset: 0; opacity: 0; }
+.still.on, .still img { opacity: 1; }
+.still img { inset: auto; }
 
 /* The film is drawn by home.ts on the picture that is there before it and without it.
    The reel is the whole window as the camera sees it: home.ts moves and enlarges it inside the window, which cuts off what the camera does not look at. */
@@ -230,7 +271,7 @@ footer nav a { color: var(--muted); }
 
 .databases { padding-block: clamp(36px, 6vh, 56px); text-align: center; }
 .databases h2 {
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--muted);
@@ -367,30 +408,25 @@ footer nav a { color: var(--muted); }
 .list li { padding: 24px; border-radius: 20px; background: var(--card); }
 .list p { margin: 0.35em 0 0; color: var(--muted); font-size: 0.95rem; }
 
-/* The page ends in the dark of the app, lit from above by the purple of the icon. */
+/* The page ends under the sky it began under, so the buttons are those of the hero. */
 .download {
-  margin-block: clamp(44px, 8vh, 84px) 0;
-  padding: clamp(88px, 16vh, 168px) var(--pad);
-  border-radius: clamp(18px, 2.4vw, 28px);
+  padding: clamp(110px, 20vh, 200px) var(--edge);
   text-align: center;
-  color: #f2f1f6;
   background:
-    radial-gradient(60% 70% at 50% 0%, rgb(124 92 255 / 0.55) 0, transparent 70%),
-    var(--app);
+    linear-gradient(to bottom, var(--paper) 0, transparent 30%, transparent 70%, var(--paper) 100%),
+    radial-gradient(45% 70% at 10% 62%, #d8cbff 0, transparent 70%),
+    radial-gradient(42% 66% at 92% 58%, #ffd2ea 0, transparent 70%),
+    radial-gradient(60% 75% at 50% 45%, #d3e6ff 0, transparent 78%),
+    var(--paper);
 }
 .download > img {
   display: block;
-  margin: 0 auto 28px;
+  margin: 0 auto 24px;
   border-radius: 22%;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2), 0 0 90px 10px rgb(139 108 247 / 0.65);
+  box-shadow: 0 18px 40px -14px rgb(74 60 140 / 0.45);
 }
 .download h2 { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1.04; }
-.download .lead { color: #c3c5d0; }
-.download .button { background: #fff; color: var(--ink); }
-.download .button:hover { background: #e6e3f5; }
-.download .button.quiet { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); color: #fff; }
-.download .button.quiet:hover { background: rgb(255 255 255 / 0.18); }
+.download .lead, .download .fine { color: var(--on-wash); }
 .files {
   display: flex;
   flex-wrap: wrap;
@@ -399,10 +435,8 @@ footer nav a { color: var(--muted); }
   margin: 2.2em 0 0;
   font-size: 0.85rem;
 }
-.files a { color: #cfc5ff; text-underline-offset: 3px; }
-.files a:hover { color: #fff; }
-.download .fine { color: #a6a9b6; }
-.download .fine a:hover { color: #fff; }
+.files a { color: var(--on-wash); text-underline-offset: 3px; }
+.files a:hover { color: var(--ink); }
 
 .terminal {
   position: relative;
@@ -443,11 +477,13 @@ footer p a:hover { color: var(--purple); }
   /* The hero has the buttons to download with, a line below the bar. */
   .nav nav .button { display: none; }
   .actions .button { width: 100%; justify-content: center; }
+  .pick > .button { flex: 1; width: auto; }
+  .pick summary.button { width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .button, .more span { transition: none; }
+  .button, .more span, .pick summary svg { transition: none; }
   /* At rest the names are all there at once, on as many lines as they need. */
   .marquee { mask-image: none; }
   .databases ul { flex: auto; flex-wrap: wrap; justify-content: center; gap: 1em 2.2em; padding: 0; animation: none; }
