@@ -1,6 +1,8 @@
 ---
 import "../styles/home.css";
 import app from "../../../mygo.json";
+import slide from "../../public/shots/slide.json";
+import { place } from "../scripts/place";
 
 // The files of a release are named for its version, which is the one of mygo.json: .github/workflows/release.yml refuses a tag that is not.
 const version = app.version;
@@ -23,7 +25,14 @@ const downloads = {
   macos: file("macos.dmg"),
   windows: file("windows-amd64.zip"),
   windowsArm: file("windows-arm64.zip"),
+  source: `https://github.com/v420v/pixelrow/archive/refs/tags/v${version}.zip`,
 };
+
+const title = "PixelRow: a database client with a space for every project";
+const description = "PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.";
+// Where a link is shared, the card is fetched by its whole address, which only a build that was given SITE_URL knows.
+const card = Astro.site && new URL("card.jpg", new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), Astro.site)).href;
+const cardSays = "PixelRow, a database client with a space for every project, beside its window: the sidebar of the space Storefront and the rows of a table.";
 ---
 
 <!doctype html>
@@ -31,8 +40,24 @@ const downloads = {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PixelRow: a database client with a space for every project</title>
-<meta name="description" content="PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.">
+<title>{title}</title>
+<meta name="description" content={description}>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PixelRow">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+{card && (
+  <>
+    <meta property="og:url" content={new URL(".", card).href}>
+    <meta property="og:image" content={card}>
+    <meta property="og:image:width" content="2400">
+    <meta property="og:image:height" content="1260">
+    <meta property="og:image:alt" content={cardSays}>
+    <meta name="twitter:image" content={card}>
+    <meta name="twitter:image:alt" content={cardSays}>
+  </>
+)}
+<meta name="twitter:card" content={card ? "summary_large_image" : "summary"}>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head>
 <body>
@@ -41,7 +66,7 @@ const downloads = {
   <a class="brand" href="#top"><img src="icon.svg" alt="" width="32" height="32">PixelRow</a>
   <nav>
     <a href="docs/">Docs</a>
-    <a href="https://github.com/v420v/pixelrow">GitHub</a>
+    <a class="star" href="https://github.com/v420v/pixelrow"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Star it on GitHub</a>
     <a class="button small" href="#download">Download</a>
   </nav>
 </header>
@@ -57,10 +82,18 @@ const downloads = {
   <h1>A database client <span>with a space for every project.</span></h1>
   <p class="lead">PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.</p>
   <!-- home.ts puts the system of the reader first. Without it, both are here to choose from. -->
-  <p class="actions" data-downloads data-windows-arm={downloads.windowsArm}>
-    <a class="button" data-system="macos" href={downloads.macos}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for macOS</a>
-    <a class="button quiet" data-system="windows" href={downloads.windows}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for Windows</a>
-  </p>
+  <div class="actions pick" data-pick>
+    <a class="button" href={downloads.macos}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download for macOS</span></a>
+    <details>
+      <summary class="button" aria-label="Other downloads"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+      <ul>
+        <li data-system="macos" data-label="Download for macOS" hidden><a href={downloads.macos}>macOS <span>.dmg</span></a></li>
+        <li data-system="windows" data-label="Download for Windows"><a href={downloads.windows}>Windows x64 <span>.zip</span></a></li>
+        <li data-system="windows-arm" data-label="Download for Windows"><a href={downloads.windowsArm}>Windows Arm <span>.zip</span></a></li>
+        <li><a href={downloads.source}>Source code <span>.zip</span></a></li>
+      </ul>
+    </details>
+  </div>
   <p class="fine">Free and open source · macOS 13 or later · Windows</p>
 </section>
 
@@ -69,14 +102,12 @@ const downloads = {
     <div class="window">
       <i class="lights"></i>
       <img class="on" src="shots/table.png" width="2600" height="1794" alt="PixelRow in the space Storefront, showing the rows of a table">
-      <img src="shots/slide-1.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-2.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-3.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-4.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-5.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-6.png" width="1300" height="897" alt="" loading="lazy">
-      <img src="shots/slide-7.png" width="1300" height="897" alt="" loading="lazy">
       <img src="shots/support.png" width="2600" height="1794" alt="The space Support, with connections, tabs and colors of its own" loading="lazy">
+      {slide.map((frame, i) => (
+        <span class="still" data-on={frame.on}>
+          {frame.parts.map((part, j) => <img src={`shots/slide-${String(i + 1).padStart(2, "0")}-${j + 1}.png`} alt="" loading="lazy" style={place(part)}>)}
+        </span>
+      ))}
     </div>
   </div>
 </div>
@@ -173,6 +204,8 @@ const downloads = {
   </div>
 </section>
 
+</div>
+
 <section class="download" id="download">
   <img src="icon.svg" alt="" width="88" height="88">
   <h2>Get PixelRow.</h2>
@@ -188,8 +221,6 @@ const downloads = {
   </p>
   <p class="fine">PixelRow isn't signed with a developer certificate, so your system asks before it opens the app the first time. <a href="docs/getting-started/">See how to open it.</a></p>
 </section>
-
-</div>
 
 </main>
 

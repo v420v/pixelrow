@@ -64,6 +64,8 @@ type recorder struct {
 	// last is the window as the film shows it so far, which the next part is what differs from.
 	last *image.RGBA
 	now  int
+	// clock is now as the app counts it, whose frames do not fall on whole milliseconds.
+	clock time.Duration
 	// scale is how many pixels of the pictures one of the app's own units is.
 	scale float32
 }
@@ -131,12 +133,14 @@ func changed(a, b *image.RGBA) image.Rectangle {
 // wait lets the film stand for a while, and the app with it, whose carets blink and whose panels slide in that time.
 // It films the app every tick of that time, so that what moves in it moves in the film too.
 func (r *recorder) wait(ms int) {
-	const tick = 50
-	for ms > 0 {
-		step := min(ms, tick)
-		r.s.tt.Advance(time.Duration(step) * time.Millisecond)
-		r.now += step
-		ms -= step
+	// The app draws a frame every tick, and the film has a part for every frame that differs.
+	const tick = time.Second / 60
+	end := r.clock + time.Duration(ms)*time.Millisecond
+	for r.clock < end {
+		step := min(end-r.clock, tick)
+		r.s.tt.Advance(step)
+		r.clock += step
+		r.now = int(r.clock / time.Millisecond)
 		r.s.drain()
 		r.shoot()
 	}

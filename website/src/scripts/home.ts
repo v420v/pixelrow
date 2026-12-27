@@ -15,11 +15,45 @@ interface Film {
 }
 declare const film: Film | undefined;
 
-// The system of the reader is offered first, and the other one beside it.
-// What reads as neither, a phone or Linux, keeps the order of the page.
+// The button of the hero downloads for the system of the reader, and its menu holds the rest.
+// What reads as neither system, a phone or Linux, keeps macOS on the button.
 
 const asked = (navigator as Navigator & { userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> } }).userAgentData;
-if (/Windows/.test(navigator.userAgent)) {
+const onWindows = /Windows/.test(navigator.userAgent);
+
+const pick = document.querySelector<HTMLElement>("[data-pick]");
+const main = pick?.querySelector<HTMLAnchorElement>(":scope > a");
+const menu = pick?.querySelector<HTMLDetailsElement>("details");
+if (pick && main && menu) {
+  const offer = (system: string) => {
+    for (const item of menu.querySelectorAll<HTMLElement>("[data-system]")) {
+      item.hidden = item.dataset.system === system;
+      if (!item.hidden) continue;
+      main.href = item.querySelector("a")!.href;
+      main.querySelector("span")!.textContent = item.dataset.label!;
+    }
+  };
+  if (onWindows) {
+    offer("windows");
+    // The user agent of a browser on Windows says x64 on Arm too, so only a browser that tells the architecture when asked gets the build for Arm.
+    asked?.getHighEntropyValues(["architecture"]).then((told) => {
+      if (told.architecture === "arm") offer("windows-arm");
+    }, () => {});
+  }
+  document.addEventListener("click", (event) => {
+    const on = event.target as Node;
+    if (!menu.contains(on) || menu.querySelector("ul")!.contains(on)) menu.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    menu.querySelector("summary")!.focus();
+  });
+}
+
+// At the foot of the page both systems have a button, that of the reader first.
+
+if (onWindows) {
   for (const offers of document.querySelectorAll<HTMLElement>("[data-downloads]")) {
     const windows = offers.querySelector<HTMLAnchorElement>('[data-system="windows"]');
     const macos = offers.querySelector<HTMLAnchorElement>('[data-system="macos"]');
@@ -27,7 +61,6 @@ if (/Windows/.test(navigator.userAgent)) {
     windows.classList.remove("quiet");
     macos.classList.add("quiet");
     offers.prepend(windows);
-    // The user agent of a browser on Windows says x64 on Arm too, so only a browser that tells the architecture when asked gets the build for Arm.
     asked?.getHighEntropyValues(["architecture"]).then((told) => {
       if (told.architecture === "arm" && offers.dataset.windowsArm) windows.href = offers.dataset.windowsArm;
     }, () => {});

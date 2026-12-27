@@ -8,6 +8,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"image"
@@ -173,7 +174,7 @@ func main() {
 	s.must(s.tt.RightClick("blog"))
 	s.must(s.tt.ChooseMenuItem("ER Diagram"))
 	s.until("the diagram of blog", s.contains("relations"))
-	s.shot(filepath.Join(*site, "diagram.png"), false)
+	s.shot(filepath.Join(*site, "diagram.png"))
 	s.click("staging")
 
 	s.click("production")
@@ -204,7 +205,7 @@ func main() {
 	s.save(filepath.Join(*out, "query.png"), color.NRGBA{0x6d, 0x5e, 0xfc, 0xff}, color.NRGBA{0x22, 0xc1, 0xc3, 0xff}, icon)
 
 	// The website opens with the same window, without the frame.
-	s.shot(filepath.Join(*site, "query.png"), false)
+	s.shot(filepath.Join(*site, "query.png"))
 
 	// The other space gets tabs of its own, for the picture that goes from one space to the other.
 	s.space("Support")
@@ -259,14 +260,17 @@ func main() {
 	// It starts from the rows of a table, as its first picture is the query already.
 	s.click("customers")
 	s.until("the rows of customers", s.ran)
-	s.shot(filepath.Join(*site, "table.png"), false)
+	s.shot(filepath.Join(*site, "table.png"))
+	first := s.picture()
 	s.click("Support")
-	for i := range slideSteps - 1 {
-		s.tt.Advance(slideStep)
-		s.shot(filepath.Join(*site, fmt.Sprintf("slide-%d.png", i+1)), true)
+	var frames []*image.RGBA
+	for range siteSlideFrames {
+		s.tt.Advance(time.Second / 60)
+		frames = append(frames, s.picture())
 	}
 	s.tt.Advance(time.Second)
-	s.shot(filepath.Join(*site, "support.png"), false)
+	s.shot(filepath.Join(*site, "support.png"))
+	writeSlide(*site, first, frames, s.picture())
 
 	// The file is changed and read again as a user would, so that the pictures differ in the colors alone.
 	s.space("Storefront")
@@ -277,7 +281,7 @@ func main() {
 		before := s.tt.Image().At(10, 10)
 		s.click(locales.SidebarReload())
 		s.until("the space to take its colors", func() bool { return s.tt.Image().At(10, 10) != before })
-		s.shot(filepath.Join(*site, fmt.Sprintf("colors-%d.png", i+1)), false)
+		s.shot(filepath.Join(*site, fmt.Sprintf("colors-%d.png", i+1)))
 	}
 	// The film starts from the same file as the pictures did.
 	s.must(os.WriteFile(config, configFile(storefront), 0o600))
@@ -295,6 +299,8 @@ const (
 	slideSteps = 8
 	// slideStay is how long a still of a slide stays: the slide plays at half its speed, to be seen.
 	slideStay = 2 * slideStep
+	// siteSlideFrames frames of the app are a little longer than its slide takes: the website shows every one of them.
+	siteSlideFrames = 18
 )
 
 // session drives the app on one goroutine, which stands for the main thread: what the app hands to Update waits in updates until then.
@@ -419,20 +425,149 @@ func readImage(path string) (image.Image, error) {
 }
 
 // shot writes the window as it is now without a frame, which the website draws around it.
-// small is for the stills of a slide, which pass too fast for their detail to be seen: they are written at half the size.
-func (s *session) shot(path string, small bool) {
-	s.tt.Move(-10, -10)
-	s.tt.Frame()
-	var img image.Image = s.tt.Image()
-	if small {
-		whole := image.NewNRGBA(img.Bounds())
-		draw.Draw(whole, whole.Bounds(), img, img.Bounds().Min, draw.Src)
-		img = halve(whole)
-	}
+func (s *session) shot(path string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		log.Fatal(err)
 	}
-	write(path, img)
+	write(path, s.picture())
+}
+
+// The tester draws every frame into the same picture, so picture returns one of its own.
+func (s *session) picture() *image.RGBA {
+	// The pointer rests where it last clicked, and would light up what is under it.
+	s.tt.Move(-10, -10)
+	s.tt.Frame()
+	img := s.tt.Image()
+	own := image.NewRGBA(img.Bounds())
+	draw.Draw(own, own.Bounds(), img, img.Bounds().Min, draw.Src)
+	return own
+}
+
+// writeSlide writes the frames of the slide from the space whose picture is first to the one whose picture is rest.
+// A frame is written as the parts of the window around what it shares with one of the two pictures, which is the pane of the tab.
+// The page lays the parts on that picture, so it can show the frames in either order: slide.json tells it which picture and where the parts go.
+func writeSlide(dir string, first *image.RGBA, frames []*image.RGBA, rest *image.RGBA) {
+	old, err := filepath.Glob(filepath.Join(dir, "slide-*.png"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, path := range old {
+		if err := os.Remove(path); err != nil {
+			log.Fatal(err)
+		}
+	}
+	// The first frames are the space the slide leaves, drawn before the click took, and the last the other space at rest already.
+	for len(frames) > 0 && changed(first, frames[0]).Empty() {
+		frames = frames[1:]
+	}
+	for len(frames) > 0 && changed(rest, frames[len(frames)-1]).Empty() {
+		frames = frames[:len(frames)-1]
+	}
+
+	type place struct {
+		X      int `json:"x"`
+		Y      int `json:"y"`
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	}
+	type slideFrame struct {
+		// On is the picture the parts lie on: "first" or "rest".
+		On    string  `json:"on"`
+		Parts []place `json:"parts"`
+	}
+	var slide []slideFrame
+	bounds := rest.Bounds()
+	for i, img := range frames {
+		// The pane shows the tab of the space the slide leaves at first, and that of the other space later.
+		on, under := "rest", rest
+		if far(img, first, bounds) < far(img, rest, bounds) {
+			on, under = "first", first
+		}
+		pane := shared(img, under)
+		frame := slideFrame{On: on}
+		for _, part := range []image.Rectangle{
+			image.Rect(bounds.Min.X, bounds.Min.Y, pane.Min.X, bounds.Max.Y),
+			image.Rect(pane.Min.X, bounds.Min.Y, bounds.Max.X, pane.Min.Y),
+			image.Rect(pane.Min.X, pane.Max.Y, bounds.Max.X, bounds.Max.Y),
+			image.Rect(pane.Max.X, pane.Min.Y, bounds.Max.X, pane.Max.Y),
+		} {
+			if part.Empty() {
+				continue
+			}
+			frame.Parts = append(frame.Parts, place{X: part.Min.X - bounds.Min.X, Y: part.Min.Y - bounds.Min.Y, Width: part.Dx(), Height: part.Dy()})
+			write(filepath.Join(dir, fmt.Sprintf("slide-%02d-%d.png", i+1, len(frame.Parts))), img.SubImage(part))
+		}
+		slide = append(slide, frame)
+	}
+	data, err := json.Marshal(slide)
+	if err != nil {
+		log.Fatal(err)
+	}
+	path := filepath.Join(dir, "slide.json")
+	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("wrote", path)
+}
+
+// The pane of a tab takes a little of the color of its space, which changes with the slide.
+// A pixel this close to the one of the picture at rest counts as the same: the page shows the pane at rest through the slide, which is too short for the difference to be seen.
+const closeColor = 16
+
+func near(a, b *image.RGBA, x, y int) bool {
+	at := a.PixOffset(x, y)
+	for i := at; i < at+3; i++ {
+		if d := int(a.Pix[i]) - int(b.Pix[i]); d > closeColor || d < -closeColor {
+			return false
+		}
+	}
+	return true
+}
+
+// far counts the pixels of box that are not near in a and b.
+func far(a, b *image.RGBA, box image.Rectangle) int {
+	n := 0
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			if !near(a, b, x, y) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// shared returns a rectangle in which a and b are near everywhere, grown from the middle of the window by a line at a time on each side that allows it.
+// It is empty when they differ there.
+func shared(a, b *image.RGBA) image.Rectangle {
+	bounds := a.Bounds()
+	box := image.Rectangle{Min: bounds.Min.Add(bounds.Size().Div(2))}
+	box.Max = box.Min
+	if !near(a, b, box.Min.X, box.Min.Y) {
+		return box
+	}
+	box.Max = box.Min.Add(image.Pt(1, 1))
+	clean := func(line image.Rectangle) bool {
+		return line.In(bounds) && far(a, b, line) == 0
+	}
+	for grew := true; grew; {
+		grew = false
+		for _, side := range []struct {
+			line image.Rectangle
+			grow func()
+		}{
+			{image.Rect(box.Min.X-1, box.Min.Y, box.Min.X, box.Max.Y), func() { box.Min.X-- }},
+			{image.Rect(box.Max.X, box.Min.Y, box.Max.X+1, box.Max.Y), func() { box.Max.X++ }},
+			{image.Rect(box.Min.X, box.Min.Y-1, box.Max.X, box.Min.Y), func() { box.Min.Y-- }},
+			{image.Rect(box.Min.X, box.Max.Y, box.Max.X, box.Max.Y+1), func() { box.Max.Y++ }},
+		} {
+			if clean(side.line) {
+				side.grow()
+				grew = true
+			}
+		}
+	}
+	return box
 }
 
 func (s *session) save(path string, from, to color.NRGBA, icon image.Image) {
