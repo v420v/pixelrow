@@ -72,7 +72,14 @@
 
             env.CGO_ENABLED = 0;
 
-            nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ pkgs.makeWrapper ];
+            # GTK reads its settings, such as those of the dialog that chooses a file, from schemas the hook names to the app.
+            nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ pkgs.wrapGAppsHook3 ];
+            buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+              pkgs.gtk3
+              pkgs.gsettings-desktop-schemas
+            ];
+            # The hook wraps what is in bin, and the app is beside its resources, so postFixup wraps it with what the hook found.
+            dontWrapGApps = true;
 
             buildPhase = ''
               runHook preBuild
@@ -101,8 +108,8 @@
             ''
             + lib.optionalString stdenv.hostPlatform.isDarwin ''
               mkdir -p $out/Applications $out/bin
-              cp -R out/${target}/PixelRow.app $out/Applications/
-              ln -s $out/Applications/PixelRow.app/Contents/MacOS/pixelrow $out/bin/pixelrow
+              cp -R out/${target}/${app.name}.app $out/Applications/
+              ln -s $out/Applications/PixelRow.app/Contents/MacOS/${app.name} $out/bin/pixelrow
             ''
             + lib.optionalString stdenv.hostPlatform.isLinux ''
               # The app reads its resources from beside itself, so they stay in one folder.
@@ -111,12 +118,15 @@
               for size in 256x256 512x512; do
                 install -Dm644 out/${target}/pixelrow-$size.png $out/share/icons/hicolor/$size/apps/pixelrow.png
               done
-              makeWrapper $out/opt/pixelrow/pixelrow $out/bin/pixelrow --prefix LD_LIBRARY_PATH : ${libraries}
               # The entry mygo build writes runs the app from where a package puts it.
               sed "s|^Exec=.*|Exec=$out/bin/pixelrow|" out/${target}/pixelrow.desktop > $out/share/applications/pixelrow.desktop
             ''
             + ''
               runHook postInstall
+            '';
+
+            postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
+              makeWrapper $out/opt/pixelrow/pixelrow $out/bin/pixelrow "''${gappsWrapperArgs[@]}" --prefix LD_LIBRARY_PATH : ${libraries}
             '';
 
             meta = {
