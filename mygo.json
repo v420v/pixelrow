@@ -1,11 +1,18 @@
 {
   "name": "PixelRow",
   "identifier": "io.github.v420v.pixelrow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "./cmd/pixelrow",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
   "macos": { "minimumSystemVersion": "13.0" },
+  "linux": {
+    "comment": "Database client",
+    "categories": ["Development", "Database"],
+    "command": "pixelrow",
+    "webview": false,
+    "depends": { "deb": ["libsecret-tools"], "rpm": ["/usr/bin/secret-tool"], "arch": ["libsecret"] }
+  },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }
