@@ -3,7 +3,7 @@ title: Running queries
 description: Write SQL with completion, run one statement or all of them, read a plan as a tree, read, sort, and copy the results, and show tabs side by side.
 ---
 
-Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> to open a query on the connection selected in the sidebar.
+Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> (<kbd>Ctrl</kbd><kbd>T</kbd> on Windows and Linux) to open a query on the connection selected in the sidebar.
 The tab has an editor, with the results shown below it.
 
 ![A query in the editor, with its rows below](../../../../public/shots/query.png)

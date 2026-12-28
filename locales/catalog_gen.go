@@ -844,9 +844,10 @@ func (msgs Messages) ConnDeleteConfirm() string {
 // in the language the app shows.
 //
 // At the foot of the sidebar, after a save or a deletion was written to
-// connections.toml, when the system's password store (the macOS keychain or
-// the Windows Credential Manager) could not remove what it kept for the old
-// or deleted name. The error is in English and holds no secret.
+// connections.toml, when the system's password store (the macOS keychain,
+// the Windows Credential Manager or the keyring of a Linux desktop) could
+// not remove what it kept for the old or deleted name. The error is in
+// English and holds no secret.
 func ConnSecretsLeft(name string, error string) string {
 	return In(i18n.Locale()).ConnSecretsLeft(name, error)
 }
@@ -855,9 +856,10 @@ func ConnSecretsLeft(name string, error string) string {
 // in the language of msgs.
 //
 // At the foot of the sidebar, after a save or a deletion was written to
-// connections.toml, when the system's password store (the macOS keychain or
-// the Windows Credential Manager) could not remove what it kept for the old
-// or deleted name. The error is in English and holds no secret.
+// connections.toml, when the system's password store (the macOS keychain,
+// the Windows Credential Manager or the keyring of a Linux desktop) could
+// not remove what it kept for the old or deleted name. The error is in
+// English and holds no secret.
 func (msgs Messages) ConnSecretsLeft(name string, error string) string {
 	return Catalog.Format(msgs.locale, "connSecretsLeft", map[string]any{"name": name, "error": error})
 }

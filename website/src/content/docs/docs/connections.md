@@ -22,10 +22,27 @@ Right-click a connection and choose **Edit…** or **Delete…**. When you edit,
 
 Connections made in the app are saved to `~/.local/share/pixelrow/connections.toml`, or `$XDG_DATA_HOME/pixelrow/connections.toml` when that variable is set. The file always has permissions `0600`.
 
-Their passwords, SSH passphrases and SSH passwords go to the macOS keychain, under the service `PixelRow`, or to the Windows Credential Manager, which has not been tested yet.
+Their passwords, SSH passphrases and SSH passwords go to your system's password store:
+
+| System | Store |
+| --- | --- |
+| macOS | The keychain, under the service `PixelRow` |
+| Windows | The Credential Manager, which has not been tested yet |
+| Linux | Your desktop's keyring, as items with the attribute `service` set to `PixelRow` |
+
 When `XDG_DATA_HOME` points elsewhere than `~/.local/share`, they go under the service `PixelRow (<path of connections.toml>)` instead, so that a second copy of the app, such as one run for development, keeps its secrets apart.
 On other systems they are written into `connections.toml`.
-On macOS and Windows, a password written by hand into `connections.toml` is not used, and the next save drops it.
+On macOS, Windows and Linux, a password written by hand into `connections.toml` is not used, and the next save drops it.
+
+### The keyring on Linux
+
+PixelRow reaches the keyring through `secret-tool`, so it works with a keyring that speaks the Secret Service, such as GNOME Keyring. Only GNOME Keyring has been tested.
+
+The `.deb` and `.rpm` packages install `secret-tool`. On another system, install the package `libsecret-tools` on Debian and Ubuntu, or `libsecret` on Fedora and Arch.
+
+If the keyring is locked, your desktop asks you to unlock it. If you cancel, PixelRow shows an error and changes nothing.
+
+> **Note:** Without a keyring or without `secret-tool`, you can't save or open a connection made in the app. Add the connection to `config.toml` instead.
 
 ### Connections in the config file
 

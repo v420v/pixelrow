@@ -109,7 +109,7 @@
   "connDeleteConfirm": "Delete",
   "@connDeleteConfirm": {"description": "The button that deletes the connection."},
   "connSecretsLeft": "The system's password store could not remove the secrets of {name}: {error}",
-  "@connSecretsLeft": {"description": "At the foot of the sidebar, after a save or a deletion was written to connections.toml, when the system's password store (the macOS keychain or the Windows Credential Manager) could not remove what it kept for the old or deleted name. The error is in English and holds no secret.", "placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
+  "@connSecretsLeft": {"description": "At the foot of the sidebar, after a save or a deletion was written to connections.toml, when the system's password store (the macOS keychain, the Windows Credential Manager or the keyring of a Linux desktop) could not remove what it kept for the old or deleted name. The error is in English and holds no secret.", "placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
   "sidebarNoConnections": "No connections yet. Click + (New Connection) above to add one, or add a [connections.<name>] table to the config file, then reload.",
   "@sidebarNoConnections": {"description": "In place of the tree, while neither file has a connection. New Connection is the name of the + button above the tree."},
   "sidebarNothingMatches": "Nothing matches. Tables are searched in the connections that are open.",

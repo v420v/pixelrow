@@ -3,6 +3,8 @@ title: Keyboard shortcuts
 description: Every keyboard shortcut in PixelRow.
 ---
 
+On Windows and Linux, press <kbd>Ctrl</kbd> where this page shows <kbd>⌘</kbd>.
+
 ## Anywhere
 
 | Keys | What it does |

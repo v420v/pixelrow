@@ -66,7 +66,7 @@ go tool mygo dev      # run with automatic reloading
 go tool mygo build    # build the app into build/
 ```
 
-To add a connection, click **+** above the sidebar. PixelRow saves these connections in a separate file, and on macOS it stores their passwords in the keychain.
+To add a connection, click **+** above the sidebar. PixelRow saves these connections in a separate file, and stores their passwords in the keychain on macOS, or in your desktop's keyring on Linux.
 
 You can also add connections to `~/.config/pixelrow/config.toml`. PixelRow creates this file on first launch, with examples. After you edit it, click **Reload**:
 
