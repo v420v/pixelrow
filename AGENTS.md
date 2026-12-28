@@ -9,6 +9,7 @@ PixelRow is a desktop database client written in Go on [MyGo](https://github.com
 ```sh
 go tool mygo dev            # run the app, reloading as the code changes
 go tool mygo build          # package the app into build/
+nix build                   # the same app as a package of the flake, in result/
 go build ./... && go vet ./...
 go tool mygo generate       # write locales/catalog_gen.go again, after a change to a catalog
 gofmt -l .                  # must print nothing
@@ -20,6 +21,8 @@ npm --prefix website run dev        # read the website and the documents at loca
 npm --prefix website run check      # the types of its scripts and pages
 npm --prefix website run build      # write the site to website/dist, as CI does
 ```
+
+`flake.nix` names the modules of `go.sum` by their hash, so a change to `go.sum` needs a new one: set `vendorHash` to `lib.fakeHash`, run `nix build`, and write the hash it prints. Its version is that of `mygo.json`.
 
 `dev/pixelrow/config.toml` has the connections to those databases. To use it, run `chmod 600` on the file, then start the app with `XDG_CONFIG_HOME="$PWD/dev" XDG_DATA_HOME="$PWD/dev"`, so that connections made in the app land in `dev/pixelrow/connections.toml`. Their passwords go to the keychain under a service of their own, `PixelRow (<that path>)`, so a dev run never touches the secrets of the user's connections.
 

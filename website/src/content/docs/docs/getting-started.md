@@ -77,6 +77,21 @@ go tool mygo build    # build the app into build/
 
 On Linux, the app needs GTK 3 to run.
 
+### Build with Nix
+
+The repository is a [Nix](https://nixos.org) flake. To build the app as a release has it, or to build and open it:
+
+```sh
+nix build github:v420v/pixelrow    # the app, in ./result
+nix run github:v420v/pixelrow      # build it and open it
+```
+
+On macOS, the app is in `result/Applications/PixelRow.app`. On Linux, run `result/bin/pixelrow`.
+
+On Linux, the package brings GTK 3 but not `secret-tool`. To use the keyring, install `libsecret` in your profile or your system.
+
+> **Note:** On macOS, the build signs the app with the system's `codesign`, so it fails if you turned on the Nix sandbox.
+
 ## Add a connection
 
 Click **+** (**New Connection**) above the sidebar, fill in the form, and click **Save**. The connection appears in the sidebar. See [Connections](../connections/) for every field.
