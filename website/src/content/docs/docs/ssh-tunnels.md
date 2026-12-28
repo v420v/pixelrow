@@ -44,7 +44,7 @@ ssh = "bastion"
 The app runs your system's `ssh` without a terminal, so `ssh` cannot prompt you for anything.
 
 - **The server's host key must already be known.** Connect to the server once with `ssh` in a terminal and accept its key.
-- **A passphrase must come from the config file, your SSH agent, or the keychain.**
+- **A passphrase must come from the config file, your SSH agent, or your system's password store.**
 
 The settings for the host in your `~/.ssh/config` apply, just as they do in a terminal.
 

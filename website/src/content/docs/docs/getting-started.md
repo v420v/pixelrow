@@ -3,7 +3,7 @@ title: Getting started
 description: Install PixelRow, add a connection, and open it.
 ---
 
-PixelRow runs on macOS and Windows. It is developed and tested on macOS.
+PixelRow runs on macOS, Windows and Linux. It is developed and tested on macOS.
 
 ## Install the app
 
@@ -14,8 +14,14 @@ Download PixelRow from the [latest release](https://github.com/v420v/pixelrow/re
 | macOS 13 or later, Apple silicon and Intel | `pixelrow-<version>-macos.dmg` |
 | Windows, x64 | `pixelrow-<version>-windows-amd64.zip` |
 | Windows, Arm | `pixelrow-<version>-windows-arm64.zip` |
+| Linux with `apt`, x64 | `pixelrow-<version>-linux-amd64.deb` |
+| Linux with `apt`, Arm | `pixelrow-<version>-linux-arm64.deb` |
+| Linux with `dnf`, x64 | `pixelrow-<version>-linux-amd64.rpm` |
+| Linux with `dnf`, Arm | `pixelrow-<version>-linux-arm64.rpm` |
+| Other Linux, x64 | `pixelrow-<version>-linux-amd64.tar.gz` |
+| Other Linux, Arm | `pixelrow-<version>-linux-arm64.tar.gz` |
 
-PixelRow isn't signed with a developer certificate, so your system asks before it opens the app the first time.
+PixelRow isn't signed with a developer certificate, so macOS and Windows ask before they open the app the first time.
 
 To open it on macOS:
 
@@ -34,6 +40,30 @@ To open it on Windows:
 3. If Windows shows **Windows protected your PC**, click **More info**.
 4. Click **Run anyway**.
 
+To install it on Linux:
+
+1. Install the package for your system:
+
+   ```sh
+   sudo apt install ./pixelrow-<version>-linux-amd64.deb
+   sudo dnf install ./pixelrow-<version>-linux-amd64.rpm
+   ```
+
+2. Open PixelRow from your applications, or run `pixelrow`.
+
+The packages install what PixelRow needs: GTK 3, and `secret-tool` to reach your keyring.
+The packages have been tested on Ubuntu 24.04 and Fedora 43.
+
+On another system, install GTK 3 and `secret-tool` yourself. Then unpack the `.tar.gz` into a new folder and run `pixelrow` in it:
+
+```sh
+mkdir pixelrow
+tar -xzf pixelrow-<version>-linux-amd64.tar.gz -C pixelrow
+./pixelrow/pixelrow
+```
+
+> **Note:** On Linux, PixelRow keeps the passwords of your connections in your desktop's keyring. See [Where they are saved](../connections/#where-they-are-saved).
+
 ## Build from source
 
 You can also build PixelRow yourself. You need [Go](https://go.dev/dl/) 1.27 or later.
@@ -44,6 +74,8 @@ cd pixelrow
 go tool mygo dev      # run it, reloading as the code changes
 go tool mygo build    # build the app into build/
 ```
+
+On Linux, the app needs GTK 3 to run.
 
 ## Add a connection
 
@@ -75,7 +107,7 @@ If the sidebar reports a permissions error, run `chmod 600 ~/.config/pixelrow/co
 
 1. Click the connection in the sidebar. Its schemas and tables appear beneath it.
 2. Click a table to open its rows in a tab.
-3. Right-click the connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd>, to write SQL.
+3. Right-click the connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> (<kbd>Ctrl</kbd><kbd>T</kbd> on Windows and Linux), to write SQL.
 
 ## Next steps
 

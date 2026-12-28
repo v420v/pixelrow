@@ -16,10 +16,12 @@ interface Film {
 declare const film: Film | undefined;
 
 // The button of the hero downloads for the system of the reader, and its menu holds the rest.
-// What reads as neither system, a phone or Linux, keeps macOS on the button.
+// What reads as none of them, such as a phone, keeps macOS on the button.
 
 const asked = (navigator as Navigator & { userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> } }).userAgentData;
 const onWindows = /Windows/.test(navigator.userAgent);
+// Android says Linux too.
+const onLinux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
 const pick = document.querySelector<HTMLElement>("[data-pick]");
 const main = pick?.querySelector<HTMLAnchorElement>(":scope > a");
@@ -40,6 +42,7 @@ if (pick && main && menu) {
       if (told.architecture === "arm") offer("windows-arm");
     }, () => {});
   }
+  if (onLinux) offer("linux");
   document.addEventListener("click", (event) => {
     const on = event.target as Node;
     if (!menu.contains(on) || menu.querySelector("ul")!.contains(on)) menu.open = false;
