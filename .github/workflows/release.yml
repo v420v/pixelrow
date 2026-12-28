@@ -53,8 +53,9 @@ jobs:
 
       # Signed ad hoc, for no developer ID is set: macOS asks the user before it opens the app the first time.
       # Without the installer of Windows, which is made on Windows: its app is an archive to unpack.
-      - name: Build for macOS and Windows
-        run: go tool mygo build -platform darwin/universal,windows/amd64,windows/arm64 -skip-installer
+      # The packages of Linux are written by mygo itself, so macOS makes them too.
+      - name: Build for macOS, Windows and Linux
+        run: go tool mygo build -platform darwin/universal,windows/amd64,windows/arm64,linux/amd64,linux/arm64 -skip-installer
 
       - name: Gather the files of the release
         run: |
@@ -65,6 +66,12 @@ jobs:
             mv "build/windows-$arch" "build/PixelRow"
             (cd build && zip -qr "../release/pixelrow-$VERSION-windows-$arch.zip" PixelRow)
             mv "build/PixelRow" "build/windows-$arch"
+            # An RPM names the architectures as the kernel does.
+            machine=x86_64
+            if [ "$arch" = arm64 ]; then machine=aarch64; fi
+            cp "build/linux-$arch/pixelrow_${VERSION}_$arch.deb" "release/pixelrow-$VERSION-linux-$arch.deb"
+            cp "build/linux-$arch/pixelrow-$VERSION-1.$machine.rpm" "release/pixelrow-$VERSION-linux-$arch.rpm"
+            cp "build/linux-$arch/pixelrow-$VERSION-linux-$arch.tar.gz" release/
           done
           # For a user to check that what was downloaded is what was built, as nothing else vouches for an app that is not notarized.
           (cd release && shasum -a 256 * > SHA256SUMS)
@@ -93,11 +100,18 @@ jobs:
           | macOS 13 or later, Apple silicon and Intel | \`pixelrow-$VERSION-macos.dmg\` |
           | Windows, x64 | \`pixelrow-$VERSION-windows-amd64.zip\` |
           | Windows, Arm | \`pixelrow-$VERSION-windows-arm64.zip\` |
+          | Linux with apt, x64 | \`pixelrow-$VERSION-linux-amd64.deb\` |
+          | Linux with apt, Arm | \`pixelrow-$VERSION-linux-arm64.deb\` |
+          | Linux with dnf, x64 | \`pixelrow-$VERSION-linux-amd64.rpm\` |
+          | Linux with dnf, Arm | \`pixelrow-$VERSION-linux-arm64.rpm\` |
+          | Other Linux, x64 | \`pixelrow-$VERSION-linux-amd64.tar.gz\` |
+          | Other Linux, Arm | \`pixelrow-$VERSION-linux-arm64.tar.gz\` |
 
-          PixelRow is not signed with a developer certificate, so your system asks before it opens the app the first time.
+          PixelRow is not signed with a developer certificate, so macOS and Windows ask before they open the app the first time.
 
           - **macOS:** Open the disk image and drag PixelRow to Applications. Open PixelRow once, and click **Done** in the warning. Then open **System Settings > Privacy & Security**, click **Open Anyway**, and confirm.
           - **Windows:** Unpack the archive and open \`PixelRow.exe\` in its folder. If Windows shows **Windows protected your PC**, click **More info**, then **Run anyway**.
+          - **Linux:** Install the package with \`sudo apt install ./pixelrow-$VERSION-linux-amd64.deb\` or \`sudo dnf install ./pixelrow-$VERSION-linux-amd64.rpm\`, then open PixelRow from your applications or run \`pixelrow\`. On another system, unpack the \`.tar.gz\` into a folder and run \`pixelrow\` in it, which needs GTK 3 and \`secret-tool\`.
 
           To check a download, compare its SHA-256 with the one in \`SHA256SUMS\`.
           EOF
