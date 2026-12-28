@@ -66,11 +66,9 @@ jobs:
             mv "build/windows-$arch" "build/PixelRow"
             (cd build && zip -qr "../release/pixelrow-$VERSION-windows-$arch.zip" PixelRow)
             mv "build/PixelRow" "build/windows-$arch"
-            # An RPM names the architectures as the kernel does.
-            machine=x86_64
-            if [ "$arch" = arm64 ]; then machine=aarch64; fi
-            cp "build/linux-$arch/pixelrow_${VERSION}_$arch.deb" "release/pixelrow-$VERSION-linux-$arch.deb"
-            cp "build/linux-$arch/pixelrow-$VERSION-1.$machine.rpm" "release/pixelrow-$VERSION-linux-$arch.rpm"
+            # mygo names a package with the version as its format writes it, 0.2.0~rc1 for 0.2.0-rc1, so each is taken by its ending.
+            cp build/linux-$arch/*.deb "release/pixelrow-$VERSION-linux-$arch.deb"
+            cp build/linux-$arch/*.rpm "release/pixelrow-$VERSION-linux-$arch.rpm"
             cp "build/linux-$arch/pixelrow-$VERSION-linux-$arch.tar.gz" release/
           done
           # For a user to check that what was downloaded is what was built, as nothing else vouches for an app that is not notarized.

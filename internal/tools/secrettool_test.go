@@ -62,15 +62,15 @@ func TestKeyring(t *testing.T) {
 				service:   "PixelRow (/d/connections.toml)",
 				answers:   map[string]answer{"lookup": {stdout: "p"}},
 				want:      "p",
-				wantCalls: [][]string{{"lookup", "service", "PixelRow (/d/connections.toml)", "account", "c/password"}},
+				wantCalls: [][]string{{"lookup", "--", "service", "PixelRow (/d/connections.toml)", "account", "c/password"}},
 			},
 			{
 				name:    "reads nothing for a connection the keyring does not hold",
 				answers: map[string]answer{"lookup": {exit: 1}},
 				want:    "",
 				wantCalls: [][]string{
-					{"lookup", "service", "PixelRow", "account", "c/password"},
-					{"search", "service", "PixelRow", "account", "c/password"},
+					{"lookup", "--", "service", "PixelRow", "account", "c/password"},
+					{"search", "--", "service", "PixelRow", "account", "c/password"},
 				},
 			},
 			{
@@ -130,13 +130,13 @@ func TestKeyring(t *testing.T) {
 				value: "hunter2\nline",
 				wantCalls: []call{{
 					stdin: "hunter2\nline",
-					args:  []string{"store", "--label", "PixelRow: c/password", "service", "PixelRow", "account", "c/password"},
+					args:  []string{"store", "--label", "PixelRow: c/password", "--", "service", "PixelRow", "account", "c/password"},
 				}},
 			},
 			{
 				name:      "removes a secret that is saved empty",
 				value:     "",
-				wantCalls: []call{{args: []string{"clear", "service", "PixelRow", "account", "c/password"}}},
+				wantCalls: []call{{args: []string{"clear", "--", "service", "PixelRow", "account", "c/password"}}},
 			},
 			{
 				name:    "refuses to save to a locked keyring",
@@ -171,9 +171,9 @@ func TestKeyring(t *testing.T) {
 			{
 				name: "removes every secret of a deleted connection",
 				wantCalls: [][]string{
-					{"clear", "service", "PixelRow", "account", "c/password"},
-					{"clear", "service", "PixelRow", "account", "c/ssh-passphrase"},
-					{"clear", "service", "PixelRow", "account", "c/ssh-password"},
+					{"clear", "--", "service", "PixelRow", "account", "c/password"},
+					{"clear", "--", "service", "PixelRow", "account", "c/ssh-passphrase"},
+					{"clear", "--", "service", "PixelRow", "account", "c/ssh-password"},
 				},
 			},
 			{
@@ -198,6 +198,28 @@ func TestKeyring(t *testing.T) {
 					}
 				}
 			})
+		}
+	})
+
+	t.Run("keeps a connection whose name starts with a dash from being read as an option of secret-tool", func(t *testing.T) {
+		var calls []call
+		store := secretTool{service: "PixelRow", run: fakeSecretTool(nil, &calls)}
+		if _, err := store.Get(context.Background(), "-prod", "password"); err != nil {
+			t.Fatal(err)
+		}
+		want := [][]string{{"lookup", "--", "service", "PixelRow", "account", "-prod/password"}}
+		if args := argsOf(calls); !reflect.DeepEqual(args, want) {
+			t.Errorf("got the runs %q want %q", args, want)
+		}
+	})
+
+	t.Run("looks for secret-tool in no folder under the working directory when there is no home", func(t *testing.T) {
+		t.Setenv("HOME", "")
+		t.Setenv("USER", "")
+		for _, dir := range secretToolDirs() {
+			if !filepath.IsAbs(dir) || strings.Contains(dir, "//") {
+				t.Errorf("got the folder %q want only whole paths", dir)
+			}
 		}
 	})
 

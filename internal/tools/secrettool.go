@@ -20,6 +20,7 @@ type toolRun func(ctx context.Context, stdin string, args ...string) (stdout, st
 
 // secretTool keeps secrets in the Secret Service of the desktop, such as GNOME Keyring or KWallet, through secret-tool of libsecret.
 // Each secret is an item with the attributes service and account, where the account is conn/key.
+// The attributes come after "--", so that a connection named "-prod" is not read as an option.
 type secretTool struct {
 	service string
 	run     toolRun
@@ -28,7 +29,7 @@ type secretTool struct {
 func (s secretTool) Get(ctx context.Context, conn, key string) (string, error) {
 	account := conn + "/" + key
 	// On success stdout is the secret, so it is returned and never put in an error.
-	stdout, stderr, exit, err := s.run(ctx, "", "lookup", "service", s.service, "account", account)
+	stdout, stderr, exit, err := s.run(ctx, "", "lookup", "--", "service", s.service, "account", account)
 	if err == nil && exit == 0 {
 		return stdout, nil
 	}
@@ -41,7 +42,7 @@ func (s secretTool) Set(ctx context.Context, conn, key, value string) error {
 		return s.clear(ctx, account)
 	}
 	// The value goes through stdin, as the arguments of a program can be listed by any user of the machine.
-	_, stderr, exit, err := s.run(ctx, value, "store", "--label", s.service+": "+account, "service", s.service, "account", account)
+	_, stderr, exit, err := s.run(ctx, value, "store", "--label", s.service+": "+account, "--", "service", s.service, "account", account)
 	if err != nil {
 		return fmt.Errorf("keyring: %w", err)
 	}
@@ -61,7 +62,7 @@ func (s secretTool) Delete(ctx context.Context, conn string) error {
 }
 
 func (s secretTool) clear(ctx context.Context, account string) error {
-	_, stderr, exit, err := s.run(ctx, "", "clear", "service", s.service, "account", account)
+	_, stderr, exit, err := s.run(ctx, "", "clear", "--", "service", s.service, "account", account)
 	if err == nil && exit == 0 {
 		return nil
 	}
@@ -78,7 +79,7 @@ func (s secretTool) failed(ctx context.Context, action, account, stderr string, 
 		return secretToolError(action, account, stderr, exit)
 	}
 	// What search prints holds the secret when the keyring is unlocked, so it is only measured.
-	found, stderr, exit, err := s.run(ctx, "", "search", "service", s.service, "account", account)
+	found, stderr, exit, err := s.run(ctx, "", "search", "--", "service", s.service, "account", account)
 	if err != nil {
 		return fmt.Errorf("keyring: %w", err)
 	}
@@ -102,12 +103,15 @@ func secretToolError(action, account, stderr string, exit int) error {
 // secretToolDirs are where a system installs secret-tool.
 // PATH is not among them, so that no other program of that name is handed the secrets.
 func secretToolDirs() []string {
-	home, _ := os.UserHomeDir()
-	return []string{
-		"/usr/bin", "/bin", "/usr/local/bin",
-		"/run/current-system/sw/bin", "/etc/profiles/per-user/" + os.Getenv("USER") + "/bin",
-		filepath.Join(home, ".nix-profile", "bin"),
+	dirs := []string{"/usr/bin", "/bin", "/usr/local/bin", "/run/current-system/sw/bin"}
+	// Without a user or a home these would name a folder that is not theirs, or one under the working directory.
+	if user := os.Getenv("USER"); user != "" {
+		dirs = append(dirs, "/etc/profiles/per-user/"+user+"/bin")
 	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		dirs = append(dirs, filepath.Join(home, ".nix-profile", "bin"))
+	}
+	return dirs
 }
 
 func secretToolPath(dirs []string) (string, error) {
