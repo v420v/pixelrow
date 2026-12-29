@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<dict>
+		<key>ID</key>
+		<string>0F1E2D3C-0000-4000-8000-000000000001</string>
+		<key>ConnectionName</key>
+		<string>本番 shop</string>
+		<key>Driver</key>
+		<string>PostgreSQL</string>
+		<key>DatabaseHost</key>
+		<string>db.example.com</string>
+		<key>DatabasePort</key>
+		<string>5433</string>
+		<key>DatabaseUser</key>
+		<string>shop</string>
+		<key>DatabaseName</key>
+		<string>shop_production</string>
+		<key>isOverSSH</key>
+		<true/>
+		<key>ServerAddress</key>
+		<string>bastion.example.com</string>
+		<key>ServerPort</key>
+		<string>2222</string>
+		<key>ServerUser</key>
+		<string>deploy</string>
+		<key>isUsePrivateKey</key>
+		<true/>
+		<key>ServerPrivateKeyName</key>
+		<string>~/.ssh/id_ed25519</string>
+		<key>statusColor</key>
+		<real>0.5</real>
+		<key>tLSMode</key>
+		<integer>1</integer>
+	</dict>
+</array>
+</plist>

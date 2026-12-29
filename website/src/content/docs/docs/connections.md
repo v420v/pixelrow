@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
+description: Add, edit, import and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -17,6 +17,30 @@ Click **+** (**New Connection**) above the sidebar. The form has these fields:
 **Test** connects with what the form holds and says whether it worked. **Save** never connects: the app connects only when you open the connection.
 
 Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click the trash button (**Remove**) beside it to remove it on save. Click it again to keep it after all. Deleting asks you to confirm.
+
+### Import connections from another app
+
+PixelRow reads the connections that DBeaver, Sequel Ace and TablePlus have saved on this computer.
+
+1. Click **Import Connections** above the sidebar.
+2. Click the app to import from. The dialog shows only the apps that have saved connections on this computer.
+3. Uncheck the connections you don't want.
+4. Click the button that says how many connections it imports: **Import 2 connections**.
+
+PixelRow saves the checked connections as if you had made them with **+**, in the current space. Importing never connects to a database.
+
+| App | What PixelRow imports | Passwords |
+| --- | --- | --- |
+| DBeaver | Host, port, user, database, SQLite file, SSH tunnel and the read-only setting, from every project of the default workspace | Imported, unless DBeaver encrypts them with a master password |
+| Sequel Ace | Host, port, user, database and SSH tunnel, as MySQL connections | Not imported |
+| TablePlus | Host, port, user, database, SQLite file and SSH tunnel | Not imported |
+
+- Sequel Ace and TablePlus keep passwords in the macOS keychain, which PixelRow doesn't read. A connection listed with **No password** is imported without one. To add it, right-click the connection and choose **Edit…**.
+- A connection to a database PixelRow has no driver for, such as Oracle or SQL Server, is listed but can't be checked.
+- A connection that the other app reaches through an SSH tunnel is listed but can't be checked when the app's file doesn't name the SSH server.
+- If a connection's name is already taken, PixelRow adds a number to it: `shop (2)`.
+- Colors, folders and TLS settings aren't imported.
+- An SSH key that TablePlus keeps in its own folder isn't imported. Choose the key again in **Edit…**.
 
 ### Where they are saved
 
@@ -56,6 +80,7 @@ To stop keeping a password of `config.toml` in plain text, delete that connectio
 | Button | What it does |
 | --- | --- |
 | **+** (**New Connection**) | Opens the form of a new connection |
+| **Import Connections** | Opens the dialog that imports connections from another app |
 | **Close Tabs** (the broom) | Closes the tabs of the current space, except pinned tabs |
 | **Open Config File** | Opens the config file in your system's default editor |
 | **Reload** | Reads the config file again |

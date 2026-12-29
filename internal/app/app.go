@@ -12,6 +12,7 @@ import (
 
 	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/migrate"
 	"github.com/v420v/pixelrow/internal/tools"
 	"github.com/v420v/pixelrow/locales"
 )
@@ -26,6 +27,7 @@ type App struct {
 	connections  *connections
 	dumper       *dumper
 	editor       *connEditor
+	importer     *importer
 	fileRunner   *fileRunner
 	jobs         *jobs
 	sidebarWidth float32
@@ -113,6 +115,10 @@ type Options struct {
 	SaveFile func(name string) (string, error)
 	// ChooseFile asks for a file to open, and returns "" when the user cancels.
 	ChooseFile func() (string, error)
+	// ImportHome is the user's home folder, where the connections other database clients saved are looked for, and "" offers no import.
+	ImportHome string
+	// ImportApps are the folders of applications the icons of those clients are read from.
+	ImportApps []string
 	// SetLanguage, if not nil, makes the app show the language tag, one of its catalogs', or the system's for "", as App.SetLocale does.
 	SetLanguage func(tag string)
 	// SetTheme, if not nil, makes the app light for "light", dark for "dark", and as the system is for "".
@@ -151,6 +157,10 @@ func New(o Options) *App {
 	a.jobs = &jobs{update: o.Update}
 	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
+	a.importer = &importer{editor: a.editor, home: o.ImportHome, apps: o.ImportApps, sources: migrate.Sources()}
+	if o.ImportHome != "" {
+		a.connections.onImport = a.importer.ask
+	}
 	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run}
 	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onDump = a.dumper.ask
@@ -256,6 +266,7 @@ func (a *App) View(c *ui.Context) {
 	a.dumper.dialog(c)
 	a.fileRunner.dialog(c)
 	a.editor.dialog(c)
+	a.importer.dialog(c)
 }
 
 // sidebarGlide is how long the sidebar takes to slide in and out, as areaGlide is for the areas.

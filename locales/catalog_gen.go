@@ -864,18 +864,20 @@ func (msgs Messages) ConnSecretsLeft(name string, error string) string {
 	return Catalog.Format(msgs.locale, "connSecretsLeft", map[string]any{"name": name, "error": error})
 }
 
-// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or add a [connections.<name>] table to the config file…"
+// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or the button beside it (Import Connections) to bring …"
 // in the language the app shows.
 //
 // In place of the tree, while neither file has a connection. New Connection
-// is the name of the + button above the tree.
+// is the name of the + button above the tree, and Import Connections that
+// of the button beside it.
 func SidebarNoConnections() string { return In(i18n.Locale()).SidebarNoConnections() }
 
-// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or add a [connections.<name>] table to the config file…"
+// SidebarNoConnections says "No connections yet. Click + (New Connection) above to add one, or the button beside it (Import Connections) to bring …"
 // in the language of msgs.
 //
 // In place of the tree, while neither file has a connection. New Connection
-// is the name of the + button above the tree.
+// is the name of the + button above the tree, and Import Connections that
+// of the button beside it.
 func (msgs Messages) SidebarNoConnections() string {
 	return Catalog.Format(msgs.locale, "sidebarNoConnections", nil)
 }
@@ -3482,4 +3484,264 @@ func HistoryEmpty() string { return In(i18n.Locale()).HistoryEmpty() }
 // In place of the history, while it has nothing.
 func (msgs Messages) HistoryEmpty() string {
 	return Catalog.Format(msgs.locale, "historyEmpty", nil)
+}
+
+// SidebarImport says "Import Connections"
+// in the language the app shows.
+//
+// The button above the tree, beside New Connection, that opens the dialog
+// to bring connections over from another database client.
+func SidebarImport() string { return In(i18n.Locale()).SidebarImport() }
+
+// SidebarImport says "Import Connections"
+// in the language of msgs.
+//
+// The button above the tree, beside New Connection, that opens the dialog
+// to bring connections over from another database client.
+func (msgs Messages) SidebarImport() string {
+	return Catalog.Format(msgs.locale, "sidebarImport", nil)
+}
+
+// SidebarImportTip says "Import the connections another database client has saved"
+// in the language the app shows.
+//
+// The tooltip of the button that opens the dialog to import connections.
+func SidebarImportTip() string { return In(i18n.Locale()).SidebarImportTip() }
+
+// SidebarImportTip says "Import the connections another database client has saved"
+// in the language of msgs.
+//
+// The tooltip of the button that opens the dialog to import connections.
+func (msgs Messages) SidebarImportTip() string {
+	return Catalog.Format(msgs.locale, "sidebarImportTip", nil)
+}
+
+// ImportChoose says "Where do you want to import from?"
+// in the language the app shows.
+//
+// The title of the dialog to import connections, above the apps, each shown
+// as its icon and its name. The user clicks one.
+func ImportChoose() string { return In(i18n.Locale()).ImportChoose() }
+
+// ImportChoose says "Where do you want to import from?"
+// in the language of msgs.
+//
+// The title of the dialog to import connections, above the apps, each shown
+// as its icon and its name. The user clicks one.
+func (msgs Messages) ImportChoose() string {
+	return Catalog.Format(msgs.locale, "importChoose", nil)
+}
+
+// ImportReading says "Looking for connections…"
+// in the language the app shows.
+//
+// In the dialog to import connections, beside a spinner, while the files of
+// the other apps are read.
+func ImportReading() string { return In(i18n.Locale()).ImportReading() }
+
+// ImportReading says "Looking for connections…"
+// in the language of msgs.
+//
+// In the dialog to import connections, beside a spinner, while the files of
+// the other apps are read.
+func (msgs Messages) ImportReading() string {
+	return Catalog.Format(msgs.locale, "importReading", nil)
+}
+
+// ImportCount says "{count, plural, =0 {No connections} one {# connection} other {# connections}}"
+// in the language the app shows.
+//
+// Under the name of an app in the dialog to import connections: how many
+// connections it has saved.
+func ImportCount(count int) string { return In(i18n.Locale()).ImportCount(count) }
+
+// ImportCount says "{count, plural, =0 {No connections} one {# connection} other {# connections}}"
+// in the language of msgs.
+//
+// Under the name of an app in the dialog to import connections: how many
+// connections it has saved.
+func (msgs Messages) ImportCount(count int) string {
+	return Catalog.Format(msgs.locale, "importCount", map[string]any{"count": count})
+}
+
+// ImportReadFailed says "PixelRow can't read the connections of {app}: {error}"
+// in the language the app shows.
+//
+// Under the apps in the dialog to import connections. The error is in
+// English.
+func ImportReadFailed(app string, error string) string {
+	return In(i18n.Locale()).ImportReadFailed(app, error)
+}
+
+// ImportReadFailed says "PixelRow can't read the connections of {app}: {error}"
+// in the language of msgs.
+//
+// Under the apps in the dialog to import connections. The error is in
+// English.
+func (msgs Messages) ImportReadFailed(app string, error string) string {
+	return Catalog.Format(msgs.locale, "importReadFailed", map[string]any{"app": app, "error": error})
+}
+
+// ImportFromTitle says "Import from {app}"
+// in the language the app shows.
+//
+// The title of the dialog to import connections, once the user clicked an
+// app and its connections show.
+func ImportFromTitle(app string) string { return In(i18n.Locale()).ImportFromTitle(app) }
+
+// ImportFromTitle says "Import from {app}"
+// in the language of msgs.
+//
+// The title of the dialog to import connections, once the user clicked an
+// app and its connections show.
+func (msgs Messages) ImportFromTitle(app string) string {
+	return Catalog.Format(msgs.locale, "importFromTitle", map[string]any{"app": app})
+}
+
+// ImportUnsupported says "PixelRow doesn't connect to {database}."
+// in the language the app shows.
+//
+// Under a connection in the list of an app's connections, which cannot be
+// checked. The database is named as the other app names it, such as oracle
+// or MicrosoftSQLServer.
+func ImportUnsupported(database string) string { return In(i18n.Locale()).ImportUnsupported(database) }
+
+// ImportUnsupported says "PixelRow doesn't connect to {database}."
+// in the language of msgs.
+//
+// Under a connection in the list of an app's connections, which cannot be
+// checked. The database is named as the other app names it, such as oracle
+// or MicrosoftSQLServer.
+func (msgs Messages) ImportUnsupported(database string) string {
+	return Catalog.Format(msgs.locale, "importUnsupported", map[string]any{"database": database})
+}
+
+// ImportNoPassword says "No password"
+// in the language the app shows.
+//
+// Beside a connection in the list of an app's connections, when the app's
+// files do not give its password.
+func ImportNoPassword() string { return In(i18n.Locale()).ImportNoPassword() }
+
+// ImportNoPassword says "No password"
+// in the language of msgs.
+//
+// Beside a connection in the list of an app's connections, when the app's
+// files do not give its password.
+func (msgs Messages) ImportNoPassword() string {
+	return Catalog.Format(msgs.locale, "importNoPassword", nil)
+}
+
+// ImportBack says "Back"
+// in the language the app shows.
+//
+// The button of the list of an app's connections that goes back to the
+// apps.
+func ImportBack() string { return In(i18n.Locale()).ImportBack() }
+
+// ImportBack says "Back"
+// in the language of msgs.
+//
+// The button of the list of an app's connections that goes back to the
+// apps.
+func (msgs Messages) ImportBack() string {
+	return Catalog.Format(msgs.locale, "importBack", nil)
+}
+
+// ImportConfirm says "{count, plural, =0 {Import} one {Import # connection} other {Import # connections}}"
+// in the language the app shows.
+//
+// The button that saves the checked connections of the app, with how many
+// are checked.
+func ImportConfirm(count int) string { return In(i18n.Locale()).ImportConfirm(count) }
+
+// ImportConfirm says "{count, plural, =0 {Import} one {Import # connection} other {Import # connections}}"
+// in the language of msgs.
+//
+// The button that saves the checked connections of the app, with how many
+// are checked.
+func (msgs Messages) ImportConfirm(count int) string {
+	return Catalog.Format(msgs.locale, "importConfirm", map[string]any{"count": count})
+}
+
+// ImportDone says "{count, plural, one {Imported # connection.} other {Imported # connections.}}"
+// in the language the app shows.
+//
+// At the foot of the sidebar, after connections were imported from another
+// app.
+func ImportDone(count int) string { return In(i18n.Locale()).ImportDone(count) }
+
+// ImportDone says "{count, plural, one {Imported # connection.} other {Imported # connections.}}"
+// in the language of msgs.
+//
+// At the foot of the sidebar, after connections were imported from another
+// app.
+func (msgs Messages) ImportDone(count int) string {
+	return Catalog.Format(msgs.locale, "importDone", map[string]any{"count": count})
+}
+
+// ImportPasswordsMissing says "{count, plural, one {# has no password: right-click it and choose Edit… to add one.} other {# have no password: rig…"
+// in the language the app shows.
+//
+// After importDone, in the same line, when the other app's files did not
+// give the password of some connections. Edit… is sidebarEditConnection.
+func ImportPasswordsMissing(count int) string { return In(i18n.Locale()).ImportPasswordsMissing(count) }
+
+// ImportPasswordsMissing says "{count, plural, one {# has no password: right-click it and choose Edit… to add one.} other {# have no password: rig…"
+// in the language of msgs.
+//
+// After importDone, in the same line, when the other app's files did not
+// give the password of some connections. Edit… is sidebarEditConnection.
+func (msgs Messages) ImportPasswordsMissing(count int) string {
+	return Catalog.Format(msgs.locale, "importPasswordsMissing", map[string]any{"count": count})
+}
+
+// ImportNoTunnel says "This connection goes through an SSH tunnel whose server the app's file doesn't give."
+// in the language the app shows.
+//
+// Under a connection in the list of an app's connections, which cannot be
+// checked: the other app reaches it through an SSH tunnel, but the file
+// PixelRow reads does not say through which server.
+func ImportNoTunnel() string { return In(i18n.Locale()).ImportNoTunnel() }
+
+// ImportNoTunnel says "This connection goes through an SSH tunnel whose server the app's file doesn't give."
+// in the language of msgs.
+//
+// Under a connection in the list of an app's connections, which cannot be
+// checked: the other app reaches it through an SSH tunnel, but the file
+// PixelRow reads does not say through which server.
+func (msgs Messages) ImportNoTunnel() string {
+	return Catalog.Format(msgs.locale, "importNoTunnel", nil)
+}
+
+// ImportHint says "PixelRow reads the app's saved connections and connects to nothing."
+// in the language the app shows.
+//
+// Under importChoose: what clicking an app does, and that nothing is
+// connected to.
+func ImportHint() string { return In(i18n.Locale()).ImportHint() }
+
+// ImportHint says "PixelRow reads the app's saved connections and connects to nothing."
+// in the language of msgs.
+//
+// Under importChoose: what clicking an app does, and that nothing is
+// connected to.
+func (msgs Messages) ImportHint() string {
+	return Catalog.Format(msgs.locale, "importHint", nil)
+}
+
+// ImportNothing says "No app on this computer has connections to import. PixelRow imports from DBeaver, Sequel Ace and TablePlus."
+// in the language the app shows.
+//
+// In the dialog to import connections, in place of the apps, when none of
+// the apps PixelRow reads has a saved connection on this computer.
+func ImportNothing() string { return In(i18n.Locale()).ImportNothing() }
+
+// ImportNothing says "No app on this computer has connections to import. PixelRow imports from DBeaver, Sequel Ace and TablePlus."
+// in the language of msgs.
+//
+// In the dialog to import connections, in place of the apps, when none of
+// the apps PixelRow reads has a saved connection on this computer.
+func (msgs Messages) ImportNothing() string {
+	return Catalog.Format(msgs.locale, "importNothing", nil)
 }

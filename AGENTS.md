@@ -54,6 +54,7 @@ internal/app      every screen, and the state behind them
 internal/config   reads and checks the config file, and reads and writes connections.toml
 internal/driver   the interface a database is used through, with postgres/ (CockroachDB too), mysql/ (MariaDB and TiDB too), sqlite/ and redis/ implementing it, and sqltext/ reading the text of a query for those that speak SQL
 internal/tools    the programs the app runs: pg_dump, mysqldump, psql, mysql, sqlite3 and ssh, and the credential stores (security on macOS, advapi32 on Windows, secret-tool on Linux)
+internal/migrate  reads the connections other database clients saved (DBeaver, Sequel Ace, TablePlus), for the screens to import
 internal/rules    the rules of this file that a program can check, as tests of the repository itself
 locales           what the screens say, a JSON catalog per language, and the Go functions generated from them
 ```

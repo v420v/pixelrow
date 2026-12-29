@@ -119,6 +119,14 @@ func TestArchitecture(t *testing.T) {
 				allowed: func(pkg string, local bool) bool { return !local },
 				fix:     "internal/tools takes what it needs as arguments: pass the values in from internal/app",
 			},
+			{
+				name: "the connections of other apps are read without the screens, the drivers or the tools",
+				in:   []string{"internal/migrate/"},
+				allowed: func(pkg string, local bool) bool {
+					return !local || pkg == "internal/config"
+				},
+				fix: "internal/migrate only reads the files of other apps into config.Connection: move what shows or saves them to internal/app",
+			},
 			// This refuses the import of os/exec and nothing else, so os.StartProcess and syscall.ForkExec pass.
 			{
 				name:    "only the tools run a program",
