@@ -100,8 +100,7 @@ func secretToolError(action, account, stderr string, exit int) error {
 	return fmt.Errorf("keyring: could not %s %q, unlock your keyring, or start one such as GNOME Keyring or KWallet: %s", action, account, why)
 }
 
-// secretToolDirs are where a system installs secret-tool.
-// PATH is not among them, so that no other program of that name is handed the secrets.
+// The folders a system installs secret-tool in come before those of PATH, so that no other program of that name on PATH is handed the secrets in its place.
 func secretToolDirs() []string {
 	dirs := []string{"/usr/bin", "/bin", "/usr/local/bin", "/run/current-system/sw/bin"}
 	// Without a user or a home these would name a folder that is not theirs, or one under the working directory.
@@ -110,6 +109,12 @@ func secretToolDirs() []string {
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		dirs = append(dirs, filepath.Join(home, ".nix-profile", "bin"))
+	}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		// An empty or relative entry names a folder under the working directory.
+		if filepath.IsAbs(dir) {
+			dirs = append(dirs, dir)
+		}
 	}
 	return dirs
 }

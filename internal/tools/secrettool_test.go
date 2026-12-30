@@ -213,9 +213,10 @@ func TestKeyring(t *testing.T) {
 		}
 	})
 
-	t.Run("looks for secret-tool in no folder under the working directory when there is no home", func(t *testing.T) {
+	t.Run("looks for secret-tool in no folder under the working directory", func(t *testing.T) {
 		t.Setenv("HOME", "")
 		t.Setenv("USER", "")
+		t.Setenv("PATH", strings.Join([]string{"", ".", "bin"}, string(os.PathListSeparator)))
 		for _, dir := range secretToolDirs() {
 			if !filepath.IsAbs(dir) || strings.Contains(dir, "//") {
 				t.Errorf("got the folder %q want only whole paths", dir)
@@ -232,16 +233,25 @@ func TestKeyring(t *testing.T) {
 		}
 	})
 
-	t.Run("looks for secret-tool in the folders of the system and not on PATH", func(t *testing.T) {
-		empty, system, onPath := t.TempDir(), t.TempDir(), t.TempDir()
-		for _, dir := range []string{system, onPath} {
+	t.Run("looks for secret-tool on PATH after the folders of the system", func(t *testing.T) {
+		t.Setenv("PATH", "")
+		system := secretToolDirs()
+		first, second := t.TempDir(), t.TempDir()
+		t.Setenv("PATH", first+string(os.PathListSeparator)+second)
+		if got, want := secretToolDirs(), append(system, first, second); !slices.Equal(got, want) {
+			t.Errorf("got the folders %q want %q", got, want)
+		}
+	})
+
+	t.Run("uses the secret-tool of the first folder that has one", func(t *testing.T) {
+		empty, first, second := t.TempDir(), t.TempDir(), t.TempDir()
+		for _, dir := range []string{first, second} {
 			if err := os.WriteFile(filepath.Join(dir, "secret-tool"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
-		t.Setenv("PATH", onPath)
-		got, err := secretToolPath([]string{empty, system})
-		if want := filepath.Join(system, "secret-tool"); err != nil || got != want {
+		got, err := secretToolPath([]string{empty, first, second})
+		if want := filepath.Join(first, "secret-tool"); err != nil || got != want {
 			t.Errorf("got %q, %v want %q", got, err, want)
 		}
 		if _, err := secretToolPath([]string{empty}); !errors.Is(err, errNoSecretTool) {

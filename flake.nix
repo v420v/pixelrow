@@ -16,10 +16,10 @@
     in
     {
       # The shell to work on the app in: nix develop, then the commands of the README.
-      # Go alone, which is all the README asks for. On Linux the app also loads GTK when it runs, and runs secret-tool for the keyring, which this does not give yet.
+      # Go is all the README asks for. On Linux the app also runs secret-tool of libsecret for the keyring, and loads GTK, which this does not give yet.
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.go ];
+          packages = [ pkgs.go ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.libsecret ];
         };
       });
 
