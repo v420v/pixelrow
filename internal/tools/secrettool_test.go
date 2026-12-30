@@ -243,6 +243,15 @@ func TestKeyring(t *testing.T) {
 		}
 	})
 
+	t.Run("looks for the secret-tool a package brings before any other", func(t *testing.T) {
+		others := secretToolDirs()
+		bundledSecretToolDir = t.TempDir()
+		t.Cleanup(func() { bundledSecretToolDir = "" })
+		if got, want := secretToolDirs(), append([]string{bundledSecretToolDir}, others...); !slices.Equal(got, want) {
+			t.Errorf("got the folders %q want %q", got, want)
+		}
+	})
+
 	t.Run("uses the secret-tool of the first folder that has one", func(t *testing.T) {
 		empty, first, second := t.TempDir(), t.TempDir(), t.TempDir()
 		for _, dir := range []string{first, second} {

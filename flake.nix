@@ -65,7 +65,13 @@
             vendorHash = "sha256-nNt3XW0w5IEhrxJ6o6cJNty0vb5rG04HAlJsBX+UGhM=";
             proxyVendor = true;
 
-            env.CGO_ENABLED = 0;
+            env = {
+              CGO_ENABLED = 0;
+            }
+            // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+              # Go ignores -X for a name that is not there, so rename the variable here too.
+              MYGO_LDFLAGS = "-X github.com/v420v/pixelrow/internal/tools.bundledSecretToolDir=${lib.makeBinPath [ pkgs.libsecret ]}";
+            };
 
             nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ pkgs.wrapGAppsHook3 ];
             buildInputs = lib.optionals stdenv.hostPlatform.isLinux [

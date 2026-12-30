@@ -11,6 +11,7 @@ import (
 	_ "image/png"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -245,6 +246,48 @@ func calls(file *ast.File) []string {
 		return true
 	})
 	return names
+}
+
+// linked matches a variable that a linker flag sets: "-X github.com/v420v/pixelrow/internal/tools.name=value".
+var linked = regexp.MustCompile(`-X ([^\s=]+)\.(\w+)=`)
+
+func TestFlake(t *testing.T) {
+	t.Run("every variable the flake links a value into is a string of the code", func(t *testing.T) {
+		text, err := os.ReadFile(filepath.Join(root, "flake.nix"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		flags := linked.FindAllStringSubmatch(string(text), -1)
+		if len(flags) == 0 {
+			t.Fatal("flake.nix has no -X flag: the rule checks nothing, so link the folder of secret-tool in again, or delete the rule with the variable")
+		}
+		all := sources(t)
+		for _, flag := range flags {
+			dir, name := strings.TrimPrefix(flag[1], module), flag[2]
+			if !slices.ContainsFunc(all, func(src source) bool { return path.Dir(src.path) == dir && linkable(src.file, name) }) {
+				t.Errorf("flake.nix links a value into %s.%s, and %s has no \"var %s string\" without a value: Go ignores a flag for a variable that is not there, so name it in flake.nix as the code does, or declare it so", flag[1], name, dir, name)
+			}
+		}
+	})
+}
+
+// The linker sets only a string variable, and one whose value is computed loses what was linked in.
+// linkable refuses every variable with a value, also a constant one that the linker could set, as that is simpler to check.
+func linkable(file *ast.File, name string) bool {
+	for _, decl := range file.Decls {
+		vars, ok := decl.(*ast.GenDecl)
+		if !ok || vars.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range vars.Specs {
+			v := spec.(*ast.ValueSpec)
+			kind, ok := v.Type.(*ast.Ident)
+			if ok && kind.Name == "string" && len(v.Values) == 0 && slices.ContainsFunc(v.Names, func(id *ast.Ident) bool { return id.Name == name }) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // catalog skips the keys that start with "@", which hold descriptions for translators and not messages.
