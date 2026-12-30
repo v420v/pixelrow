@@ -796,3 +796,25 @@ func TestCreatingTheConfigFile(t *testing.T) {
 		})
 	}
 }
+
+func TestConnectionsMadeInTheApp(t *testing.T) {
+	tests := []struct {
+		name string
+		conn Connection
+		want string
+	}{
+		{
+			name: "refuses a port of the SSH server that the file would not be read with again",
+			conn: Connection{Name: "a", Host: "h", SSH: SSH{Host: "bastion", Port: 70000}},
+			want: `connection "a" has an invalid ssh port 70000`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Check(tt.conn, t.TempDir())
+			if err == nil || err.Error() != tt.want {
+				t.Errorf("got %v want %q", err, tt.want)
+			}
+		})
+	}
+}

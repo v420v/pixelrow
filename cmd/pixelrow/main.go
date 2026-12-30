@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -67,12 +68,16 @@ func main() {
 			"redis":  redis.Driver{},
 			"sqlite": sqlite.Driver{},
 		}
+		// Without a home folder there is nowhere to look for the connections of other apps, and the app offers no import.
+		home, _ := os.UserHomeDir()
 		a := app.New(app.Options{
 			Drivers:    drivers,
 			ConfigPath: path,
 			DataPath:   data,
 			TabsPath:   tabs,
 			Secrets:    secrets,
+			ImportHome: home,
+			ImportApps: []string{"/Applications", filepath.Join(home, "Applications")},
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,
 			Askpass:    executable,

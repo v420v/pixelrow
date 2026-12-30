@@ -420,6 +420,9 @@ func Check(conn Connection, dir string) (Connection, error) {
 	if conn.Port < 0 || conn.Port > 65535 {
 		return Connection{}, fmt.Errorf("connection %q has an invalid port %d", conn.Name, conn.Port)
 	}
+	if conn.SSH.Port < 0 || conn.SSH.Port > 65535 {
+		return Connection{}, fmt.Errorf("connection %q has an invalid ssh port %d", conn.Name, conn.SSH.Port)
+	}
 	if conn.Color != "" && !hexColor.MatchString(conn.Color) {
 		return Connection{}, fmt.Errorf("connection %q has an invalid color %q: write it as #rgb or #rrggbb", conn.Name, conn.Color)
 	}

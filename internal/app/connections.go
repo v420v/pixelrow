@@ -50,6 +50,8 @@ type connections struct {
 	onAdd    func(space string)
 	onEdit   func(conn string)
 	onDelete func(conn string)
+	// onImport opens the dialog that takes over the connections of another database client, and nil offers none.
+	onImport func()
 	footer   func(c *ui.Context)
 	// scrolls holds where the tree of each space is scrolled to, by its name.
 	// It is kept here and not by the tree, which is built anew as the sidebar hides and shows.
@@ -318,6 +320,9 @@ func (s *connections) view(c *ui.Context) {
 			iconButton(c, iconReload, locales.SidebarReload()).Tooltip(locales.SidebarReloadTip()).OnClick(s.reloadAsked)
 			// Without a file to save to, a new connection would fail on Save.
 			if s.dataPath != "" {
+				if s.onImport != nil {
+					iconButton(c, iconImport, locales.SidebarImport()).Tooltip(locales.SidebarImportTip()).OnClick(s.onImport)
+				}
 				iconButton(c, iconPlus, locales.SidebarAddConnection()).Tooltip(locales.SidebarAddConnectionTip()).OnClick(func() { s.onAdd(s.space()) })
 			}
 		})
