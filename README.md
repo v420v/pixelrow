@@ -85,32 +85,35 @@ database = "postgres"
 
 ## Benchmarks
 
-How PixelRow and three other database clients start, measured on a MacBook with an Apple M1 and 8 GB of memory, on macOS 26.3, on 2026-12-31.
+Measured on an M1 MacBook (8 GB, macOS 26.3) on 2026-12-31. Lower is better.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks-dark.svg"><img src="docs/benchmarks.svg" alt="Bars for each app's time to window, CPU time to start and memory when idle. PixelRow has the shortest bar in all three, and DBeaver the longest" width="900"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks-dark.svg"><img src="docs/benchmarks.svg" alt="Bar charts of time to window, CPU time to start and idle memory for the four apps. PixelRow is lowest in all three" width="900"></picture>
 </p>
 
-| App | Version | App size | Time to window | CPU time to start | Peak memory | Memory when idle |
+### Startup
+
+| App | Version | App size | Time to window | CPU time | Peak memory | Idle memory |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | PixelRow | 0.2.0 | 22 MB | 214 ms | 0.18 s | 69 MB | 46 MB |
 | DBeaver | 26.3.0 | 204 MB | 3,210 ms | 10.04 s | 455 MB | 347 MB |
 | Sequel Ace | 6.1.0 | 25 MB | 1,105 ms | 1.07 s | 96 MB | 94 MB |
 | TablePlus | 27.6.2 | 479 MB | 716 ms | 0.84 s | 60 MB | 59 MB |
 
-- **App size** is the size of the app in the Applications folder.
-- **Time to window** is the time from starting the app to its main window showing. A splash screen doesn't count.
-- **CPU time to start** is the processor time the app used from its start until 10 seconds after the window shows.
-- **Peak memory** is the most the app held at once in that time.
-- **Memory when idle** is what the app and the processes it started hold 10 seconds after the window shows, with no connection open, counted as Activity Monitor counts it.
+Median of five starts, with no connection open.
 
-Each app was started six times. The first start, which reads the app from the disk, is left out, and the numbers are the medians of the other five. The benchmark opens no connection and runs no query, so it says nothing about how fast an app reads a table.
+### A query on 200,000 rows
 
-To measure on your own Mac, quit the apps and run:
+| App | Rows loaded | Memory | CPU time to scroll |
+| --- | ---: | ---: | ---: |
+| PixelRow | 1,000 | 96 MB | 5.73 s |
+| DBeaver | 200 | 469 MB | 8.70 s |
+| Sequel Ace | 200,000 | 140 MB | 4.87 s |
+| TablePlus | 200,000 | 373 MB | 6.13 s |
 
-```sh
-dev/bench/bench.sh build/darwin-arm64/PixelRow.app /Applications/DBeaver.app "/Applications/Sequel Ace.app" /Applications/TablePlus.app
-```
+Each app ran `SELECT *` on a local MySQL with its default settings, then scrolled the result for 20 seconds. The apps load different numbers of rows, so the memory column doesn't compare the same work.
+
+The scripts are in [dev/bench](dev/bench).
 
 ## Documentation
 
