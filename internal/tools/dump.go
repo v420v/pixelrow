@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -198,19 +199,37 @@ func pgName(name string) string {
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
-// written, if not nil, is kept at the count of bytes written so far, for another goroutine to read.
+// A file whose name ends in .gz is compressed on the way.
+// written, if not nil, is kept at the size of the file so far, for another goroutine to read.
 // A dump that fails or is canceled leaves no file.
 func (t *Dumper) Run(ctx context.Context, program, path string, o DumpOptions, written *atomic.Int64) (int64, error) {
 	if err := o.checkFile(); err != nil {
 		return 0, err
 	}
+	return save(path, written, func(out io.Writer) error { return t.run(ctx, program, out, o) })
+}
+
+// save writes what fill gives to the file at path, and returns the size of the file.
+func save(path string, written *atomic.Int64, fill func(out io.Writer) error) (int64, error) {
 	// The file takes its name only once it is whole, so a dump that failed is never mistaken for one that worked.
 	part := path + ".part"
 	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return 0, err
 	}
-	n, err := t.run(ctx, program, f, o, written)
+	counter := &countingWriter{w: f, n: written}
+	if counter.n == nil {
+		counter.n = new(atomic.Int64)
+	}
+	var out io.WriteCloser = nopCloser{counter}
+	if gzipped(path) {
+		out = gzip.NewWriter(counter)
+	}
+	err = fill(out)
+	// Closing writes what the compression still holds, so the file is not whole before it.
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -220,24 +239,28 @@ func (t *Dumper) Run(ctx context.Context, program, path string, o DumpOptions, w
 	if err != nil {
 		os.Remove(part)
 	}
-	return n, err
+	return counter.n.Load(), err
 }
 
-func (t *Dumper) run(ctx context.Context, program string, out io.Writer, o DumpOptions, written *atomic.Int64) (int64, error) {
+func gzipped(path string) bool {
+	return strings.HasSuffix(strings.ToLower(path), ".gz")
+}
+
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
+
+func (t *Dumper) run(ctx context.Context, program string, out io.Writer, o DumpOptions) error {
 	args, env := t.command(o)
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Env = append(os.Environ(), env...)
-	counter := &countingWriter{w: out, n: written}
-	if counter.n == nil {
-		counter.n = new(atomic.Int64)
-	}
 	var stderr bytes.Buffer
-	cmd.Stdout = counter
+	cmd.Stdout = out
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return counter.n.Load(), ctx.Err()
+		return ctx.Err()
 	}
 	if err != nil {
 		// What the tool printed says why, where the exit status only says that it failed.
@@ -245,11 +268,11 @@ func (t *Dumper) run(ctx context.Context, program string, out io.Writer, o DumpO
 			if t.explain != nil {
 				msg = t.explain(msg)
 			}
-			return counter.n.Load(), errors.New(msg)
+			return errors.New(msg)
 		}
-		return counter.n.Load(), fmt.Errorf("%s: %w", t.Name, err)
+		return fmt.Errorf("%s: %w", t.Name, err)
 	}
-	return counter.n.Load(), nil
+	return nil
 }
 
 type countingWriter struct {

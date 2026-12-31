@@ -426,6 +426,8 @@
   "@dumpContent": {"description": "The label of the choice of what a dump holds."},
   "dumpDrop": "Drop each object before creating it",
   "@dumpDrop": {"description": "An option of a dump."},
+  "dumpGzip": "Compress with gzip",
+  "@dumpGzip": {"description": "An option of a dump: the file is compressed, and its name ends in .gz."},
   "dumpStart": "Dump…",
   "@dumpStart": {"description": "The button of the dialog that asks where to save the dump, and starts it."},
   "dumpTables": "Tables",

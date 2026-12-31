@@ -213,6 +213,7 @@
   "dumpDataOnly": "データのみ",
   "dumpContent": "内容",
   "dumpDrop": "作成前に各オブジェクトを削除する",
+  "dumpGzip": "gzip で圧縮する",
   "dumpStart": "ダンプ…",
   "dumpTables": "テーブル",
   "dumpAll": "すべて",
