@@ -47,9 +47,11 @@ type connections struct {
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
 	onRunFile func(conn, database string)
 	// onAdd opens the form of a new connection in space, and onEdit and onDelete act on a connection made in the app.
-	onAdd    func(space string)
-	onEdit   func(conn string)
-	onDelete func(conn string)
+	// onDuplicate opens the form of a new connection that copies conn, of either file.
+	onAdd       func(space string)
+	onEdit      func(conn string)
+	onDuplicate func(conn string)
+	onDelete    func(conn string)
 	// onImport opens the dialog that takes over the connections of another database client, and nil offers none.
 	onImport func()
 	footer   func(c *ui.Context)
@@ -532,13 +534,19 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 		m.Separator()
 		// The app writes connections.toml alone: config.toml is the user's, comments and all.
 		mine := s.mine[name]
-		edit, remove := m.Item(locales.SidebarEditConnection()).Disabled(!mine), m.Item(locales.SidebarDeleteConnection()).Disabled(!mine)
+		edit := m.Item(locales.SidebarEditConnection()).Disabled(!mine)
+		// Without a file to save to, the copy would fail on Save.
+		duplicate := s.dataPath != "" && m.Item(locales.SidebarDuplicateConnection()).Chosen()
+		remove := m.Item(locales.SidebarDeleteConnection()).Disabled(!mine)
 		if !mine {
 			edit.Tooltip(locales.SidebarEditInConfig(s.path))
 			remove.Tooltip(locales.SidebarEditInConfig(s.path))
 		}
 		if edit.Chosen() {
 			s.onEdit(name)
+		}
+		if duplicate {
+			s.onDuplicate(name)
 		}
 		if remove.Chosen() {
 			s.onDelete(name)

@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit, import and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
+description: Add, edit, duplicate, import and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -17,6 +17,15 @@ Click **+** (**New Connection**) above the sidebar. The form has these fields:
 **Test** connects with what the form holds and says whether it worked. **Save** never connects: the app connects only when you open the connection.
 
 Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click the trash button (**Remove**) beside it to remove it on save. Click it again to keep it after all. Deleting asks you to confirm.
+
+### Duplicate a connection
+
+To make a connection like one you already have, right-click it and choose **Duplicate…**.
+The form of a new connection opens with the same settings, under the same name with a number: `shop (2)`.
+
+- PixelRow copies the password, the SSH passphrase and the SSH password. To save the copy without one, click the trash button (**Remove**) beside its field.
+- Nothing is saved until you click **Save**. Saving never connects.
+- You can duplicate a connection of `config.toml` too. PixelRow saves the copy like any connection made in the app.
 
 ### Import connections from another app
 
@@ -108,7 +117,7 @@ Right-click an item in the tree for more:
 
 | Right-click | Menu items |
 | --- | --- |
-| A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…** |
+| A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 | A function or a procedure | **Open** |
