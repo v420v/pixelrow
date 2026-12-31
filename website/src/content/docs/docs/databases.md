@@ -127,7 +127,7 @@ Some things work differently:
 
 - Keys are changed with commands such as `SET` and `HSET`, not by editing cells.
 - A table of keys has no filter field, and clicking a header sorts only the keys already loaded.
-- Keys are scanned a page at a time, never all at once, since that would block the server. The scan stops at 1,000 keys, and the app tells you that it stopped.
+- Keys are scanned a page at a time, never all at once, since that would block the server. The scan stops at 1,000 keys, or at the number you set as [`max_rows`](../config-file/#results), and the app tells you that it stopped.
 - A diagram of a Redis database is empty, and dumps and SQL files are not available.
 - A password alone is enough if the server has no users set up.
 - A connection to Redis cannot be [read-only](../read-only/#redis-and-tidb).

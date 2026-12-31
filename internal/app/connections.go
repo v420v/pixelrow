@@ -60,6 +60,8 @@ type connections struct {
 	hidden bool
 	// font is the font of the editors, as the config file last gave it. Its zero fields are for the toolkit to fill.
 	font ui.Font
+	// limits are how many rows the panes read, as the config file last gave them. A zero field is for the pane to fill.
+	limits config.Results
 	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
 	onLanguage func(tag string)
 	// language is what onLanguage was last called with, once languageSet.
@@ -685,6 +687,7 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 		s.onTheme(file.Theme)
 	}
 	s.font = editorFont(file.Editor)
+	s.limits = file.Results
 
 	names := map[string]bool{}
 	for _, conf := range mine {

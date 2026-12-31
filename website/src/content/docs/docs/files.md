@@ -11,7 +11,7 @@ Only one dump, SQL file, or export runs at a time. While it runs, it is shown at
 **Export**, below a result, writes its rows to a file, with **Export as CSV…** or **Export as JSON…**.
 
 - For a table, it writes every row that matches the current filter, in the current order, not just the rows already loaded.
-- For a query, it writes the rows the app kept (the first 1,000), and tells you if the query returned more.
+- For a query, it writes the rows the app kept (the first 1,000, or the number you set as [`max_rows`](../config-file/#results)), and tells you if the query returned more.
 
 In CSV, `NULL` is an empty field, and the first line names the columns.
 In JSON, the file is an array with one object per row. Numbers and booleans keep their types, `NULL` becomes `null`, and a JSON column is written as JSON, not as a string.

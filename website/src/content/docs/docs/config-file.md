@@ -120,6 +120,24 @@ size = 15
 A font your system does not have is not an error: the editors stay in the system's monospaced font.
 Tabs that are already open change when the file is reloaded.
 
+## `[results]`
+
+How many rows PixelRow reads:
+
+```toml
+[results]
+max_rows = 5000
+page_rows = 500
+```
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `max_rows` | integer | Rows of a query's result PixelRow keeps, from `100` to `100000`. Defaults to `1000` |
+| `page_rows` | integer | Rows of a table loaded at a time, from `50` to `10000`. Defaults to `100` |
+
+A new value applies after you click **Reload**, to the next query you run and the next rows a table loads. Results that are already showing don't change.
+A larger `max_rows` uses more memory for each result.
+
 ## `[tools]`
 
 Paths to the command-line tools the app runs, for when it cannot find them on its own.

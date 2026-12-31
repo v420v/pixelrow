@@ -11,6 +11,7 @@ The tab is still there on the [next launch](../queries/#tabs-on-the-next-launch)
 ## Data
 
 Rows are loaded 100 at a time, ordered by primary key. The next 100 load when you scroll to the end.
+To load more or fewer at a time, set [`page_rows`](../config-file/#results) in the config file.
 As long as the table may have more rows, the status line shows a count such as **100+ rows**.
 
 **Reload**, or <kbd>⌘</kbd><kbd>Enter</kbd> (<kbd>Ctrl</kbd><kbd>Enter</kbd> on Windows and Linux), reloads the rows from the beginning.

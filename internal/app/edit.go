@@ -465,7 +465,7 @@ func (p *QueryPane) commit() {
 			e.reset()
 			if !closing {
 				// As many rows as were read, left where they are, so that the user is not taken back from where they were.
-				p.loadTable(max(len(r.rows), tablePage), true)
+				p.loadTable(max(len(r.rows), p.pageRows()), true)
 			}
 		})
 	}()
