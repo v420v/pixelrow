@@ -85,7 +85,7 @@ database = "postgres"
 
 ## ドキュメント
 
-TODO
+ドキュメントは [pixelrow.app/docs](https://pixelrow.app/docs/) にあります(英語)。
 
 ## コントリビュート
 

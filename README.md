@@ -85,7 +85,7 @@ database = "postgres"
 
 ## Documentation
 
-TODO
+Read the documentation at [pixelrow.app/docs](https://pixelrow.app/docs/).
 
 ## Contributing
 
