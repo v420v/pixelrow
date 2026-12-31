@@ -16,10 +16,10 @@
     in
     {
       # The shell to work on the app in: nix develop, then the commands of the README.
-      # Go alone, which is all the README asks for. On Linux the app also loads GTK when it runs, and runs secret-tool for the keyring, which this does not give yet.
+      # Go is all the README asks for. On Linux the app also runs secret-tool of libsecret for the keyring, and loads GTK, which this does not give yet.
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.go ];
+          packages = [ pkgs.go ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.libsecret ];
         };
       });
 
@@ -65,7 +65,13 @@
             vendorHash = "sha256-nNt3XW0w5IEhrxJ6o6cJNty0vb5rG04HAlJsBX+UGhM=";
             proxyVendor = true;
 
-            env.CGO_ENABLED = 0;
+            env = {
+              CGO_ENABLED = 0;
+            }
+            // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+              # Go ignores -X for a name that is not there, so rename the variable here too.
+              MYGO_LDFLAGS = "-X github.com/v420v/pixelrow/internal/tools.bundledSecretToolDir=${lib.makeBinPath [ pkgs.libsecret ]}";
+            };
 
             nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ pkgs.wrapGAppsHook3 ];
             buildInputs = lib.optionals stdenv.hostPlatform.isLinux [

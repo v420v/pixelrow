@@ -62,7 +62,7 @@ On macOS, Windows and Linux, a password written by hand into `connections.toml` 
 
 PixelRow reaches the keyring through `secret-tool`, so it works with a keyring that speaks the Secret Service, such as GNOME Keyring. Only GNOME Keyring has been tested.
 
-The `.deb` and `.rpm` packages install `secret-tool`. On another system, install the package `libsecret-tools` on Debian and Ubuntu, or `libsecret` on Fedora and Arch.
+The `.deb` and `.rpm` packages install `secret-tool`, and the Nix package includes its own. On another system, install the package `libsecret-tools` on Debian and Ubuntu, or `libsecret` on Fedora and Arch. The Nix package always uses its own `secret-tool`. Otherwise, PixelRow looks in the system's folders first, then on your `PATH`.
 
 If the keyring is locked, your desktop asks you to unlock it. If you cancel, PixelRow shows an error and changes nothing.
 

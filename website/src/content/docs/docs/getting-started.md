@@ -88,7 +88,7 @@ nix run github:v420v/pixelrow      # build it and open it
 
 On macOS, the app is in `result/Applications/PixelRow.app`. On Linux, run `result/bin/pixelrow`.
 
-On Linux, the package brings GTK 3 but not `secret-tool`. To use the keyring, install `libsecret` in your profile or your system.
+On Linux, the package brings GTK 3, and `secret-tool` to reach your keyring.
 
 > **Note:** On macOS, the build signs the app with the system's `codesign`, so it fails if you turned on the Nix sandbox.
 

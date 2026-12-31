@@ -100,16 +100,29 @@ func secretToolError(action, account, stderr string, exit int) error {
 	return fmt.Errorf("keyring: could not %s %q, unlock your keyring, or start one such as GNOME Keyring or KWallet: %s", action, account, why)
 }
 
-// secretToolDirs are where a system installs secret-tool.
-// PATH is not among them, so that no other program of that name is handed the secrets.
+// bundledSecretToolDir is the folder of the secret-tool a package brings, which flake.nix links in with -X, and "" when it brings none.
+var bundledSecretToolDir string
+
+// The folders a system installs secret-tool in come before those of PATH, so that no other program of that name on PATH is handed the secrets in its place.
 func secretToolDirs() []string {
-	dirs := []string{"/usr/bin", "/bin", "/usr/local/bin", "/run/current-system/sw/bin"}
+	var dirs []string
+	// The secret-tool of the system may not start with the libraries the wrapper of the Nix package puts on LD_LIBRARY_PATH, so the bundled one comes first.
+	if bundledSecretToolDir != "" {
+		dirs = append(dirs, bundledSecretToolDir)
+	}
+	dirs = append(dirs, "/usr/bin", "/bin", "/usr/local/bin", "/run/current-system/sw/bin")
 	// Without a user or a home these would name a folder that is not theirs, or one under the working directory.
 	if user := os.Getenv("USER"); user != "" {
 		dirs = append(dirs, "/etc/profiles/per-user/"+user+"/bin")
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		dirs = append(dirs, filepath.Join(home, ".nix-profile", "bin"))
+	}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		// An empty or relative entry names a folder under the working directory.
+		if filepath.IsAbs(dir) {
+			dirs = append(dirs, dir)
+		}
 	}
 	return dirs
 }
