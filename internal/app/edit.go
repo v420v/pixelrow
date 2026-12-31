@@ -44,7 +44,7 @@ type edits struct {
 	columns []string
 	// key lists the columns of the primary key, which tell a row from the others.
 	key []int
-	// locked marks the columns whose text is not what the database takes back.
+	// locked marks the columns whose text is not what the database takes back, and those it takes no value for.
 	locked []bool
 
 	// cells holds the new values, by row read.
@@ -81,7 +81,8 @@ func newEdits(t *tableRef, info *driver.TableInfo, cols []driver.Column) *edits 
 		}
 		e.columns = append(e.columns, col.Name)
 		// binary values show as hex, which MySQL would store as text. Parse them per driver to edit them.
-		e.locked[i] = cols[i].Kind == driver.KindBinary
+		// A generated column takes no value at all.
+		e.locked[i] = cols[i].Kind == driver.KindBinary || col.Generated
 		if col.PrimaryKey {
 			e.key = append(e.key, i)
 		}
@@ -237,6 +238,49 @@ func (r *result) addRow() {
 	r.endEdit(true)
 	e.inserted = append([][]*driver.Value{make([]*driver.Value, len(e.columns))}, e.inserted...)
 	// The rows chosen are held by their place, which the new row moved.
+	r.chosen.Clear()
+	r.row = -1
+	r.table.ScrollTo(0, ui.Start)
+}
+
+// duplicateRows adds a new row for each of the rows chosen, or for the row clicked when it is not one of them, with its values as they show.
+// The columns of the key are left to their defaults, so that a key the database makes is a new one, and so are those that cannot be edited.
+func (r *result) duplicateRows(clicked int) {
+	e := r.edits
+	r.endEdit(true)
+	rows := []int{clicked}
+	if r.chosen.Has(clicked) {
+		rows = slices.Sorted(r.chosen.All())
+	}
+	var copies [][]*driver.Value
+	for _, row := range rows {
+		if row < 0 || row >= r.shown() {
+			continue
+		}
+		values := make([]*driver.Value, len(e.columns))
+		for col := range values {
+			if e.locked[col] || slices.Contains(e.key, col) {
+				continue
+			}
+			if row < len(e.inserted) {
+				if v := e.inserted[row][col]; v != nil {
+					values[col] = new(*v)
+				}
+				continue
+			}
+			at := cell{row - len(e.inserted), col}
+			v, edited := e.cells[at]
+			if !edited {
+				v = r.rows[at.row][at.col]
+			}
+			values[col] = &v
+		}
+		copies = append(copies, values)
+	}
+	// The newest row is first and committed last, so the copies are committed in the order of their rows.
+	slices.Reverse(copies)
+	e.inserted = append(copies, e.inserted...)
+	// The rows chosen are held by their place, which the new rows moved.
 	r.chosen.Clear()
 	r.row = -1
 	r.table.ScrollTo(0, ui.Start)
@@ -412,6 +456,9 @@ func (r *result) rowItems(m *ui.Menu, row int) {
 	e := r.edits
 	if m.Item(locales.EditAddRow()).Chosen() {
 		r.addRow()
+	}
+	if m.Item(locales.EditDuplicateRow()).Chosen() {
+		r.duplicateRows(row)
 	}
 	if e.deleted[row-len(e.inserted)] {
 		if m.Item(locales.EditRestoreRow()).Chosen() {

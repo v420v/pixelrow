@@ -159,6 +159,8 @@ type ColumnInfo struct {
 	// Default is the default as the database writes it, and Null for a column that has none.
 	Default    Value
 	PrimaryKey bool
+	// Generated is set for a column whose value the database computes itself and refuses to be given.
+	Generated bool
 }
 
 type Index struct {

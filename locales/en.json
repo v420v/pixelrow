@@ -300,6 +300,8 @@
   "@editSetNull": {"description": "In the menu of a cell."},
   "editAddRow": "Add Row",
   "@editAddRow": {"description": "In the menu of a cell, and a button under the rows."},
+  "editDuplicateRow": "Duplicate Row",
+  "@editDuplicateRow": {"description": "In the menu of a row: adds a new row with the same values, for each of the rows selected."},
   "editRestoreRow": "Restore Row",
   "@editRestoreRow": {"description": "In the menu of a row marked to be deleted."},
   "editDeleteRow": "Delete Row",

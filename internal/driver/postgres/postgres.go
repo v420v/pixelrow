@@ -438,6 +438,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			Nullable:   string(r[2]) == "f",
 			Default:    driver.Value{Text: string(r[3]), Null: r[3] == nil},
 			PrimaryKey: string(r[4]) == "t",
+			// An identity column takes a value unless it is GENERATED ALWAYS, which attidentity writes as a.
+			Generated: string(r[6]) != "" || string(r[5]) == "a",
 		}
 		info.Columns = append(info.Columns, col)
 

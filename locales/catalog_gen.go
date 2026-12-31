@@ -2266,6 +2266,22 @@ func (msgs Messages) EditAddRow() string {
 	return Catalog.Format(msgs.locale, "editAddRow", nil)
 }
 
+// EditDuplicateRow says "Duplicate Row"
+// in the language the app shows.
+//
+// In the menu of a row: adds a new row with the same values, for each of
+// the rows selected.
+func EditDuplicateRow() string { return In(i18n.Locale()).EditDuplicateRow() }
+
+// EditDuplicateRow says "Duplicate Row"
+// in the language of msgs.
+//
+// In the menu of a row: adds a new row with the same values, for each of
+// the rows selected.
+func (msgs Messages) EditDuplicateRow() string {
+	return Catalog.Format(msgs.locale, "editDuplicateRow", nil)
+}
+
 // EditRestoreRow says "Restore Row"
 // in the language the app shows.
 //

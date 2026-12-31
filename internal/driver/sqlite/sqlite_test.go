@@ -455,3 +455,47 @@ func TestOrdering(t *testing.T) {
 		})
 	}
 }
+
+func TestGeneratedColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Driver{}.Open(t.Context(), driver.Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const table = `CREATE TABLE lines (id INTEGER PRIMARY KEY, n INT, d INT DEFAULT 5, twice INT GENERATED ALWAYS AS (n * 2) STORED, thrice INT AS (n * 3) VIRTUAL)`
+	if _, err := c.Exec(t.Context(), table); err != nil {
+		t.Fatal(err)
+	}
+	info, err := c.Describe(t.Context(), "main", "lines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	generated := map[string]bool{}
+	for _, col := range info.Columns {
+		generated[col.Name] = col.Generated
+	}
+
+	tests := []struct {
+		name   string
+		column string
+		want   bool
+	}{
+		{name: "takes a value for a key the database numbers", column: "id"},
+		{name: "takes a value for a plain column", column: "n"},
+		{name: "takes a value for a column with a default", column: "d"},
+		{name: "takes none for a column computed and stored", column: "twice", want: true},
+		{name: "takes none for a column computed as it is read", column: "thrice", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := generated[tt.column]
+			if !ok || got != tt.want {
+				t.Errorf("got generated %v, listed %v, want %v", got, ok, tt.want)
+			}
+		})
+	}
+}

@@ -217,9 +217,9 @@ const refColumn = `coalesce(fk."to", (SELECT name FROM pragma_table_info(fk."tab
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {
 	info := &driver.TableInfo{}
 
-	// hidden is 1 for the columns a virtual table keeps to itself. Generated columns are shown.
+	// hidden is 1 for the columns a virtual table keeps to itself. Generated columns are shown, and have 2 or 3.
 	err := c.read(ctx, `
-		SELECT name, type, "notnull", dflt_value, pk
+		SELECT name, type, "notnull", dflt_value, pk, hidden
 		FROM pragma_table_xinfo(?2, ?1) WHERE hidden <> 1 ORDER BY cid`, []string{schema, table}, func(s *sqlite3.Stmt) {
 		info.Columns = append(info.Columns, driver.ColumnInfo{
 			Name:       s.ColumnText(0),
@@ -227,6 +227,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			Nullable:   !s.ColumnBool(2),
 			Default:    driver.Value{Text: s.ColumnText(3), Null: s.ColumnType(3) == sqlite3.NULL},
 			PrimaryKey: s.ColumnInt(4) > 0,
+			Generated:  s.ColumnInt(5) > 1,
 		})
 	})
 	if err != nil {
