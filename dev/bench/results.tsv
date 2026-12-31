@@ -1,0 +1,5 @@
+app	version	size_mb	first_window_ms	main_window_ms	start_cpu_s	idle_cpu_percent	idle_memory_mb	peak_memory_mb	threads
+PixelRow	0.2.0	22	214	214	0.18	0.1	46	69	16
+DBeaver	26.3.0	204	220	3210	10.04	1.7	347	455	50
+Sequel Ace	6.1.0	25	1105	1105	1.07	0.1	94	96	6
+TablePlus	27.6.2	479	716	716	0.84	0.1	59	60	10

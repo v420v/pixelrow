@@ -83,6 +83,35 @@ database = "postgres"
 > [!WARNING]
 > Passwords in this file are stored in plain text. PixelRow creates the file with `0600` permissions, so only you can read and write it. If the file holds a password or passphrase and has any other permissions, PixelRow refuses to load it.
 
+## Benchmarks
+
+How PixelRow and three other database clients start, measured on a MacBook with an Apple M1 and 8 GB of memory, on macOS 26.3, on 2026-12-31.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks-dark.svg"><img src="docs/benchmarks.svg" alt="Bars for each app's time to window, CPU time to start and memory when idle. PixelRow has the shortest bar in all three, and DBeaver the longest" width="900"></picture>
+</p>
+
+| App | Version | App size | Time to window | CPU time to start | Peak memory | Memory when idle |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| PixelRow | 0.2.0 | 22 MB | 214 ms | 0.18 s | 69 MB | 46 MB |
+| DBeaver | 26.3.0 | 204 MB | 3,210 ms | 10.04 s | 455 MB | 347 MB |
+| Sequel Ace | 6.1.0 | 25 MB | 1,105 ms | 1.07 s | 96 MB | 94 MB |
+| TablePlus | 27.6.2 | 479 MB | 716 ms | 0.84 s | 60 MB | 59 MB |
+
+- **App size** is the size of the app in the Applications folder.
+- **Time to window** is the time from starting the app to its main window showing. A splash screen doesn't count.
+- **CPU time to start** is the processor time the app used from its start until 10 seconds after the window shows.
+- **Peak memory** is the most the app held at once in that time.
+- **Memory when idle** is what the app and the processes it started hold 10 seconds after the window shows, with no connection open, counted as Activity Monitor counts it.
+
+Each app was started six times. The first start, which reads the app from the disk, is left out, and the numbers are the medians of the other five. The benchmark opens no connection and runs no query, so it says nothing about how fast an app reads a table.
+
+To measure on your own Mac, quit the apps and run:
+
+```sh
+dev/bench/bench.sh build/darwin-arm64/PixelRow.app /Applications/DBeaver.app "/Applications/Sequel Ace.app" /Applications/TablePlus.app
+```
+
 ## Documentation
 
 TODO
