@@ -70,8 +70,10 @@ jobs:
       - run: go test -race ./...
 
   # The tests of the keychain, which is on macOS alone: every other test runs the same on Ubuntu.
+  # A runner of macOS is often minutes away, so a pull request does not wait for one: this runs on main alone.
   test-macos:
     name: Test (macOS keychain)
+    if: github.event_name == 'push'
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
