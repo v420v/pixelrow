@@ -1,0 +1,5 @@
+app	version	rows_read	result_memory_mb	scroll_cpu_s
+PixelRow	0.2.0	1000	96	5.73
+DBeaver	26.3.0	200	469	8.70
+Sequel Ace	6.1.0	200000	140	4.87
+TablePlus	27.6.2	200000	373	6.13
