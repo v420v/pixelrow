@@ -30,6 +30,10 @@ const (
 	formatCSV
 	// formatJSON is an array with an object for each row.
 	formatJSON
+	// formatMarkdown is a table as Markdown writes one, under a line of the names of the columns.
+	formatMarkdown
+	// formatInsert is an INSERT statement for each row, which only the rows of a table of SQL can be written as.
+	formatInsert
 )
 
 func (f format) extension() string {
@@ -38,6 +42,10 @@ func (f format) extension() string {
 		return "csv"
 	case formatJSON:
 		return "json"
+	case formatMarkdown:
+		return "md"
+	case formatInsert:
+		return "sql"
 	}
 	return "tsv"
 }
@@ -55,8 +63,162 @@ func newRowWriter(w io.Writer, f format, headers bool) rowWriter {
 		return &delimited{w: w, sep: ',', headers: headers, quoteEmpty: true}
 	case formatJSON:
 		return &jsonRows{w: w}
+	case formatMarkdown:
+		return &markdownRows{w: w}
 	}
 	return &delimited{w: w, sep: '\t', headers: headers}
+}
+
+// into is the table the rows of a result are of, for the INSERT statements that put them back.
+type into struct {
+	drv driver.Driver
+	// table is the name of the table, quoted.
+	table string
+}
+
+// rowWriter is newRowWriter for a result, which alone knows the table an INSERT names.
+func (r *result) rowWriter(w io.Writer, f format, headers bool) rowWriter {
+	if f == formatInsert {
+		return &insertRows{w: w, drv: r.into.drv, table: r.into.table}
+	}
+	return newRowWriter(w, f, headers)
+}
+
+// inserts reports whether the columns cols of the result can be written as INSERT statements.
+// A binary value shows as text that no database takes back as the bytes it stands for.
+func (r *result) inserts(cols []int) bool {
+	if r.into == nil {
+		return false
+	}
+	return !slices.ContainsFunc(cols, func(col int) bool { return r.cols[col].Kind == driver.KindBinary })
+}
+
+type markdownRows struct {
+	w   io.Writer
+	buf []byte
+}
+
+// markdownCell keeps a value in its cell: a bar would end the cell, and a line break the row.
+var markdownCell = strings.NewReplacer("|", `\|`, "\r\n", "<br>", "\n", "<br>", "\r", "<br>")
+
+func (m *markdownRows) begin(cols []driver.Column) error {
+	m.buf = m.buf[:0]
+	for _, col := range cols {
+		m.buf = append(m.buf, "| "...)
+		m.buf = append(m.buf, markdownCell.Replace(col.Name)...)
+		m.buf = append(m.buf, ' ')
+	}
+	m.buf = append(m.buf, "|\n"...)
+	for range cols {
+		m.buf = append(m.buf, "| --- "...)
+	}
+	m.buf = append(m.buf, "|\n"...)
+	_, err := m.w.Write(m.buf)
+	return err
+}
+
+func (m *markdownRows) row(values []driver.Value) error {
+	m.buf = m.buf[:0]
+	for _, v := range values {
+		m.buf = append(m.buf, "| "...)
+		if v.Null {
+			m.buf = append(m.buf, "NULL "...)
+		} else if v.Text != "" {
+			m.buf = append(m.buf, markdownCell.Replace(v.Text)...)
+			m.buf = append(m.buf, ' ')
+		}
+	}
+	m.buf = append(m.buf, "|\n"...)
+	_, err := m.w.Write(m.buf)
+	return err
+}
+
+func (m *markdownRows) end() error { return nil }
+
+type insertRows struct {
+	w     io.Writer
+	drv   driver.Driver
+	table string
+	// head is the statement up to its values: INSERT INTO t (a, b) VALUES (
+	head  []byte
+	names []string
+	kinds []driver.ColumnKind
+	buf   []byte
+	// defaults, if not nil, marks the values of the next row that are left to the database, whose columns its statement leaves out.
+	// SQLite has no word to write in their place.
+	defaults []bool
+}
+
+func (s *insertRows) begin(cols []driver.Column) error {
+	s.head = append(s.head[:0], "INSERT INTO "+s.table+" ("...)
+	for i, col := range cols {
+		if i > 0 {
+			s.head = append(s.head, ", "...)
+		}
+		s.names = append(s.names, s.drv.QuoteIdent(col.Name))
+		s.head = append(s.head, s.names[i]...)
+		s.kinds = append(s.kinds, col.Kind)
+	}
+	s.head = append(s.head, ") VALUES ("...)
+	return nil
+}
+
+func (s *insertRows) row(values []driver.Value) error {
+	defaults := s.defaults
+	s.defaults = nil
+	if slices.Contains(defaults, true) {
+		return s.partial(values, defaults)
+	}
+	s.buf = append(s.buf[:0], s.head...)
+	for i, v := range values {
+		if i > 0 {
+			s.buf = append(s.buf, ", "...)
+		}
+		s.buf = append(s.buf, sqlValue(s.drv, v, s.kinds[i])...)
+	}
+	s.buf = append(s.buf, ");\n"...)
+	_, err := s.w.Write(s.buf)
+	return err
+}
+
+// partial writes the statement of a row that names only the columns not marked in defaults.
+func (s *insertRows) partial(values []driver.Value, defaults []bool) error {
+	var names, given []string
+	for i, v := range values {
+		if !defaults[i] {
+			names = append(names, s.names[i])
+			given = append(given, sqlValue(s.drv, v, s.kinds[i]))
+		}
+	}
+	stmt := s.drv.InsertDefaults(s.table)
+	if len(names) > 0 {
+		stmt = "INSERT INTO " + s.table + " (" + strings.Join(names, ", ") + ") VALUES (" + strings.Join(given, ", ") + ")"
+	}
+	_, err := io.WriteString(s.w, stmt+";\n")
+	return err
+}
+
+func (s *insertRows) end() error { return nil }
+
+// sqlValue is v as SQL writes it: a number and a boolean bare where the text is one, and anything else as text, which the database reads as the type of its column.
+func sqlValue(drv driver.Driver, v driver.Value, kind driver.ColumnKind) string {
+	if v.Null {
+		return "NULL"
+	}
+	switch kind {
+	case driver.KindNumber:
+		if s := v.Text; s != "" && (s[0] == '-' || s[0] >= '0' && s[0] <= '9') && json.Valid([]byte(s)) {
+			return s
+		}
+	case driver.KindBool:
+		switch strings.ToLower(v.Text) {
+		case "t", "true":
+			return "TRUE"
+		case "f", "false":
+			return "FALSE"
+		}
+	}
+	return drv.QuoteString(v.Text)
 }
 
 type delimited struct {
@@ -258,17 +420,28 @@ func (r *result) clip(rows, cols []int, f format, headers bool) string {
 	if f == formatTSV && !headers && len(rows) == 1 && len(cols) == 1 {
 		return r.valueAt(cell{rows[0], cols[0]}).Text
 	}
+	if f == formatInsert && !r.inserts(cols) {
+		return ""
+	}
 	var out strings.Builder
-	w := newRowWriter(&out, f, headers)
+	w := r.rowWriter(&out, f, headers)
 	names := make([]driver.Column, len(cols))
 	for i, col := range cols {
 		names[i] = r.cols[col]
 	}
 	w.begin(names)
 	values := make([]driver.Value, len(cols))
+	insert, _ := w.(*insertRows)
 	for _, row := range rows {
 		for i, col := range cols {
 			values[i] = r.valueAt(cell{row, col})
+		}
+		// A cell of a new row left to its default shows as NULL, which committing the row does not write.
+		if insert != nil && r.edits != nil && row < len(r.edits.inserted) {
+			insert.defaults = make([]bool, len(cols))
+			for i, col := range cols {
+				insert.defaults[i] = r.edits.inserted[row][col] == nil
+			}
 		}
 		w.row(values)
 	}
@@ -287,8 +460,13 @@ func (r *result) copyItems(c *ui.Context, m *ui.Menu, rows, cols []int) {
 		{locales.CopyWithHeaders(), formatTSV, true},
 		{locales.CopyAsCSV(), formatCSV, true},
 		{locales.CopyAsJSON(), formatJSON, true},
+		{locales.CopyAsMarkdown(), formatMarkdown, true},
+		{locales.CopyAsInsert(), formatInsert, false},
 	} {
 		it := m.Item(item.label)
+		if item.format == formatInsert {
+			it.Disabled(!r.inserts(cols))
+		}
 		// The plain copy is the one the keys do.
 		if item.format == formatTSV && !item.headers {
 			it.Shortcut(ui.Cmd, ui.KeyC)
@@ -307,11 +485,25 @@ func (p *QueryPane) exportButton(c *ui.Context) {
 		return
 	}
 	b.Menu(func(m *ui.Menu) {
+		every := make([]int, len(p.result.cols))
+		for i := range every {
+			every[i] = i
+		}
 		for _, item := range []struct {
 			label  string
 			format format
-		}{{locales.ExportAsCSV(), formatCSV}, {locales.ExportAsJSON(), formatJSON}} {
-			if m.Item(item.label).Chosen() {
+		}{
+			{locales.ExportAsCSV(), formatCSV},
+			{locales.ExportAsJSON(), formatJSON},
+			{locales.ExportAsTSV(), formatTSV},
+			{locales.ExportAsMarkdown(), formatMarkdown},
+			{locales.ExportAsInsert(), formatInsert},
+		} {
+			it := m.Item(item.label)
+			if item.format == formatInsert {
+				it.Disabled(!p.result.inserts(every))
+			}
+			if it.Chosen() {
 				// The dialog that asks for the file holds the UI thread, so it opens after this frame is built.
 				p.update(func() { p.export(item.format) })
 			}
@@ -322,7 +514,7 @@ func (p *QueryPane) exportButton(c *ui.Context) {
 // export asks for a file and writes every row of the result shown to it, as a task of the app.
 func (p *QueryPane) export(f format) {
 	r := p.result
-	if r == nil || len(r.cols) == 0 || p.jobs.running != nil {
+	if r == nil || len(r.cols) == 0 || p.jobs.running != nil || f == formatInsert && r.into == nil {
 		return
 	}
 	name := p.Connection + "-query"
@@ -345,7 +537,7 @@ func (p *QueryPane) export(f format) {
 		locales.ExportCanceled(file),
 		func(ctx context.Context) (string, string, error) {
 			err := writeFile(path, func(w io.Writer) error {
-				return read(ctx, newRowWriter(w, f, true), &written)
+				return read(ctx, r.rowWriter(w, f, true), &written)
 			})
 			text := locales.ExportDone(int(written.Load()), file)
 			if total > kept {
