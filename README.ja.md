@@ -117,7 +117,7 @@ M1 MacBook(メモリ 8 GB、macOS 26.3)で 2026-12-31 に計測しました。�
 
 ## ドキュメント
 
-TODO
+ドキュメントは [pixelrow.app/docs](https://pixelrow.app/docs/) にあります(英語)。
 
 ## コントリビュート
 
