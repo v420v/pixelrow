@@ -69,15 +69,16 @@ func (w *sideWindow) inEditor() {
 }
 
 func TestKeyboardShortcuts(t *testing.T) {
-	// split returns a window with the first query in a pane on the left, and the other three in one on the right, which has the focus.
+	// split returns a window with the first query in a pane at the top, and the other three in one below it, which has the focus.
+	// One above the other, so that the three tabs fit the window with the wider letters of another system.
 	split := func(t *testing.T) *sideWindow {
 		w := newSideWindow(t, 4)
-		x, y := w.spot(0, 0.1, 0.5)
+		x, y := w.spot(0, 0.5, 0.1)
 		w.drag(1, x, y)
 		// In the editor, which takes the keyboard.
 		x, y = w.spot(1, 0.5, 0.2)
 		w.tester.ClickAt(x, y)
-		w.shows("[1] | >2 3 [4]")
+		w.shows("[1] / >2 3 [4]")
 		return w
 	}
 	show := func(w *sideWindow, number int) {
@@ -166,10 +167,10 @@ func TestKeyboardShortcuts(t *testing.T) {
 			keys []int
 			want string
 		}{
-			{name: "shows the previous tab of the pane with the focus", keys: []int{-1}, want: "[1] | >2 [3] 4"},
-			{name: "goes around from the last tab of the pane to its first, and not to another pane", keys: []int{1}, want: "[1] | >[2] 3 4"},
-			{name: "goes around from the first tab of the pane to its last, and not to another pane", keys: []int{1, -1}, want: "[1] | >2 3 [4]"},
-			{name: "shows the next tab of the pane with the focus", keys: []int{-1, -1, 1}, want: "[1] | >2 [3] 4"},
+			{name: "shows the previous tab of the pane with the focus", keys: []int{-1}, want: "[1] / >2 [3] 4"},
+			{name: "goes around from the last tab of the pane to its first, and not to another pane", keys: []int{1}, want: "[1] / >[2] 3 4"},
+			{name: "goes around from the first tab of the pane to its last, and not to another pane", keys: []int{1, -1}, want: "[1] / >2 3 [4]"},
+			{name: "shows the next tab of the pane with the focus", keys: []int{-1, -1, 1}, want: "[1] / >2 [3] 4"},
 		}
 		for _, ch := range chords {
 			t.Run("with "+ch.name, func(t *testing.T) {
@@ -193,9 +194,9 @@ func TestKeyboardShortcuts(t *testing.T) {
 			w := split(t)
 			x, y := w.spot(0, 0.5, 0.5)
 			w.tester.ClickAt(x, y)
-			w.shows(">[1] | 2 3 [4]")
+			w.shows(">[1] / 2 3 [4]")
 			w.press(ui.Ctrl, ui.KeyTab)
-			w.shows(">[1] | 2 3 [4]")
+			w.shows(">[1] / 2 3 [4]")
 		})
 		t.Run("types in the tab that came to the front", func(t *testing.T) {
 			w := newSideWindow(t, 3)
