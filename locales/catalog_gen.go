@@ -1302,6 +1302,40 @@ func (msgs Messages) SidebarDumpTable() string {
 	return Catalog.Format(msgs.locale, "sidebarDumpTable", nil)
 }
 
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language the app shows.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func SidebarRefreshMaterializedView() string {
+	return In(i18n.Locale()).SidebarRefreshMaterializedView()
+}
+
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language of msgs.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func (msgs Messages) SidebarRefreshMaterializedView() string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshMaterializedView", nil)
+}
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func SidebarRefreshing(name string) string { return In(i18n.Locale()).SidebarRefreshing(name) }
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func (msgs Messages) SidebarRefreshing(name string) string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshing", map[string]any{"name": name})
+}
+
 // SidebarDiagram says "ER Diagram"
 // in the language the app shows.
 //
@@ -2296,6 +2330,70 @@ func ValueFormatted() string { return In(i18n.Locale()).ValueFormatted() }
 // After the size of a value that is shown laid out, as JSON is.
 func (msgs Messages) ValueFormatted() string {
 	return Catalog.Format(msgs.locale, "valueFormatted", nil)
+}
+
+// ValueApply says "Apply"
+// in the language the app shows.
+//
+// The button of the value panel, while it edits a cell of JSON, that makes
+// its text the cell's value, to be committed with the other changes.
+func ValueApply() string { return In(i18n.Locale()).ValueApply() }
+
+// ValueApply says "Apply"
+// in the language of msgs.
+//
+// The button of the value panel, while it edits a cell of JSON, that makes
+// its text the cell's value, to be committed with the other changes.
+func (msgs Messages) ValueApply() string {
+	return Catalog.Format(msgs.locale, "valueApply", nil)
+}
+
+// ValueApplyTip says "Make this text the cell's value"
+// in the language the app shows.
+//
+// The tooltip of valueApply.
+func ValueApplyTip() string { return In(i18n.Locale()).ValueApplyTip() }
+
+// ValueApplyTip says "Make this text the cell's value"
+// in the language of msgs.
+//
+// The tooltip of valueApply.
+func (msgs Messages) ValueApplyTip() string {
+	return Catalog.Format(msgs.locale, "valueApplyTip", nil)
+}
+
+// ValueNotJSON says "Not JSON at line {line}, column {column}"
+// in the language the app shows.
+//
+// In the value panel, when the text typed for a cell of JSON is refused.
+// The line and the column, both counted from 1, are where the text stops
+// being JSON.
+func ValueNotJSON(line int, column int) string { return In(i18n.Locale()).ValueNotJSON(line, column) }
+
+// ValueNotJSON says "Not JSON at line {line}, column {column}"
+// in the language of msgs.
+//
+// In the value panel, when the text typed for a cell of JSON is refused.
+// The line and the column, both counted from 1, are where the text stops
+// being JSON.
+func (msgs Messages) ValueNotJSON(line int, column int) string {
+	return Catalog.Format(msgs.locale, "valueNotJSON", map[string]any{"line": line, "column": column})
+}
+
+// EditCalendar says "Choose a Date"
+// in the language the app shows.
+//
+// The button after the text of a cell being edited that holds a date, which
+// opens a calendar.
+func EditCalendar() string { return In(i18n.Locale()).EditCalendar() }
+
+// EditCalendar says "Choose a Date"
+// in the language of msgs.
+//
+// The button after the text of a cell being edited that holds a date, which
+// opens a calendar.
+func (msgs Messages) EditCalendar() string {
+	return Catalog.Format(msgs.locale, "editCalendar", nil)
 }
 
 // EditViewValue says "View Value"
@@ -4288,4 +4386,100 @@ func FindReplaceAll() string { return In(i18n.Locale()).FindReplaceAll() }
 // The button of the find bar that replaces every match.
 func (msgs Messages) FindReplaceAll() string {
 	return Catalog.Format(msgs.locale, "findReplaceAll", nil)
+}
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language the app shows.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func NotifyQueryDone(seconds int) string { return In(i18n.Locale()).NotifyQueryDone(seconds) }
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language of msgs.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func (msgs Messages) NotifyQueryDone(seconds int) string {
+	return Catalog.Format(msgs.locale, "notifyQueryDone", map[string]any{"seconds": seconds})
+}
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func NotifyQueryFailed(reason string) string { return In(i18n.Locale()).NotifyQueryFailed(reason) }
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyQueryFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyQueryFailed", map[string]any{"reason": reason})
+}
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func NotifyDumpDone(file string) string { return In(i18n.Locale()).NotifyDumpDone(file) }
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func (msgs Messages) NotifyDumpDone(file string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpDone", map[string]any{"file": file})
+}
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func NotifyDumpFailed(reason string) string { return In(i18n.Locale()).NotifyDumpFailed(reason) }
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyDumpFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpFailed", map[string]any{"reason": reason})
+}
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func NotifySqlFileDone() string { return In(i18n.Locale()).NotifySqlFileDone() }
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func (msgs Messages) NotifySqlFileDone() string {
+	return Catalog.Format(msgs.locale, "notifySqlFileDone", nil)
+}
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func NotifySqlFileFailed(reason string) string { return In(i18n.Locale()).NotifySqlFileFailed(reason) }
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func (msgs Messages) NotifySqlFileFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifySqlFileFailed", map[string]any{"reason": reason})
 }

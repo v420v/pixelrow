@@ -24,7 +24,8 @@ type dumper struct {
 	// saveFile asks where to save a file named name, and returns "" when the user cancels.
 	saveFile func(name string) (string, error)
 	// run is (*tools.Dumper).Run, which a test replaces so as to start no program.
-	run func(tool *tools.Dumper, ctx context.Context, program, path string, o tools.DumpOptions, written *atomic.Int64) (int64, error)
+	run      func(tool *tools.Dumper, ctx context.Context, program, path string, o tools.DumpOptions, written *atomic.Int64) (int64, error)
+	notifier *notifier
 
 	// asking is set while the dialog shows, and form holds what it edits.
 	asking bool
@@ -279,6 +280,12 @@ func (d *dumper) start() {
 
 	d.asking = false
 	label := f.target()
+	w := work{
+		conn:   f.conf.Name,
+		began:  d.notifier.clock(),
+		done:   func(time.Duration) string { return locales.NotifyDumpDone(filepath.Base(path)) },
+		failed: locales.NotifyDumpFailed,
+	}
 	var written atomic.Int64
 	d.jobs.start(locales.DumpRunning(label),
 		func() (string, float64) { return formatBytes(written.Load()), -1 },
@@ -289,7 +296,7 @@ func (d *dumper) start() {
 			}
 			n, err := d.run(f.tool, ctx, f.program, path, o, &written)
 			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
-		}, nil)
+		}, func(err error) { d.notifier.ended(w, err) })
 }
 
 // fileName is the name the dump is suggested to be saved under.

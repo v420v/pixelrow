@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -466,7 +467,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	rows, err = c.read(ctx, `
 		SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid),
 			`+primary+`,
-			a.attidentity, a.attgenerated, CASE WHEN $3::text IN ('r', 'p') THEN pg_get_serial_sequence($2, a.attname) END
+			a.attidentity, a.attgenerated, CASE WHEN $3::text IN ('r', 'p') THEN pg_get_serial_sequence($2, a.attname) END,
+			a.atttypid, (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)::text FROM pg_enum e WHERE e.enumtypid = a.atttypid)
 		FROM pg_attribute a
 		LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 		WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped AND `+c.shown("a", primary)+`
@@ -476,6 +478,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	}
 	var defs, post []string
 	for _, r := range rows {
+		typ, _ := strconv.ParseUint(string(r[8]), 10, 32)
 		col := driver.ColumnInfo{
 			Name:       string(r[0]),
 			Type:       string(r[1]),
@@ -484,6 +487,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			PrimaryKey: string(r[4]) == "t",
 			// An identity column takes a value unless it is GENERATED ALWAYS, which attidentity writes as a.
 			Generated: string(r[6]) != "" || string(r[5]) == "a",
+			Values:    valuesOf(uint32(typ), r[9]),
+			TimeOnly:  timeOnly(uint32(typ)),
 		}
 		info.Columns = append(info.Columns, col)
 
@@ -745,6 +750,12 @@ func (c *conn) Exec(ctx context.Context, sql string, args ...driver.Value) (int6
 	return res.CommandTag.RowsAffected(), wrapErr(ctx, res.Err)
 }
 
+// Not CONCURRENTLY, which needs a unique index on the view and is refused without one.
+func (c *conn) Refresh(ctx context.Context, schema, name string) error {
+	_, err := c.Exec(ctx, "REFRESH MATERIALIZED VIEW "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(name))
+	return err
+}
+
 func (c *conn) Query(ctx context.Context, sql string) (driver.Results, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	bytes := c.pg.ParameterStatus("client_encoding") == "SQL_ASCII"
@@ -939,6 +950,25 @@ func typeName(oid uint32) string {
 		return t.Name
 	}
 	return "oid " + strconv.FormatUint(uint64(oid), 10)
+}
+
+// valuesOf returns the values a column of the type oid takes.
+// labels are those of an enum, as the JSON array the server made of them, and nil for any other type.
+// A boolean takes the two letters the server writes one as, which it reads back too.
+func valuesOf(oid uint32, labels []byte) []string {
+	if oid == pgtype.BoolOID {
+		return []string{"t", "f"}
+	}
+	var values []string
+	// A type that is no enum has no labels, which are then NULL.
+	if json.Unmarshal(labels, &values) != nil {
+		return nil
+	}
+	return values
+}
+
+func timeOnly(oid uint32) bool {
+	return oid == pgtype.TimeOID || oid == pgtype.TimetzOID
 }
 
 func kindOf(oid uint32) driver.ColumnKind {

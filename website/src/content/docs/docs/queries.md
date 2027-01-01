@@ -22,6 +22,22 @@ Each tab has its own database session, so a slow query in one tab does not block
 
 To change the font and the text size of the editor, set [`[editor]`](../config-file/#editor) in the config file.
 
+### Notifications
+
+PixelRow shows a system notification when a query ends while another app is in front.
+It does so for a query that **Run** or **Run All** started and that ran for at least 10 seconds.
+
+- The title is the connection's name.
+- The text says how long the query took, such as `Query finished in 42 s`, or that it failed, with the first line of the error.
+- To go to the query's tab, click the notification. PixelRow comes to the front and shows the tab, in its space.
+
+PixelRow shows no notification while it is in front, or for a query you canceled.
+Opening a table and loading its next rows show none.
+
+To change the number of seconds, or to turn notifications off, set [`notify_after`](../config-file/#notify_after) in the config file.
+
+> **Note:** If you refuse notifications from PixelRow, or your system doesn't support them, PixelRow shows none and reports no error.
+
 ## Completion
 
 The editor completes names as you type, using the connection's schemas:

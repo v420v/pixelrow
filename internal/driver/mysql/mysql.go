@@ -539,6 +539,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 		if c.maria && def.String == "NULL" {
 			col.Default = driver.Value{Null: true}
 		}
+		col.Values, col.TimeOnly = enumValues(col.Type), timeOnly(col.Type)
 		info.Columns = append(info.Columns, col)
 	}
 	if err := closeRows(ctx, rows); err != nil {
@@ -934,6 +935,64 @@ func wrapErr(ctx context.Context, err error) error {
 		return &driver.Error{Code: strconv.Itoa(int(me.Number)), Message: me.Message}
 	}
 	return err
+}
+
+// enumValues returns the values of a type the server writes as enum('a','b'), in its order, and nil for any other type.
+// A set is left out, as a value of one is several of its members at once.
+func enumValues(typ string) []string {
+	list, ok := strings.CutPrefix(typ, "enum(")
+	if !ok || !strings.HasSuffix(list, ")") {
+		return nil
+	}
+	list = strings.TrimSuffix(list, ")")
+	var values []string
+	for list != "" {
+		if list[0] != '\'' {
+			return nil
+		}
+		// A quote inside a value is written twice, and a backslash as two, with a line feed, a carriage return and a zero byte as \n, \r and \0.
+		// TiDB writes a backslash once, so one of its values that has a backslash before another, or before n, r or 0, is read wrongly.
+		var value strings.Builder
+		i := 1
+		for ; i < len(list); i++ {
+			next := byte(0)
+			if i+1 < len(list) {
+				next = list[i+1]
+			}
+			if list[i] == '\'' && next != '\'' {
+				break
+			}
+			at := i
+			switch {
+			case list[i] == '\'' || list[i] == '\\' && next == '\\':
+				i++
+			case list[i] == '\\' && next == 'n':
+				value.WriteByte('\n')
+				i++
+				continue
+			case list[i] == '\\' && next == 'r':
+				value.WriteByte('\r')
+				i++
+				continue
+			case list[i] == '\\' && next == '0':
+				value.WriteByte(0)
+				i++
+				continue
+			}
+			value.WriteByte(list[at])
+		}
+		if i == len(list) {
+			return nil
+		}
+		values = append(values, value.String())
+		list = strings.TrimPrefix(list[i+1:], ",")
+	}
+	return values
+}
+
+// timeOnly reports whether typ, a type as the server writes it, is a time of day, with or without a precision.
+func timeOnly(typ string) bool {
+	return typ == "time" || strings.HasPrefix(typ, "time(")
 }
 
 // kindOf classifies a type name as the driver reports it, such as "UNSIGNED BIGINT" or "VARCHAR".

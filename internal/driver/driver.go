@@ -171,6 +171,11 @@ type ColumnInfo struct {
 	PrimaryKey bool
 	// Generated is set for a column whose value the database computes itself and refuses to be given.
 	Generated bool
+	// Values are the texts the column takes, in the order of its type, as the labels of an enum or the two of a boolean.
+	// nil is a column that takes any value.
+	Values []string
+	// TimeOnly is set for a column that holds a time of day and no date.
+	TimeOnly bool
 }
 
 type Index struct {
@@ -302,6 +307,13 @@ func (e *Error) Error() string { return e.Message }
 type Dumping interface {
 	// Dumped returns what a dump of some of schema chooses from, sorted by name: its Tables, and what else the program takes as one.
 	Dumped(ctx context.Context, schema string) ([]Table, error)
+}
+
+// Refreshing is what a Conn implements when its database keeps the rows of a materialized view until it is told to read them again.
+type Refreshing interface {
+	// Refresh fills the materialized view name of schema again from what it reads, and returns once it has.
+	// It is the plain statement of the database, which may keep the view from being read meanwhile, and a session that is read-only refuses it.
+	Refresh(ctx context.Context, schema, name string) error
 }
 
 // Scanning is what Results implement when the rows of some result sets are scanned out of the database, each at a cost, as the keys of Redis are.

@@ -72,6 +72,9 @@ type QueryPane struct {
 	saveFile func(name string) (string, error)
 	// jobs runs an export, as the one long task the app runs at a time.
 	jobs *jobs
+	// notifier is told of the end of a query run by hand, under note, the ID of the pane's notifications.
+	notifier *notifier
+	note     string
 
 	// table is the table the pane was opened for, whose rows can be edited, or nil for a blank query.
 	table *tableRef
@@ -299,7 +302,7 @@ func (p *QueryPane) View(c *ui.Context) {
 	switch {
 	case p.aside:
 	case p.table != nil:
-		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.Reload)
+		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.enter)
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 	default:
 		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
@@ -450,7 +453,7 @@ func (p *QueryPane) setView(c *ui.Context) {
 		ui.Column(c).Fill()
 	case r.planned():
 		p.planView(c, r)
-	case p.inspector.open:
+	case p.inspector.open || r.edits != nil && r.edits.doc != nil:
 		split(c, func(first, second func()) ui.Element { return ui.SplitPercent(c, &p.inspector.split, first, second) }, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
 	default:
 		p.rowsView(c, r)
@@ -497,7 +500,8 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 		}
 		p.cellView(c, r, cell{row, col - 1})
 	}).Fill()
-	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
+	// A cell edited in the grid has the keys, and copies its own text. One edited in the value panel leaves the rows theirs.
+	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing || r.edits.doc != nil) {
 		if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
 			c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
 		}
@@ -505,15 +509,23 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	if !slices.Equal(r.sort, r.sortWas) {
 		p.sortBy(c, r)
 	}
+	if r.edits != nil && r.edits.back {
+		r.edits.back = false
+		r.table.Focus(c)
+	}
 	// A double click or Enter edits the cell the keys are on. A double click on a number is on no cell.
 	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() && !onNumber {
-		r.beginEdit(cell{r.row, col})
+		p.beginEdit(r, cell{r.row, col})
 	}
 }
 
-// unsaved reports whether the result shown has edits, which another run would lose.
+// unsaved reports whether the result shown has edits, or a text typed in the value panel and not applied, which another run would lose.
 func (p *QueryPane) unsaved() bool {
-	return p.result != nil && p.result.edits.count() > 0
+	if p.result == nil || p.result.edits == nil {
+		return false
+	}
+	e := p.result.edits
+	return e.count() > 0 || e.doc != nil && e.doc.typed()
 }
 
 func (p *QueryPane) statusView(c *ui.Context) {
@@ -547,7 +559,13 @@ func (p *QueryPane) statusView(c *ui.Context) {
 			}
 			// The value panel is of a cell of the rows, which a tree has none of.
 			if len(r.columns) > 0 && !r.planned() {
-				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() { p.inspector.open = !p.inspector.open })
+				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() {
+					if p.inspector.open {
+						p.closeValue(r)
+					} else {
+						p.inspector.open = true
+					}
+				})
 			}
 			if len(r.columns) > 0 && p.saveFile != nil {
 				p.exportButton(c)
@@ -612,9 +630,14 @@ func (p *QueryPane) start(sql string, from int) {
 	at := time.Now()
 	// Taken here, as the limits belong to the UI thread.
 	keep := p.rowLimit()
+	w := work{conn: p.Connection, began: p.notifier.clock(), id: p.note, done: queryDone, failed: locales.NotifyQueryFailed}
 	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
 		p.record(sql, at, r)
 		p.markError(r.err, sql, from, version)
+		// A pane that is closing belongs to a tab that is gone, which a click on a notification could not show.
+		if !p.closing {
+			p.notifier.ended(w, r.err)
+		}
 	})
 }
 
@@ -653,6 +676,11 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
+	// The rows the value panel edits a cell of are about to be replaced. Nothing was typed in it, as a text typed holds a read back.
+	// The keyboard stays where it is, as in the field of the condition that asked for the read.
+	if r := p.result; r != nil && r.edits != nil && r.edits.doc != nil {
+		r.endEdit(false)
+	}
 	// The query it shows is of rows about to be replaced.
 	if p.table != nil {
 		p.table.queryOpen = false
