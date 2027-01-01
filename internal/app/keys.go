@@ -74,12 +74,13 @@ type shortcut struct {
 // keymap is the keys of every action. Its zero value, as a nil one, is the keys the actions have by themselves.
 type keymap struct {
 	of map[string][]shortcut
-	// editor takes the keys of the actions from an editor, which runs its own command on a key before the window sees it.
+	// editor takes the keys of the actions from an editor.
+	// A key the window or the tab in front has a shortcut on never reaches the editor, so these matter for an action that tab does not have, as history in the tab of a table: the editor would run its own command on the key.
 	// field takes those and the keys of noBars.
 	editor, field []editor.Binding
 }
 
-// newKeymap returns the keys of the actions under table, the [keys] table of a config file, or what is wrong with the table.
+// table is the [keys] table of a config file, and nil gives the keys the actions have by themselves.
 func newKeymap(table map[string][]string) (keymap, error) {
 	known := make([]config.Action, len(actions))
 	for i, act := range actions {

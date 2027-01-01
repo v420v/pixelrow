@@ -8,7 +8,7 @@ The page of the website is `config-file.md`, section `[keys]`, and `shortcuts.md
 - The actions: `new_query`, `reopen_tab`, `close_tab`, `next_tab`, `previous_tab`, `next_space`, `previous_space`, `search`, `reload`, `run`, `run_all`, `commit` and `history`. The one list of them is `actions` in `internal/app/keys.go`.
 - A value: one key in quotes, an array of keys, or `[]` for no key. It replaces the keys the action had.
 - **Reload** applies a changed table to the tabs that are open too.
-- An error in the table leaves the whole file unapplied, and shows in place of the tree as every error of the file does.
+- An error in the table leaves the whole file unapplied, and shows in red above the tree as every error of the file does. The tree stays, with the connections of the file before.
 - A key of an action is taken from the editors: the editor's own command on it no longer runs.
 - **Reopen Closed Tab** shows the first key of `reopen_tab`. A `shot` does not show a menu and `items` lists labels alone, so the key beside the item is seen in the app itself.
 
