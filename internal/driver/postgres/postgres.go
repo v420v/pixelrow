@@ -745,6 +745,12 @@ func (c *conn) Exec(ctx context.Context, sql string, args ...driver.Value) (int6
 	return res.CommandTag.RowsAffected(), wrapErr(ctx, res.Err)
 }
 
+// Not CONCURRENTLY, which needs a unique index on the view and is refused without one.
+func (c *conn) Refresh(ctx context.Context, schema, name string) error {
+	_, err := c.Exec(ctx, "REFRESH MATERIALIZED VIEW "+Driver{}.QuoteIdent(schema)+"."+Driver{}.QuoteIdent(name))
+	return err
+}
+
 func (c *conn) Query(ctx context.Context, sql string) (driver.Results, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	bytes := c.pg.ParameterStatus("client_encoding") == "SQL_ASCII"

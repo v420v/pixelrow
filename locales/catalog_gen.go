@@ -1302,6 +1302,40 @@ func (msgs Messages) SidebarDumpTable() string {
 	return Catalog.Format(msgs.locale, "sidebarDumpTable", nil)
 }
 
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language the app shows.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func SidebarRefreshMaterializedView() string {
+	return In(i18n.Locale()).SidebarRefreshMaterializedView()
+}
+
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language of msgs.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func (msgs Messages) SidebarRefreshMaterializedView() string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshMaterializedView", nil)
+}
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func SidebarRefreshing(name string) string { return In(i18n.Locale()).SidebarRefreshing(name) }
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func (msgs Messages) SidebarRefreshing(name string) string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshing", map[string]any{"name": name})
+}
+
 // SidebarDiagram says "ER Diagram"
 // in the language the app shows.
 //

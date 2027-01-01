@@ -585,9 +585,10 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 					s.selected = name
 					s.onTrigger(name, schema, t, read)
 				},
-				dump:    s.dumpIn(n),
-				diagram: func(schema string) { s.onDiagram(name, schema) },
-				runFile: s.runFileIn(n),
+				dump:     s.dumpIn(n),
+				diagram:  func(schema string) { s.onDiagram(name, schema) },
+				runFile:  s.runFileIn(n),
+				readOnly: n.conf.ReadOnly,
 			})
 		}
 	}).Label(name).Tooltip(n.conf.Kind + " · " + address(n.conf) + readOnlyNote(n.conf))

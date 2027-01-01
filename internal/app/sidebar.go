@@ -29,6 +29,10 @@ type browser struct {
 	rolesOpen bool
 	// rolesErr is why the roles could not be read, which leaves the schemas to show.
 	rolesErr error
+	// refreshes is set once the session is known to be of a database that refreshes its materialized views.
+	refreshes bool
+	// stops cancel the refreshes that run, each by the key of its view.
+	stops map[string]context.CancelFunc
 
 	mu     sync.Mutex
 	conn   driver.Conn
@@ -51,6 +55,8 @@ type treeActions struct {
 	diagram func(schema string)
 	// runFile asks to run a SQL file in schema. It is nil where a schema is not something a file can be aimed at.
 	runFile func(schema string)
+	// readOnly is set for a connection that takes no writes, which leaves what writes in the menus disabled.
+	readOnly bool
 }
 
 type schemaNode struct {
@@ -73,6 +79,10 @@ type schemaNode struct {
 	triggersOpen bool
 	// triggersErr is why the triggers could not be read, which leaves the tables to show.
 	triggersErr error
+	// refreshing are the materialized views being refreshed, by name.
+	refreshing map[string]bool
+	// refreshErrs is why the last refresh of a materialized view failed, by name, until another of it ends or the tables are read again.
+	refreshErrs map[string]error
 }
 
 // items builds the tree items of the schemas, inside the item of their connection.
@@ -232,8 +242,17 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				item.Tooltip(locales.SidebarMaterializedView())
 				color = t.Success
 			}
+			busy := n.refreshing[table.Name]
 			item.Children(func() {
-				treeIcon(c, iconTable, color)
+				if busy {
+					// In the room of the icon, so that the name does not move.
+					ui.Row(c).Size(logoSize, logoSize).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+						ui.Spinner(c).FontSize(logoSize).Label(locales.SidebarRefreshing(table.Name))
+					})
+					ui.Column(c).Width(t.Space(1))
+				} else {
+					treeIcon(c, iconTable, color)
+				}
 				ui.Text(c, table.Name).SingleLine()
 			})
 			open := item.Clicked()
@@ -244,10 +263,17 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				if m.Item(locales.SidebarDumpTable()).Disabled(actions.dump == nil).Chosen() {
 					actions.dump(n.name, table.Name)
 				}
+				if b.refreshes && table.Kind == driver.KindMaterializedView &&
+					m.Item(locales.SidebarRefreshMaterializedView()).Disabled(actions.readOnly || busy).Chosen() {
+					b.refresh(n, key, table.Name)
+				}
 			})
 			if open {
 				*selected = key
 				actions.openTable(n.name, table.Name)
+			}
+			if err := n.refreshErrs[table.Name]; err != nil {
+				ui.Text(c, errorText(err)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
 			}
 		}
 		b.routineItems(c, n, selected, prefix, query, actions)
@@ -453,7 +479,9 @@ func (b *browser) load() {
 		var names []string
 		var roles []driver.Role
 		var rolesErr error
+		var refreshes bool
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			_, refreshes = conn.(driver.Refreshing)
 			names, err = conn.Schemas(ctx)
 			return err
 		})
@@ -468,7 +496,7 @@ func (b *browser) load() {
 			b.loading, b.err = false, err
 			if err == nil {
 				b.setSchemas(names)
-				b.roles, b.rolesErr = roles, rolesErr
+				b.roles, b.rolesErr, b.refreshes = roles, rolesErr, refreshes
 			}
 		})
 	}()
@@ -519,6 +547,37 @@ func (b *browser) loadTables(n *schemaNode) {
 			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 			n.sequences, n.sequencesErr = sequences, sequencesErr
 			n.triggers, n.triggersErr = triggers, triggersErr
+			n.refreshErrs = nil
+		})
+	}()
+}
+
+// refresh fills the materialized view name of n again, whose key in the tree is key.
+// It takes as long as the database does: closing the browser is what stops it.
+func (b *browser) refresh(n *schemaNode, key, name string) {
+	ctx, cancel := context.WithCancel(context.Background())
+	if b.stops == nil {
+		b.stops = map[string]context.CancelFunc{}
+	}
+	if n.refreshing == nil {
+		n.refreshing = map[string]bool{}
+	}
+	b.stops[key], n.refreshing[name] = cancel, true
+	delete(n.refreshErrs, name)
+	go func() {
+		err := b.session(ctx, 0, func(ctx context.Context, conn driver.Conn) error {
+			return conn.(driver.Refreshing).Refresh(ctx, n.name, name)
+		})
+		cancel()
+		b.update(func() {
+			delete(b.stops, key)
+			delete(n.refreshing, name)
+			if err != nil {
+				if n.refreshErrs == nil {
+					n.refreshErrs = map[string]error{}
+				}
+				n.refreshErrs[name] = err
+			}
 		})
 	}()
 }
@@ -582,9 +641,18 @@ func (b *browser) trigger(schema string, t driver.Trigger, done func(ddl string,
 }
 
 func (b *browser) withConn(fn func(ctx context.Context, conn driver.Conn) error) error {
+	return b.session(context.Background(), 15*time.Second, fn)
+}
+
+// session gives fn the session of the tree, opened first if needed, once whatever else uses it is done.
+// fn has limit from then on, or as long as parent lasts when limit is 0.
+func (b *browser) session(parent context.Context, limit time.Duration, fn func(ctx context.Context, conn driver.Conn) error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := parent, context.CancelFunc(func() {})
+	if limit > 0 {
+		ctx, cancel = context.WithTimeout(parent, limit)
+	}
 	defer cancel()
 	if b.closed {
 		return context.Canceled
@@ -606,6 +674,9 @@ func (b *browser) withConn(fn func(ctx context.Context, conn driver.Conn) error)
 
 // close waits for any ongoing load to finish before closing the connection. The browser is not used again.
 func (b *browser) close() {
+	for _, stop := range b.stops {
+		stop()
+	}
 	go func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()
