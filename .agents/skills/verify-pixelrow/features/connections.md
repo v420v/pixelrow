@@ -70,8 +70,10 @@ see Triggers
 click Triggers
 see announce on serials
 click Announce Mixed Case
+see Close shop Announce Mixed Case
 shot quoted The tab holds CREATE TRIGGER "Announce Mixed Case"
 click announce on serials
+see Close shop announce
 shot serials The tab holds the trigger on showcase.serials
 ```
 
