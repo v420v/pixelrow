@@ -1,0 +1,24 @@
+# Activity lists the sessions of a server, and cancels a query that runs in another tab.
+size 1500 800
+click Shop
+click shop
+see shop: Connected
+rightclick shop
+menu New Query
+type SELECT pg_sleep(45)
+key cmd+enter
+see Running
+rightclick shop
+menu Activity
+see SELECT pg_sleep(45)
+shot listed The statement that runs in the other tab is first in the list
+rightclick SELECT pg_sleep(45)
+menu Cancel Query
+see Cancel the query of session
+shot asking The dialog names the id of the session and its user
+click Cancel Query
+gone SELECT pg_sleep(45)
+shot canceled The session stays in the list, and runs nothing
+click Query 1
+see canceling statement due to user request
+shot tab The tab of the query shows what the database said

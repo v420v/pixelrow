@@ -82,7 +82,8 @@ func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error
 		return nil, wrapErr(ctx, err)
 	}
 	// CockroachDB says what it is as it greets, which PostgreSQL does not.
-	return &conn{pg: c, cockroach: c.ParameterStatus("crdb_version") != ""}, nil
+	cn := &conn{pg: c, cockroach: c.ParameterStatus("crdb_version") != ""}
+	return session(cn, u.Host, strconv.FormatUint(uint64(c.PID()), 10), cfg.ReadOnly), nil
 }
 
 func (d Driver) DefaultPort() int {

@@ -108,7 +108,7 @@ func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error
 			return nil, wrapErr(ctx, err)
 		}
 	}
-	return c, nil
+	return session(c, mc.Addr, cfg.ReadOnly), nil
 }
 
 // loadCerts gives t the certificates of files: the authority that signed the server's under ssl-ca, and the client's own under ssl-cert and ssl-key.
