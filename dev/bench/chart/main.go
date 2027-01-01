@@ -2,7 +2,8 @@
 //
 //	go run ./dev/bench/chart <dev/bench/results.tsv
 //
-// It writes docs/benchmarks.svg and docs/benchmarks-dark.svg, the same picture for a light and a dark page.
+// It writes docs/benchmarks.svg and docs/benchmarks-dark.svg, the same picture for a light and a dark page,
+// and copies of them to website/public.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -58,9 +60,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for name, c := range map[string]colors{"docs/benchmarks.svg": light, "docs/benchmarks-dark.svg": dark} {
-		if err := os.WriteFile(name, []byte(draw(apps, values, c)), 0o644); err != nil {
-			log.Fatal(err)
+	// The website serves its own folder alone, so it has copies of the two.
+	for _, dir := range []string{"docs", "website/public"} {
+		for name, c := range map[string]colors{"benchmarks.svg": light, "benchmarks-dark.svg": dark} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(draw(apps, values, c)), 0o644); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 }

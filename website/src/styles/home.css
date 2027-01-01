@@ -311,6 +311,11 @@ footer nav a { color: var(--muted); }
   gap: clamp(32px, 6vw, 88px);
 }
 
+/* The charts are read across, so they take the whole width under their words. */
+.speed .words { margin-bottom: clamp(28px, 4vw, 48px); }
+.speed .words .fine { margin: 1em 0 0; font-size: 0.9rem; }
+.speed img { display: block; width: 100%; height: auto; padding: clamp(12px, 2.4vw, 28px); border-radius: 20px; background: var(--card); }
+
 .strips {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

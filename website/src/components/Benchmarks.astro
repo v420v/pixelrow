@@ -1,0 +1,33 @@
+---
+// A table of the benchmarks: how the apps start, or how they hold the result of a query.
+import { startup, query } from "../scripts/benchmarks";
+
+interface Props {
+  of: "startup" | "query";
+}
+const { of } = Astro.props;
+---
+
+{of === "startup" ? (
+  <table>
+    <thead>
+      <tr><th>App</th><th>Version</th><th align="right">App size</th><th align="right">Time to window</th><th align="right">CPU time</th><th align="right">Peak memory</th><th align="right">Idle memory</th></tr>
+    </thead>
+    <tbody>
+      {startup.map((row) => (
+        <tr><td>{row.app}</td><td>{row.version}</td><td align="right">{row.size}</td><td align="right">{row.window}</td><td align="right">{row.cpu}</td><td align="right">{row.peak}</td><td align="right">{row.idle}</td></tr>
+      ))}
+    </tbody>
+  </table>
+) : (
+  <table>
+    <thead>
+      <tr><th>App</th><th align="right">Rows loaded</th><th align="right">Memory</th><th align="right">CPU time to scroll</th></tr>
+    </thead>
+    <tbody>
+      {query.map((row) => (
+        <tr><td>{row.app}</td><td align="right">{row.rows}</td><td align="right">{row.memory}</td><td align="right">{row.scroll}</td></tr>
+      ))}
+    </tbody>
+  </table>
+)}

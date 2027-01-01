@@ -53,6 +53,7 @@ export default defineConfig({
             { label: "Config file", slug: "docs/config-file" },
             { label: "Databases", slug: "docs/databases" },
             { label: "Keyboard shortcuts", slug: "docs/shortcuts" },
+            { label: "Benchmarks", slug: "docs/benchmarks" },
           ],
         },
       ],

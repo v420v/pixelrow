@@ -3,6 +3,7 @@ import "../styles/home.css";
 import app from "../../../mygo.json";
 import slide from "../../public/shots/slide.json";
 import { place } from "../scripts/place";
+import { startup, measured } from "../scripts/benchmarks";
 
 // The files of a release are named for its version, which is the one of mygo.json: .github/workflows/release.yml refuses a tag that is not.
 const version = app.version;
@@ -28,6 +29,9 @@ const downloads = {
   linux: ["amd64", "arm64"].flatMap((arch) => ["deb", "rpm", "tar.gz"].map((kind) => ({ arch: arch === "amd64" ? "x64" : "Arm", kind, href: file(`linux-${arch}.${kind}`) }))),
   source: `https://github.com/v420v/pixelrow/archive/refs/tags/v${version}.zip`,
 };
+
+// The first row of the benchmarks is PixelRow's own.
+const own = startup[0]!;
 
 const title = "PixelRow: a database client with a space for every project";
 const description = "PixelRow is a desktop database client inspired by Arc Browser's Spaces. Each project has its own space, keeping its database connections and tabs together.";
@@ -188,6 +192,17 @@ const cardSays = "PixelRow, a database client with a space for every project, be
     <li><h3>SSH tunnels</h3><p>Reach databases behind a bastion.</p></li>
     <li><h3>Read-only connections</h3><p>Block every write to production.</p></li>
   </ol>
+</section>
+
+<section class="speed" id="benchmarks">
+  <div class="words">
+    <p class="label">Benchmarks</p>
+    <h2>A window in {own.window}. <span>{own.idle} when idle.</span></h2>
+    <p>PixelRow is a native app of {own.size}. The charts compare how it starts with DBeaver, Sequel Ace, and TablePlus.</p>
+    <p class="fine">{measured} Lower is better.</p>
+    <p><a class="more" href="docs/benchmarks/">See the benchmarks<span aria-hidden="true">→</span></a></p>
+  </div>
+  <img src="benchmarks.svg" width="900" height="330" alt="Bar charts of time to window, CPU time to start and idle memory for the four apps. PixelRow is lowest in all three" loading="lazy">
 </section>
 
 <section class="source">
