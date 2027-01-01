@@ -21,7 +21,7 @@ see 1 Verified Lane
 # The database has the new value, asked in a query of its own.
 rightclick shop
 menu New Query
-type SELECT count(*) AS n FROM addresses WHERE line1 = '1 Verified Lane'
+type SELECT id, line1 FROM addresses WHERE line1 = '1 Verified Lane'
 key escape
 key cmd+enter
 see 1 row ·

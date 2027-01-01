@@ -59,7 +59,7 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 | `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
 | `saveas <name>` | Makes the next save dialog answer with that file of the evidence. The report says the name the app suggested |
 | `config <path>` | Replaces the config file of the run with that file, for **Reload** to read |
-| `keep notes.db`, `keep connections.toml` | Copies the run's SQLite database, or the connections made in the run, into the evidence |
+| `keep notes.db`, `keep connections.toml` | Copies the run's SQLite database, or the connections made in the run, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
 | `choose <path>` | Makes the next dialog that opens a file answer with that file |
 
 - Name things by their text. A button with an icon alone is named by its tooltip, as `locales/en.json` has it.

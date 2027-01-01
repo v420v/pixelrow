@@ -63,7 +63,7 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   choose <path>        make the next dialog that asks for a file to open answer with that file
   config <path>        replace the config file of the run with that file, for Reload to read
   keep <file>          copy a file of the run into the evidence: notes.db, the SQLite database as the run left it,
-                       or connections.toml, the connections made in the run
+                       or connections.toml, the connections made in the run, with their passwords
   dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
@@ -106,6 +106,13 @@ func main() {
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
 	}
+	// What is in the folder before the run is not the run's, whatever its name.
+	var before []string
+	if entries, err := os.ReadDir(*out); err == nil {
+		for _, entry := range entries {
+			before = append(before, entry.Name())
+		}
+	}
 	s, err := open(config, *out)
 	if err != nil {
 		log.Fatal(err)
@@ -117,7 +124,7 @@ func main() {
 	if entries, err := os.ReadDir(*out); err == nil {
 		for _, entry := range entries {
 			for _, saved := range s.saved {
-				if strings.HasPrefix(entry.Name(), saved+".") && !slices.Contains(s.written, entry.Name()) {
+				if strings.HasPrefix(entry.Name(), saved+".") && !slices.Contains(s.written, entry.Name()) && !slices.Contains(before, entry.Name()) {
 					s.written = append(s.written, entry.Name())
 				}
 			}
@@ -202,7 +209,9 @@ type session struct {
 	// written are the files of the evidence so far, by name.
 	written []string
 	// saved are the names given to the dialogs that ask where to save.
-	saved  []string
+	saved []string
+	// w and h are the size of the window, in points.
+	w, h   float32
 	report strings.Builder
 }
 
@@ -263,7 +272,8 @@ func open(config, out string) (*session, error) {
 			return nil
 		},
 	})
-	s.tt = ui.NewTesterWith(s.app.View, 1280, 800, ui.TesterOptions{})
+	s.w, s.h = 1280, 800
+	s.tt = ui.NewTesterWith(s.app.View, int(s.w), int(s.h), ui.TesterOptions{})
 	s.tt.SetScale(scale)
 	s.tt.Frame()
 	return s, nil
@@ -331,7 +341,12 @@ func (s *session) do(st step) (note string, err error) {
 			err = fmt.Errorf("nothing shows %q", strings.TrimSpace(text))
 			break
 		}
-		s.tt.Scroll(r.X+r.W/2, r.Y+r.H/2, 0, float32(dy))
+		x, y := r.X+r.W/2, r.Y+r.H/2
+		if x < 0 || y < 0 || x >= s.w || y >= s.h {
+			err = fmt.Errorf("%q is at (%.0f, %.0f), outside the window, so nothing there would scroll", strings.TrimSpace(text), x, y)
+			break
+		}
+		s.tt.Scroll(x, y, 0, float32(dy))
 	case "clickat", "rightclickat":
 		var x, y float32
 		if _, err = fmt.Sscan(st.arg, &x, &y); err != nil {
@@ -427,7 +442,8 @@ func (s *session) do(st step) (note string, err error) {
 		}
 		var data []byte
 		if data, err = os.ReadFile(filepath.Join(s.dir, st.arg)); err == nil {
-			if err = os.WriteFile(filepath.Join(s.out, file), data, 0o644); err == nil {
+			// connections.toml holds the passwords typed in the run, as a run has no keychain.
+			if err = os.WriteFile(filepath.Join(s.out, file), data, 0o600); err == nil {
 				note = fmt.Sprintf(" → [%s](%s)", file, file)
 			}
 		}
@@ -441,6 +457,7 @@ func (s *session) do(st step) (note string, err error) {
 		var w, h int
 		if _, err = fmt.Sscan(st.arg, &w, &h); err == nil {
 			s.tt.SetSize(w, h)
+			s.w, s.h = float32(w), float32(h)
 		}
 	default:
 		return "", fmt.Errorf("no step is named %q: run with -h for those there are", st.verb)
