@@ -72,7 +72,10 @@ A table's filter field has no find bar.
 The status line shows how many rows were read and how long the query took, or what the statement did, such as `UPDATE 3`.
 
 - Running several statements gives one tab per result: **Result 1**, **Result 2**, and so on.
-- Each result shows the time of its own statement. PixelRow sends the statements to the server together, so that time runs from the end of the result before it to the result's last row. If a statement fails, its result shows the time after the error.
+- On MySQL, MariaDB, TiDB, SQLite and Redis, each result shows the time of its own statement. PixelRow measures that time from the end of the result before it, or from the start of the run for the first result.
+- On MySQL, MariaDB and TiDB, a statement that returns no rows has no result. PixelRow counts its time in the next result, or in the last one when none follows.
+- PostgreSQL and CockroachDB return a run's results together, so each result shows the time of the whole run.
+- If a statement fails in a run of several, its result shows its time after the error.
 - The app keeps the first 1,000 rows of a result, and tells you if the query returned more: **Showing first 1,000 of 52,340 rows**. To keep more or fewer, set [`max_rows`](../config-file/#results) in the config file.
 - A database error is shown as the database reported it, with its detail and hint when it provides them.
 - When the database reports where an error is, the editor underlines the word there. Hover over it to read the message. The underline goes away when you edit the text or run again. PostgreSQL reports the place of most errors, and CockroachDB of syntax errors. MySQL, MariaDB, TiDB and SQLite report none.

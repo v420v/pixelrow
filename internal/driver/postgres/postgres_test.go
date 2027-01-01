@@ -143,6 +143,15 @@ func TestReadingAQuery(t *testing.T) {
 	})
 }
 
+func TestTimingStatements(t *testing.T) {
+	t.Run("says that the results of a run arrive together, so that none is timed alone", func(t *testing.T) {
+		var res driver.Results = &results{}
+		if b, ok := res.(driver.Batched); !ok || !b.Batched() {
+			t.Error("the results do not say they are held back to the end of the run")
+		}
+	})
+}
+
 func TestPort(t *testing.T) {
 	tests := []struct {
 		name string

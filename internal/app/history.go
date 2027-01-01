@@ -35,7 +35,8 @@ func (h *history) add(e historyEntry) {
 }
 
 // record keeps the query sql, run by hand at at, with what came of it.
-// r is the result the run ended at, and took the time of the whole run, which is more than that of r where it ran several statements.
+// r is the result the run ended at.
+// took is the time of the whole run, which is more than r's where the run had several statements.
 func (p *QueryPane) record(sql string, at time.Time, r *result, took time.Duration) {
 	if p.history == nil {
 		return
