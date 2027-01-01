@@ -219,6 +219,57 @@ func TestColumnKinds(t *testing.T) {
 	}
 }
 
+func TestColumnValues(t *testing.T) {
+	tests := []struct {
+		name string
+		oid  uint32
+		// labels are those of the column's type, as the server writes them in one array, and "" for a type that is no enum.
+		labels string
+		// want is nil for a column that takes any value.
+		want []string
+	}{
+		{name: "a boolean takes t and f, as the server writes true and false", oid: pgtype.BoolOID, want: []string{"t", "f"}},
+		{name: "an enum takes its labels in the order of its type", oid: 99999, labels: `["sad", "ok", "happy"]`, want: []string{"sad", "ok", "happy"}},
+		{name: "a label keeps its quote, its comma and its space", oid: 99999, labels: `["say \"hi\"", "a, b", " c "]`, want: []string{`say "hi"`, "a, b", " c "}},
+		{name: "a text takes any value", oid: pgtype.TextOID},
+		{name: "a number takes any value", oid: pgtype.Int4OID},
+		{name: "a type of the database's own that is no enum takes any value", oid: 99999},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var labels []byte
+			if tt.labels != "" {
+				labels = []byte(tt.labels)
+			}
+			if got := valuesOf(tt.oid, labels); !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTimesOfDay(t *testing.T) {
+	tests := []struct {
+		name string
+		oid  uint32
+		want bool
+	}{
+		{name: "time holds no date", oid: pgtype.TimeOID, want: true},
+		{name: "timetz holds no date", oid: pgtype.TimetzOID, want: true},
+		{name: "date holds a date", oid: pgtype.DateOID},
+		{name: "timestamp holds a date", oid: pgtype.TimestampOID},
+		{name: "timestamptz holds a date", oid: pgtype.TimestamptzOID},
+		{name: "text is no time", oid: pgtype.TextOID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := timeOnly(tt.oid); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTypeNames(t *testing.T) {
 	tests := []struct {
 		name string

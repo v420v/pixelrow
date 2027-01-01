@@ -92,6 +92,19 @@ CREATE TABLE "Mixed Case Table" (
     "日本語の列"  TEXT
 );
 
+-- A column for each editor of a cell. SQLite has no enum, and holds a column to no type: the last row has what the others would refuse.
+CREATE TABLE data_types (
+    id            INTEGER PRIMARY KEY,
+    label         TEXT NOT NULL,
+    a_boolean     BOOLEAN,
+    a_date        DATE,
+    a_time        TIME,
+    a_datetime    DATETIME,
+    a_timestamptz TIMESTAMP WITH TIME ZONE,
+    a_json        JSON,
+    a_text        TEXT
+);
+
 CREATE TABLE empty_table (
     id   INTEGER PRIMARY KEY,
     name TEXT NOT NULL
@@ -174,6 +187,12 @@ SELECT datetime('2024-06-01 00:00:00', '+' || (n * 11) || ' minutes'),
        CASE WHEN n % 5 = 3 THEN 'note ' || n || ' changed on two devices' END
 FROM seq;
 INSERT INTO sync_log VALUES ('2024-06-05 00:00:00', 'phone', 'pull', 'This row is here twice.'), ('2024-06-05 00:00:00', 'phone', 'pull', 'This row is here twice.');
+
+INSERT INTO data_types VALUES
+    (1, 'ordinary values', 1, '2024-02-29', '13:45:10', '2024-02-29 13:45:10', '2026-03-04 05:06:07+09:00', '{"name": "PixelRow", "tags": ["db", "client"], "nested": {"depth": 2}}', '{"json": "in a column of text"}'),
+    (2, 'all NULL', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (3, 'false, and the first day', 0, '0001-01-01', '00:00:00', '0001-01-01 00:00:00', '0001-01-01 00:00:00+00:00', '[]', ''),
+    (4, 'what no type holds SQLite to', 'yes', 'someday', 'noon', '0000-00-00 00:00:00', 'infinity', '{not json', 'plain text');
 
 INSERT INTO "Mixed Case Table" VALUES (1, 'a keyword as a column', 'space in the name', '値'), (2, NULL, NULL, NULL);
 

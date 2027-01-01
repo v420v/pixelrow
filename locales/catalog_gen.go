@@ -1302,6 +1302,40 @@ func (msgs Messages) SidebarDumpTable() string {
 	return Catalog.Format(msgs.locale, "sidebarDumpTable", nil)
 }
 
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language the app shows.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func SidebarRefreshMaterializedView() string {
+	return In(i18n.Locale()).SidebarRefreshMaterializedView()
+}
+
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language of msgs.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func (msgs Messages) SidebarRefreshMaterializedView() string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshMaterializedView", nil)
+}
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func SidebarRefreshing(name string) string { return In(i18n.Locale()).SidebarRefreshing(name) }
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func (msgs Messages) SidebarRefreshing(name string) string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshing", map[string]any{"name": name})
+}
+
 // SidebarDiagram says "ER Diagram"
 // in the language the app shows.
 //
@@ -2296,6 +2330,70 @@ func ValueFormatted() string { return In(i18n.Locale()).ValueFormatted() }
 // After the size of a value that is shown laid out, as JSON is.
 func (msgs Messages) ValueFormatted() string {
 	return Catalog.Format(msgs.locale, "valueFormatted", nil)
+}
+
+// ValueApply says "Apply"
+// in the language the app shows.
+//
+// The button of the value panel, while it edits a cell of JSON, that makes
+// its text the cell's value, to be committed with the other changes.
+func ValueApply() string { return In(i18n.Locale()).ValueApply() }
+
+// ValueApply says "Apply"
+// in the language of msgs.
+//
+// The button of the value panel, while it edits a cell of JSON, that makes
+// its text the cell's value, to be committed with the other changes.
+func (msgs Messages) ValueApply() string {
+	return Catalog.Format(msgs.locale, "valueApply", nil)
+}
+
+// ValueApplyTip says "Make this text the cell's value"
+// in the language the app shows.
+//
+// The tooltip of valueApply.
+func ValueApplyTip() string { return In(i18n.Locale()).ValueApplyTip() }
+
+// ValueApplyTip says "Make this text the cell's value"
+// in the language of msgs.
+//
+// The tooltip of valueApply.
+func (msgs Messages) ValueApplyTip() string {
+	return Catalog.Format(msgs.locale, "valueApplyTip", nil)
+}
+
+// ValueNotJSON says "Not JSON at line {line}, column {column}"
+// in the language the app shows.
+//
+// In the value panel, when the text typed for a cell of JSON is refused.
+// The line and the column, both counted from 1, are where the text stops
+// being JSON.
+func ValueNotJSON(line int, column int) string { return In(i18n.Locale()).ValueNotJSON(line, column) }
+
+// ValueNotJSON says "Not JSON at line {line}, column {column}"
+// in the language of msgs.
+//
+// In the value panel, when the text typed for a cell of JSON is refused.
+// The line and the column, both counted from 1, are where the text stops
+// being JSON.
+func (msgs Messages) ValueNotJSON(line int, column int) string {
+	return Catalog.Format(msgs.locale, "valueNotJSON", map[string]any{"line": line, "column": column})
+}
+
+// EditCalendar says "Choose a Date"
+// in the language the app shows.
+//
+// The button after the text of a cell being edited that holds a date, which
+// opens a calendar.
+func EditCalendar() string { return In(i18n.Locale()).EditCalendar() }
+
+// EditCalendar says "Choose a Date"
+// in the language of msgs.
+//
+// The button after the text of a cell being edited that holds a date, which
+// opens a calendar.
+func (msgs Messages) EditCalendar() string {
+	return Catalog.Format(msgs.locale, "editCalendar", nil)
 }
 
 // EditViewValue says "View Value"

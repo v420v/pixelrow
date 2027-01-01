@@ -9,6 +9,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
 - The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**.
+- The menu of a PostgreSQL or CockroachDB materialized view has **Refresh Materialized View** after **Dump Table…**. A table, a view and the other kinds of database do not have the item.
 - The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
 
 ## How to get to it (user POV)
@@ -86,6 +87,32 @@ shot serials The tab holds the trigger on showcase.serials
 | `blog` | `showcase` | `Mixed Case Trigger` |
 | `helpdesk` | `helpdesk` | `satisfaction_ratings_solved` |
 | `notes` | `main` | `notes_touch` |
+
+### Materialized views
+
+**Refresh Materialized View** fills a view again. The proof is a row the view did not have before: write to a table the view reads, refresh, and reload the tab of the view.
+
+```
+click Shop
+click shop
+see shop: Connected
+click audit
+click public
+rightclick product_sales
+items
+menu Refresh Materialized View
+```
+
+| Connection | Schema | Materialized view | What it reads |
+| --- | --- | --- | --- |
+| `shop` | `public` | `product_sales` | `products` and `order_items` |
+| `warehouse`, read-only | `reports` | `monthly_sales` | |
+| `ledger` | `public` | `daily_volume` | the `transfers` whose status is `posted` |
+
+- The refresh of these views ends within a frame or two, so the spinner is rarely in a picture. What stays to `see` is the error of a refresh that failed, under the view.
+- On `warehouse` the item is there and disabled: `refused menu Refresh Materialized View`, then `closemenu`.
+- For a refresh that fails, make the query of a view fail on the rows it reads now, such as a division by a column that a later `UPDATE` sets to 0.
+- `rightclick orders`, then `items`, shows that a table has no such item.
 
 ## Gotchas
 
