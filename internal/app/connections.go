@@ -700,9 +700,12 @@ func (n *connNode) connected() bool { return n.browser != nil && n.browser.loade
 
 func (s *connections) connect(n *connNode) {
 	name := n.conf.Name
+	ctx, stop := context.WithCancel(context.Background())
 	n.browser = &browser{
 		open:   func(ctx context.Context) (driver.Conn, error) { return s.dial(ctx, name) },
 		update: s.update,
+		ctx:    ctx,
+		stop:   stop,
 	}
 	n.browser.load()
 }

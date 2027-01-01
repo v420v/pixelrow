@@ -9,7 +9,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
 - The menu of a connection: **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…**.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**.
-- The menu of a materialized view of PostgreSQL or CockroachDB has **Refresh Materialized View** after **Dump Table…**. A table, a view and the other kinds of database do not have the item.
+- The menu of a PostgreSQL or CockroachDB materialized view has **Refresh Materialized View** after **Dump Table…**. A table, a view and the other kinds of database do not have the item.
 - The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
 
 ## How to get to it (user POV)

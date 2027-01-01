@@ -46,6 +46,9 @@ func newRefreshingConn() *refreshingConn {
 	return &refreshingConn{asked: make(chan string, 1), ended: make(chan error, 8), release: make(chan error)}
 }
 
+// A session whose statement was canceled answers nothing more, so the tree gives it up.
+func (c *refreshingConn) Ping(ctx context.Context) error { return ctx.Err() }
+
 func (c *refreshingConn) Refresh(ctx context.Context, schema, name string) (err error) {
 	c.asked <- schema + "." + name
 	select {
@@ -55,6 +58,17 @@ func (c *refreshingConn) Refresh(ctx context.Context, schema, name string) (err 
 	}
 	c.ended <- err
 	return err
+}
+
+// countingDriver sends to opens each time a session is opened.
+type countingDriver struct {
+	connDriver
+	opens chan struct{}
+}
+
+func (d countingDriver) Open(ctx context.Context, conf driver.Config) (driver.Conn, error) {
+	d.opens <- struct{}{}
+	return d.connDriver.Open(ctx, conf)
 }
 
 // salesTree is the window of an app that has one connection, free, open over conn with the tables of its schema read.
@@ -177,11 +191,13 @@ func TestRefreshingAMaterializedView(t *testing.T) {
 			t.Error("the row of the view still says it is busy")
 		}
 	})
-	t.Run("does not offer a second refresh of a view that is being refreshed", func(t *testing.T) {
+	t.Run("shows the item disabled while the view is being refreshed", func(t *testing.T) {
 		conn := newRefreshingConn()
 		tester, _ := salesTree(t, "", conn)
 		refreshSales(t, tester, conn)
-		menuOf(t, tester, "sales")
+		if menu := menuOf(t, tester, "sales"); !slices.Contains(menu, item) {
+			t.Fatalf("the menu holds %q", menu)
+		}
 		if tester.ChooseMenuItem(item) == nil {
 			t.Error("the item was chosen")
 		}
@@ -210,6 +226,24 @@ func TestRefreshingAMaterializedView(t *testing.T) {
 			}
 		}
 	})
+	t.Run("keeps the error when the tree is read again", func(t *testing.T) {
+		conn := newRefreshingConn()
+		tester, step := salesTree(t, "", conn)
+		refreshSales(t, tester, conn)
+		conn.release <- &driver.Error{Message: `relation "orders" does not exist`}
+		step(t)
+		menuOf(t, tester, "free")
+		if err := tester.ChooseMenuItem(locales.SidebarRefresh()); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		// The schemas, and then the tables of the one that is open.
+		step(t)
+		step(t)
+		if !tester.HasText(`relation "orders" does not exist`) {
+			t.Errorf("the tree shows %q", tester.Texts())
+		}
+	})
 	t.Run("takes the error away once the view is refreshed", func(t *testing.T) {
 		conn := newRefreshingConn()
 		tester, step := salesTree(t, "", conn)
@@ -221,6 +255,53 @@ func TestRefreshingAMaterializedView(t *testing.T) {
 		step(t)
 		if tester.HasText(`relation "orders" does not exist`) {
 			t.Errorf("the tree shows %q", tester.Texts())
+		}
+	})
+	t.Run("does not connect again for what waited behind a refresh when the connection is disconnected", func(t *testing.T) {
+		conn := newRefreshingConn()
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte("[connections.free]\nhost = \"h\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		shows := make(chan func(), 8)
+		opens := make(chan struct{}, 8)
+		a := New(Options{
+			Drivers:    map[string]driver.Driver{"postgres": countingDriver{connDriver{conn: conn}, opens}},
+			ConfigPath: path,
+			Update:     func(fn func()) { shows <- fn },
+		})
+		tester := ui.NewTester(a.View, 900, 600)
+		tester.Frame()
+		if err := tester.Click("free"); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		for range 2 {
+			(<-shows)()
+			tester.Frame()
+		}
+		refreshSales(t, tester, conn)
+		// The tree is read again, which waits for the refresh.
+		menuOf(t, tester, "free")
+		if err := tester.ChooseMenuItem(locales.SidebarRefresh()); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		menuOf(t, tester, "free")
+		if err := tester.ChooseMenuItem(locales.SidebarDisconnect()); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		// The refresh and the reading that waited behind it both end.
+		for range 2 {
+			select {
+			case <-shows:
+			case <-time.After(5 * time.Second):
+				t.Fatal("what ran in the tree did not end")
+			}
+		}
+		if got := len(opens); got != 1 {
+			t.Errorf("the connection was opened %d times, want 1", got)
 		}
 	})
 	t.Run("stops a refresh that runs when the connection is disconnected", func(t *testing.T) {

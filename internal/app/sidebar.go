@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -31,8 +33,10 @@ type browser struct {
 	rolesErr error
 	// refreshes is set once the session is known to be of a database that refreshes its materialized views.
 	refreshes bool
-	// stops cancel the refreshes that run, each by the key of its view.
-	stops map[string]context.CancelFunc
+	// ctx ends once the browser is closed, which stop does: what waits for the session then opens none.
+	// Both are nil in a browser that was not made to connect, which never ends.
+	ctx  context.Context
+	stop context.CancelFunc
 
 	mu     sync.Mutex
 	conn   driver.Conn
@@ -79,9 +83,9 @@ type schemaNode struct {
 	triggersOpen bool
 	// triggersErr is why the triggers could not be read, which leaves the tables to show.
 	triggersErr error
-	// refreshing are the materialized views being refreshed, by name.
+	// refreshing and refreshErrs are by the name of a materialized view.
 	refreshing map[string]bool
-	// refreshErrs is why the last refresh of a materialized view failed, by name, until another of it ends or the tables are read again.
+	// refreshErrs is why the last refresh of a view failed, until another of it starts or the view is gone from the tables.
 	refreshErrs map[string]error
 }
 
@@ -265,7 +269,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				}
 				if b.refreshes && table.Kind == driver.KindMaterializedView &&
 					m.Item(locales.SidebarRefreshMaterializedView()).Disabled(actions.readOnly || busy).Chosen() {
-					b.refresh(n, key, table.Name)
+					b.refresh(n, table.Name)
 				}
 			})
 			if open {
@@ -547,30 +551,25 @@ func (b *browser) loadTables(n *schemaNode) {
 			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 			n.sequences, n.sequencesErr = sequences, sequencesErr
 			n.triggers, n.triggersErr = triggers, triggersErr
-			n.refreshErrs = nil
+			maps.DeleteFunc(n.refreshErrs, func(name string, _ error) bool {
+				return !slices.ContainsFunc(tables, func(t driver.Table) bool { return t.Name == name })
+			})
 		})
 	}()
 }
 
-// refresh fills the materialized view name of n again, whose key in the tree is key.
-// It takes as long as the database does: closing the browser is what stops it.
-func (b *browser) refresh(n *schemaNode, key, name string) {
-	ctx, cancel := context.WithCancel(context.Background())
-	if b.stops == nil {
-		b.stops = map[string]context.CancelFunc{}
-	}
+// It is called on the UI thread, and takes as long as the database does: closing the browser is what stops it.
+func (b *browser) refresh(n *schemaNode, name string) {
 	if n.refreshing == nil {
 		n.refreshing = map[string]bool{}
 	}
-	b.stops[key], n.refreshing[name] = cancel, true
+	n.refreshing[name] = true
 	delete(n.refreshErrs, name)
 	go func() {
-		err := b.session(ctx, 0, func(ctx context.Context, conn driver.Conn) error {
+		err := b.session(0, func(ctx context.Context, conn driver.Conn) error {
 			return conn.(driver.Refreshing).Refresh(ctx, n.name, name)
 		})
-		cancel()
 		b.update(func() {
-			delete(b.stops, key)
 			delete(n.refreshing, name)
 			if err != nil {
 				if n.refreshErrs == nil {
@@ -641,31 +640,38 @@ func (b *browser) trigger(schema string, t driver.Trigger, done func(ddl string,
 }
 
 func (b *browser) withConn(fn func(ctx context.Context, conn driver.Conn) error) error {
-	return b.session(context.Background(), 15*time.Second, fn)
+	return b.session(treeTimeout, fn)
 }
 
+// treeTimeout is how long the tree waits for the database to answer one of its questions, and for a session to open.
+const treeTimeout = 15 * time.Second
+
 // session gives fn the session of the tree, opened first if needed, once whatever else uses it is done.
-// fn has limit from then on, or as long as parent lasts when limit is 0.
-func (b *browser) session(parent context.Context, limit time.Duration, fn func(ctx context.Context, conn driver.Conn) error) error {
+// fn has limit from then on, or until the browser is closed when limit is 0.
+func (b *browser) session(limit time.Duration, fn func(ctx context.Context, conn driver.Conn) error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	ctx, cancel := parent, context.CancelFunc(func() {})
-	if limit > 0 {
-		ctx, cancel = context.WithTimeout(parent, limit)
-	}
+	life := cmp.Or(b.ctx, context.Background())
+	// Opening and asking whether the session still answers are bounded whatever fn is given.
+	bounded, cancel := context.WithTimeout(life, cmp.Or(limit, treeTimeout))
 	defer cancel()
-	if b.closed {
+	ctx := bounded
+	if limit == 0 {
+		ctx = life
+	}
+	// A browser that is closing has canceled what ran, which leaves no session: what waited behind it must not open another.
+	if b.closed || life.Err() != nil {
 		return context.Canceled
 	}
 	if b.conn == nil {
-		conn, err := b.open(ctx)
+		conn, err := b.open(bounded)
 		if err != nil {
 			return err
 		}
 		b.conn = conn
 	}
 	err := fn(ctx, b.conn)
-	if err != nil && b.conn.Ping(ctx) != nil {
+	if err != nil && b.conn.Ping(bounded) != nil {
 		b.conn.Close()
 		b.conn = nil
 	}
@@ -674,8 +680,8 @@ func (b *browser) session(parent context.Context, limit time.Duration, fn func(c
 
 // close waits for any ongoing load to finish before closing the connection. The browser is not used again.
 func (b *browser) close() {
-	for _, stop := range b.stops {
-		stop()
+	if b.stop != nil {
+		b.stop()
 	}
 	go func() {
 		b.mu.Lock()
