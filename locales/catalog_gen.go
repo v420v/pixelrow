@@ -2438,6 +2438,36 @@ func (msgs Messages) CopyAsJSON() string {
 	return Catalog.Format(msgs.locale, "copyAsJSON", nil)
 }
 
+// CopyAsMarkdown says "Copy as Markdown"
+// in the language the app shows.
+//
+// In the menu of the cells chosen: copies them as a Markdown table.
+func CopyAsMarkdown() string { return In(i18n.Locale()).CopyAsMarkdown() }
+
+// CopyAsMarkdown says "Copy as Markdown"
+// in the language of msgs.
+//
+// In the menu of the cells chosen: copies them as a Markdown table.
+func (msgs Messages) CopyAsMarkdown() string {
+	return Catalog.Format(msgs.locale, "copyAsMarkdown", nil)
+}
+
+// CopyAsInsert says "Copy as INSERT"
+// in the language the app shows.
+//
+// In the menu of the cells chosen: copies them as INSERT statements of SQL.
+// INSERT is a word of SQL and stays as it is.
+func CopyAsInsert() string { return In(i18n.Locale()).CopyAsInsert() }
+
+// CopyAsInsert says "Copy as INSERT"
+// in the language of msgs.
+//
+// In the menu of the cells chosen: copies them as INSERT statements of SQL.
+// INSERT is a word of SQL and stays as it is.
+func (msgs Messages) CopyAsInsert() string {
+	return Catalog.Format(msgs.locale, "copyAsInsert", nil)
+}
+
 // ExportExport says "Export"
 // in the language the app shows.
 //
@@ -2492,6 +2522,50 @@ func ExportAsJSON() string { return In(i18n.Locale()).ExportAsJSON() }
 // In the menu of the export button.
 func (msgs Messages) ExportAsJSON() string {
 	return Catalog.Format(msgs.locale, "exportAsJSON", nil)
+}
+
+// ExportAsTSV says "Export as TSV…"
+// in the language the app shows.
+//
+// In the menu of the export button.
+func ExportAsTSV() string { return In(i18n.Locale()).ExportAsTSV() }
+
+// ExportAsTSV says "Export as TSV…"
+// in the language of msgs.
+//
+// In the menu of the export button.
+func (msgs Messages) ExportAsTSV() string {
+	return Catalog.Format(msgs.locale, "exportAsTSV", nil)
+}
+
+// ExportAsMarkdown says "Export as Markdown…"
+// in the language the app shows.
+//
+// In the menu of the export button: writes a Markdown table.
+func ExportAsMarkdown() string { return In(i18n.Locale()).ExportAsMarkdown() }
+
+// ExportAsMarkdown says "Export as Markdown…"
+// in the language of msgs.
+//
+// In the menu of the export button: writes a Markdown table.
+func (msgs Messages) ExportAsMarkdown() string {
+	return Catalog.Format(msgs.locale, "exportAsMarkdown", nil)
+}
+
+// ExportAsInsert says "Export as INSERT…"
+// in the language the app shows.
+//
+// In the menu of the export button: writes INSERT statements of SQL. INSERT
+// is a word of SQL and stays as it is.
+func ExportAsInsert() string { return In(i18n.Locale()).ExportAsInsert() }
+
+// ExportAsInsert says "Export as INSERT…"
+// in the language of msgs.
+//
+// In the menu of the export button: writes INSERT statements of SQL. INSERT
+// is a word of SQL and stays as it is.
+func (msgs Messages) ExportAsInsert() string {
+	return Catalog.Format(msgs.locale, "exportAsInsert", nil)
 }
 
 // ExportFailed says "Could not export: {reason}"

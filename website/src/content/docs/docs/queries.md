@@ -106,6 +106,11 @@ Select cells and press <kbd>⌘</kbd><kbd>C</kbd>, or right-click for more:
 | **Copy with Headers** | The same, under a line of column names |
 | **Copy as CSV** | The cells as CSV, under a line of column names |
 | **Copy as JSON** | The cells as an array with one object per row, keyed by column name |
+| **Copy as Markdown** | The cells as a Markdown table, under a line of column names |
+| **Copy as INSERT** | An `INSERT` statement for each row, with the columns of the cells |
+
+**Copy as INSERT** works on the rows of a table, not on a query's result, which names no table to insert into.
+It is disabled when the cells include a binary column.
 
 A single cell is copied as just its value.
 To write every row to a file, use **Export**: see [Exports, dumps, and SQL files](../files/).

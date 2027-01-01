@@ -114,6 +114,8 @@ type result struct {
 
 	// query is what was asked of the pane's table to get the rows, with its keys, or nil for the result of a query written by hand.
 	query *driver.Query
+	// into is the table of SQL the rows are of, or nil where they are of none: the result of a query, or rows that are no table's.
+	into *into
 	// more is set while the table may have rows after these, which the next page asks for.
 	more bool
 	// pageErr is what stopped a page after the first, whose rows stay as they are.
@@ -820,6 +822,10 @@ func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool
 	var paged bool
 	r.sql, paged = p.drv.Select(q)
 	r.query = &q
+	// A database that takes no page is not one of SQL, whose rows no INSERT puts back.
+	if paged {
+		r.into = &into{drv: p.drv, table: p.drv.QuoteIdent(q.Schema) + "." + p.drv.QuoteIdent(q.Table)}
+	}
 	// A database that takes no page is not read past what a result keeps.
 	limit := 0
 	if !paged {

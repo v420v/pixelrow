@@ -1,20 +1,28 @@
 ---
 title: Exports, dumps, and SQL files
-description: Write rows to CSV or JSON, dump a schema or a table, and run a SQL file.
+description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a schema or a table, and run a SQL file.
 ---
 
-Rows can be exported as CSV or JSON, and schemas can be dumped to and loaded from SQL files.
+Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files.
 Only one dump, SQL file, or export runs at a time. While it runs, it is shown at the bottom of the sidebar with a button to cancel it.
 
 ## Export rows
 
-**Export**, below a result, writes its rows to a file, with **Export as CSV…** or **Export as JSON…**.
+**Export**, below a result, writes its rows to a file: **Export as CSV…**, **Export as JSON…**, **Export as TSV…**, **Export as Markdown…**, or **Export as INSERT…**.
 
 - For a table, it writes every row that matches the current filter, in the current order, not just the rows already loaded.
 - For a query, it writes the rows the app kept (the first 1,000, or the number you set as [`max_rows`](../config-file/#results)), and tells you if the query returned more.
 
 In CSV, `NULL` is an empty field, and the first line names the columns.
 In JSON, the file is an array with one object per row. Numbers and booleans keep their types, `NULL` becomes `null`, and a JSON column is written as JSON, not as a string.
+In TSV, tabs separate the fields, the first line names the columns, and `NULL` is an empty field.
+In Markdown, the file is a table under a line of column names, with `NULL` written as `NULL`.
+
+**Export as INSERT…** writes a `.sql` file with one `INSERT` statement per row.
+Numbers and booleans are written as they are, `NULL` as `NULL`, and every other value as quoted text.
+It works on the rows of a table, not on a query's result, and is disabled for a table with a binary column.
+
+> **Note:** The statements name every column. If the table has a column the database computes, such as a generated column, the database refuses them. Remove that column from the statements before you run the file.
 
 ## Dump a schema or a table
 
