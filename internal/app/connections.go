@@ -100,6 +100,12 @@ type connections struct {
 	// search is what the tree is narrowed down to, as typed.
 	search    string
 	searchBox ui.Handle
+	// seeking is set while a hidden sidebar comes back for its search field to take the keyboard, and arrived is when the sidebar was all in the window, or zero before that.
+	seeking bool
+	arrived time.Time
+	// away is set from when the sidebar hides until its pager is laid out again.
+	// The pager says nothing of the space in view meanwhile, which is the one at goal.
+	away bool
 
 	// mu guards confs, tools, tunnels and what follows them, which connections being opened read off the UI thread.
 	// The UI thread alone writes all of them but tunnels, so it reads those without the lock.
@@ -185,6 +191,9 @@ func spacesOf(nodes []*connNode) []space {
 
 // shown is the index of the space whose page the pager is nearest to.
 func (s *connections) shown() int {
+	if s.away {
+		return max(0, min(s.goal, len(s.spaces)-1))
+	}
 	if s.pager.MaxX <= 0 {
 		return 0
 	}
@@ -272,7 +281,16 @@ func (s *connections) show(i int) {
 		return
 	}
 	s.goal = max(0, min(i, last))
-	s.pager.ScrollTo(s.pager.MaxX*float32(s.goal)/float32(last), 0, slide)
+	// A pager that is away is placed at goal once it is back.
+	if !s.away {
+		s.pager.ScrollTo(s.pager.MaxX*float32(s.goal)/float32(last), 0, slide)
+	}
+}
+
+// step stops at the first and the last space.
+func (s *connections) step(n int) {
+	// From where the pager is going, so that steps in a row each go one space further.
+	s.show(s.at() + n)
 }
 
 // space is the name of the space that shows, which is "" before the config file is read.
@@ -337,8 +355,19 @@ func (s *connections) view(c *ui.Context) {
 		})
 		query := strings.ToLower(strings.TrimSpace(s.search))
 		// A page is as large as the pager, which is known only once laid out: a frame built for another size asks for one more.
-		if b := s.pager.Bounds(c); b.W != s.page.W || b.H != s.page.H || !s.paged {
+		// A pager back from a hidden sidebar has no size in its first frame, and its pages keep the one they had: without a size they would leave it nowhere to scroll to, and it would come back on the first space.
+		back := s.paged && s.pager.Bounds(c) == (ui.Rect{})
+		if b := s.pager.Bounds(c); !back && (b.W != s.page.W || b.H != s.page.H || !s.paged) {
 			s.page, s.paged = b, true
+			c.Invalidate()
+		}
+		// Laid out again, the pager knows how far it goes, which a reload while it was away may have changed.
+		if s.away && !s.hidden && !back {
+			s.away = false
+			s.pager = ui.ScrollState{Handle: s.pager.Handle, MaxX: s.pager.MaxX}
+			if last := len(s.spaces) - 1; last > 0 {
+				s.pager.X = s.pager.MaxX * float32(min(s.goal, last)) / float32(last)
+			}
 			c.Invalidate()
 		}
 		// Fingers that leave slowly are carried on by nothing, so that only their rest tells that they left.
@@ -367,7 +396,45 @@ func (s *connections) view(c *ui.Context) {
 	})
 }
 
-func (s *connections) toggle() { s.hidden = !s.hidden }
+func (s *connections) toggle() {
+	if !s.hidden && !s.away {
+		s.goal = s.at()
+		s.away = true
+	}
+	s.hidden, s.seeking = !s.hidden, false
+}
+
+// at is the space the pager shows, or is on its way to.
+func (s *connections) at() int {
+	if s.pager.Scrolling() {
+		return s.goal
+	}
+	return s.shown()
+}
+
+// A sidebar on its way in has no field yet, which the handle waits for.
+func (s *connections) focusSearch() {
+	s.seeking, s.arrived, s.hidden = true, time.Time{}, false
+	s.searchBox.Focus()
+}
+
+// arrive is called as the window is built with the sidebar all in it.
+// The window is built anew around a sidebar that arrived, and the editor of a query takes the keyboard in the frame it first shows, whatever else asked for it in that frame.
+// So the search field that brought the sidebar back asks for the keyboard again in a frame after that one.
+func (s *connections) arrive(c *ui.Context) {
+	if !s.seeking {
+		return
+	}
+	switch now := c.Now(); {
+	case s.arrived.IsZero():
+		s.arrived = now
+	case now.After(s.arrived):
+		s.seeking = false
+		s.searchBox.Focus()
+		return
+	}
+	c.After(time.Millisecond)
+}
 
 func (s *connections) scroll(space string) *ui.ScrollState {
 	if s.scrolls == nil {

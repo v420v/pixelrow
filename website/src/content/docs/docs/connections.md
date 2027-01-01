@@ -94,7 +94,7 @@ To stop keeping a password of `config.toml` in plain text, delete that connectio
 | **Open Config File** | Opens the config file in your system's default editor |
 | **Reload** | Reads the config file again |
 
-The app reads the config file when it starts, and again only when you click **Reload**.
+The app reads the config file when it starts, and again only when you click **Reload** or press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>R</kbd>.
 If the file has an error, the sidebar shows what is wrong, with the line number for a syntax error. Connections that were already loaded stay as they were.
 
 ## Hide the sidebar
@@ -181,6 +181,7 @@ The app only reads roles: it has nothing that creates one or changes what one ma
 
 The field at the top of the sidebar searches connections, databases, tables, functions, procedures, and roles. It matches any part of a name and ignores case.
 Tables, functions, procedures, and roles are searched only in open connections, since the app does not connect to the others just to search.
+To put the keyboard in the field, press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>F</kbd>. If the sidebar is hidden, the keys show it first.
 
 ## Tell connections apart
 

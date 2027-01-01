@@ -7,6 +7,8 @@ A query tab has an editor, and shows the result of the statement the caret is in
 - Running: **Cmd+Enter** runs the statement under the caret.
 - The line under the result: `1 row · 32 ms`.
 - An error: the result shows what the database said, and the editor underlines the word where the database placed it.
+- **History**: the button of the toolbar, or **Cmd+Shift+Y**, which opens and closes it.
+- The tabs: **Cmd+W** closes the tab in front unless it is pinned, and **Cmd+Shift+]** and **Cmd+Shift+[**, or **Ctrl+Tab** and **Ctrl+Shift+Tab**, go to the next and the previous tab of the pane.
 
 ## How to get to it (user POV)
 
@@ -37,5 +39,7 @@ see 1 row ·
 - `key escape` before `key cmd+enter` closes the completions, which would otherwise be in the picture.
 
 - The editor has the focus in a new tab, so `type` goes to it. After a click elsewhere it does not.
+- The keys of the tabs are `key cmd+w`, `key cmd+shift+]`, `key cmd+shift+[`, `key ctrl+tab` and `key ctrl+shift+tab`. A tab that left the front is `gone` by a text only it has, as its result: the titles of the tabs in the bar all stay in the window.
+- `key cmd+shift+y` opens the history, which shows `No query has run on this connection yet` or the queries run. The same key closes it.
 - `type` with `\n` writes several lines. The completions may open while typing: `key escape` closes them.
 - A statement that writes on a read-only connection is refused, which is the result to prove there.

@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -28,6 +29,10 @@ func main() {
 		log.Fatal(err)
 	}
 	mygo.App.WhenReady(func() {
+		// Elsewhere the toolkit gives the app no menu bar, and every key reaches the window.
+		if runtime.GOOS == "darwin" {
+			mygo.App.SetMenu(menu())
+		}
 		var win *mygo.Window
 		// Results arrive from other goroutines: RunOnMain reads win on the thread that sets it.
 		update := func(fn func()) {

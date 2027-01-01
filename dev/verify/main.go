@@ -48,7 +48,7 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   items <name>         write the items of the menu that is open to <name>.txt: a picture does not show a menu
   closemenu            close the menu that is open
   type <text>          type the text, with \n for a line break and \t for a tab
-  key <keys>           press a key, as cmd+enter, shift+tab, escape or cmd+c
+  key <keys>           press a key, as cmd+enter, shift+tab, escape, cmd+c or cmd+shift+]
   wait <text>          wait until a text of the window is exactly that, for 20 seconds at most
   see <part>           wait until a text of the window contains that
   gone <part>          wait until no text of the window contains that
@@ -574,6 +574,7 @@ var keys = map[string]ui.Key{
 	"enter": ui.KeyEnter, "escape": ui.KeyEscape, "backspace": ui.KeyBackspace, "tab": ui.KeyTab, "space": ui.KeySpace, "delete": ui.KeyDelete,
 	"home": ui.KeyHome, "end": ui.KeyEnd, "pageup": ui.KeyPageUp, "pagedown": ui.KeyPageDown,
 	"left": ui.KeyLeft, "right": ui.KeyRight, "up": ui.KeyUp, "down": ui.KeyDown,
+	"[": ui.KeyBracketLeft, "]": ui.KeyBracketRight,
 }
 
 // parseKey reads keys written as cmd+shift+f: modifiers, then one key, which is a name of keys, a letter or a digit.

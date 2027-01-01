@@ -187,11 +187,7 @@ func (a *App) Close() {
 
 func (a *App) View(c *ui.Context) {
 	useTheme(c)
-	c.OnWindowShortcut(ui.Cmd, ui.KeyT, func() {
-		if a.connections.selected != "" {
-			a.newQuery(a.connections.selected)
-		}
-	})
+	a.shortcuts(c)
 	hidden := a.connections.hidden
 	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
 	t := c.Theme()
@@ -250,6 +246,7 @@ func (a *App) View(c *ui.Context) {
 		// On its way it is placed by hand, over the room the tabs leave it, as wide as it is at rest so that what it holds slides and is not laid out anew.
 		switch {
 		case shown >= 1:
+			a.connections.arrive(c)
 			ui.Split(c, &a.sidebarWidth, sidebar, tabs).Fill()
 		case shown > 0:
 			tabs()
@@ -268,6 +265,26 @@ func (a *App) View(c *ui.Context) {
 	a.fileRunner.dialog(c)
 	a.editor.dialog(c)
 	a.importer.dialog(c)
+}
+
+// Those of a query and of a table are the pane's own, as only the pane with the focus takes them.
+// A text field other than an editor takes the arrows with any modifier, and the keys it edits with, before the window sees them: the keys of the spaces and of the history wait for the keyboard to leave it.
+func (a *App) shortcuts(c *ui.Context) {
+	c.OnWindowShortcut(ui.Cmd, ui.KeyT, func() {
+		if a.connections.selected != "" {
+			a.newQuery(a.connections.selected)
+		}
+	})
+	c.OnWindowShortcut(ui.Cmd, ui.KeyW, a.closeShown)
+	next, previous := func() { a.stepTab(1) }, func() { a.stepTab(-1) }
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight, next)
+	c.OnWindowShortcut(ui.Ctrl, ui.KeyTab, next)
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft, previous)
+	c.OnWindowShortcut(ui.Ctrl|ui.Shift, ui.KeyTab, previous)
+	c.OnWindowShortcut(ui.Cmd|ui.Alt, ui.KeyRight, func() { a.connections.step(1) })
+	c.OnWindowShortcut(ui.Cmd|ui.Alt, ui.KeyLeft, func() { a.connections.step(-1) })
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyF, a.connections.focusSearch)
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyR, a.connections.reloadAsked)
 }
 
 // sidebarGlide is how long the sidebar takes to slide in and out, as areaGlide is for the areas.
@@ -1230,6 +1247,45 @@ func (a *App) closeTab(i int) {
 	}
 	// Alone in its space: arrange chooses a tab of the space that comes into view.
 	a.active = min(i, max(len(a.tabs)-1, 0))
+}
+
+// shown returns the tab in front, or nil when the space in view has none.
+// It is asked between two builds, when the tab in front can be one of a space that left the view.
+func (a *App) shown() *tab {
+	if a.active >= len(a.tabs) || !slices.Contains(a.bar, a.tabs[a.active]) {
+		return nil
+	}
+	return a.tabs[a.active]
+}
+
+// A pinned tab has no button that closes it in the bar, and stays open under the key too.
+func (a *App) closeShown() {
+	if tb := a.shown(); tb != nil && !tb.pinned {
+		a.closeTab(a.active)
+	}
+}
+
+// stepTab brings to the front the tab n places after the one in front in the bar of its area, which goes around at its ends.
+func (a *App) stepTab(n int) {
+	tb := a.shown()
+	if tb == nil {
+		return
+	}
+	// No two areas share an id, whatever their spaces.
+	var bar []int
+	for i, other := range a.tabs {
+		if other.area == tb.area {
+			bar = append(bar, i)
+		}
+	}
+	at := (slices.Index(bar, a.active) + n) % len(bar)
+	if at < 0 {
+		at += len(bar)
+	}
+	if bar[at] != a.active {
+		// The keyboard was in the tab that leaves the front, and goes to the one that comes there.
+		a.active, a.refocus = bar[at], true
+	}
 }
 
 // sweeps reports whether sweep closes tb: a tab with edits not yet committed stays, as closing it would lose them without a word, and so does one the user pinned, to keep.
