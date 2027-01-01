@@ -136,6 +136,14 @@ const (
 	tabsGap   = 2
 	smallText = 12
 	tinyText  = 11
+	// findField is the most a field of the find bar of an editor is wide.
+	findField = 300
+	// findCount keeps the buttons of the find bar in place as the count of matches changes.
+	findCount = 72
+	// findCounted is the least width of an editor whose find bar shows the count of matches,
+	// and findWhole of one whose bar shows more than its fields.
+	findCounted = 560
+	findWhole   = 360
 	// itemRadius rounds what a panel fills: the search field, the items of the tree and the buttons under the pointer or chosen, and the tabs.
 	itemRadius = 7
 	// searchHeight is how tall the search field of the sidebar is.

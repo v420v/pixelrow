@@ -79,6 +79,8 @@ type QueryPane struct {
 	follow func(schema, table, cond string)
 
 	editor *editor.State
+	// wide is the width the editor had in the frame before, which its find bar fits itself to, and 0 before the first.
+	wide float32
 	// font is the font of the pane's editors, read as each is built, or nil for the toolkit's own.
 	font *ui.Font
 	// limits are how many rows the pane reads, read as each run starts, so that a result already shown keeps what it has.
@@ -159,6 +161,7 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 			Buffer:      buf,
 			Label:       "SQL",
 			Placeholder: "SELECT …",
+
 			// Cmd+Enter and Cmd+Shift+Enter run the query instead of opening a line below or above.
 			Bindings: []editor.Binding{
 				{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand},
@@ -172,6 +175,7 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 		p.dotted = ev.Kind == ui.InputText && ev.Text == "."
 		return false
 	}
+	p.editor.RenderFindBar = p.findBar
 	return p
 }
 
@@ -194,6 +198,9 @@ var noBars = []editor.Binding{
 	{Mods: ui.Cmd | ui.Alt, Key: ui.KeyF, Command: editor.NoCommand},
 	{Mods: ui.Cmd | ui.Shift, Key: ui.KeyH, Command: editor.NoCommand},
 	{Mods: ui.Ctrl, Key: ui.KeyG, Command: editor.NoCommand},
+	{Mods: ui.Cmd | ui.Alt, Key: ui.KeyL, Command: editor.NoCommand},
+	// Ctrl+H finds and replaces on Windows and Linux, where Cmd is Ctrl.
+	{Mods: ui.Cmd, Key: ui.KeyH, Command: editor.NoCommand},
 }
 
 // SetTable makes p the pane of the table t, read under cond, and its editor the field of the condition.
@@ -344,6 +351,7 @@ func (p *QueryPane) View(c *ui.Context) {
 			hairline(c)
 			split(c, func(first, second func()) ui.Element { return ui.SplitVerticalPercent(c, &p.split, first, second) }, func() {
 				ed := code(c, p.editor, p.font).Fill()
+				p.wide = ed.Bounds().W
 				switch {
 				case p.grab:
 					ed.Focus()

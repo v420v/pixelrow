@@ -32,6 +32,25 @@ The editor completes names as you type, using the connection's schemas:
 
 A name that needs quoting, such as a keyword or a name with uppercase letters or a space, is inserted with its quotes.
 
+## Find and replace
+
+To find text in the editor, press <kbd>⌘</kbd><kbd>F</kbd> and type. The editor highlights every match, and the bar shows which one is selected, such as `1 of 2`.
+
+- <kbd>Enter</kbd> goes to the next match, and <kbd>Shift</kbd><kbd>Enter</kbd> to the previous one. The arrows in the bar do the same.
+- The toggles in the field narrow the search: **Match Case**, **Match Whole Word**, **Use Regular Expression**, and **Find in Selection**.
+- <kbd>Esc</kbd> closes the bar.
+
+To replace text, press <kbd>⌘</kbd><kbd>Option</kbd><kbd>F</kbd>, or <kbd>Ctrl</kbd><kbd>H</kbd> on Windows and Linux. You can also click **Toggle Replace** in the bar.
+
+- **Replace**, or <kbd>Enter</kbd> in the replacement field, replaces the selected match.
+- **Replace All** replaces every match. One undo brings the text back.
+
+In a narrow editor, the bar leaves out the count, then the toggles and the buttons beside the fields.
+
+> **Note:** <kbd>⌘</kbd><kbd>Enter</kbd> runs the query while the bar is open. After you close the bar, the last match stays selected, so **Run** runs that selection alone. Click in the editor first to run the whole statement.
+
+A table's filter field has no find bar.
+
 ## Results
 
 The status line shows how many rows were read and how long the query took, or what the statement did, such as `UPDATE 3`.

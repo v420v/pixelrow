@@ -19,6 +19,10 @@ When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts
 | --- | --- |
 | <kbd>⌘</kbd><kbd>Enter</kbd> | Runs the selection, or the statement at the caret |
 | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Enter</kbd> | Runs every statement in the editor |
+| <kbd>⌘</kbd><kbd>F</kbd> | Opens the [find bar](../queries/#find-and-replace) |
+| <kbd>⌘</kbd><kbd>Option</kbd><kbd>F</kbd>, or <kbd>Ctrl</kbd><kbd>H</kbd> on Windows and Linux | Opens the find bar with the replacement field |
+| <kbd>⌘</kbd><kbd>G</kbd>, or <kbd>F3</kbd> on Windows and Linux | Goes to the next match |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>G</kbd>, or <kbd>Shift</kbd><kbd>F3</kbd> on Windows and Linux | Goes to the previous match |
 
 ## In a table
 

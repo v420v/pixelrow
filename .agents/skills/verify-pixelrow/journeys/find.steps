@@ -1,0 +1,26 @@
+# The editor of a query finds a text, goes through its matches and replaces them all.
+click Shop
+click shop
+see shop: Connected
+rightclick shop
+menu New Query
+type SELECT id, name FROM customers;\nSELECT id FROM orders;\nSELECT name FROM products
+key escape
+key cmd+f
+type name
+see 1 of 2
+shot found The bar counts 1 of 2, and both matches of name are tinted
+key enter
+see 2 of 2
+key escape
+gone 2 of 2
+key cmd+alt+f
+click Replace with
+type email
+shot replacing The bar has the field of the replacement, with email in it
+click Replace All
+see No results
+shot replaced Both names are email now, and the bar finds no name
+key escape
+key cmd+z
+shot undone One undo brought both names back
