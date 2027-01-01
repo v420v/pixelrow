@@ -40,7 +40,7 @@ Write the steps of a journey to a file, one on a line, and run it. Keep the file
 go run ./dev/verify -out build/evidence/<branch>/<journey> build/evidence/<branch>/<journey>/journey.steps
 ```
 
-A run empties its folder of what an earlier run wrote there, and leaves the `.steps` files.
+A run removes what an earlier run wrote to its folder, and leaves what else is kept there, as the script.
 
 `go run ./dev/verify -h` lists the steps. The ones used most:
 
@@ -52,9 +52,10 @@ A run empties its folder of what an earlier run wrote there, and leaves the `.st
 | `see <part>`, `gone <part>`, `wait <text>` | Waits up to 20 seconds for the window to show it, and fails if it does not |
 | `shot <name>`, `texts <name>`, `clipboard <name>` | Writes the window, its texts, or what was copied, to the evidence |
 | `items <name>` | Writes the items of the open menu. A `shot` does not show a menu |
-| `refused <step>` | Passes only if the step fails: `refused menu Copy as DBML` for a button that is disabled |
+| `refused <step>` | Passes only if the app refuses a `click`, `rightclick` or `menu`: an item that is disabled, or a menu that a disabled button did not open |
 | `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
 | `saveas <name>` | Makes the next save dialog answer with that file of the evidence |
+| `choose <path>` | Makes the next dialog that opens a file answer with that file |
 
 - Name things by their text. A button with an icon alone is named by its tooltip, as `locales/en.json` has it.
 - End every action with a `see` of what it should cause. A `shot` right after a `click` may be of the window before the database answered.
@@ -79,7 +80,7 @@ What counts as proof:
 - **The user's path.** Reach the feature as a user does, through the tree, a menu or a key. A test that calls the function is not this.
 - **The action and its result.** A `shot` before and one after, or a `see` of the text that only the result shows.
 - **The side effect, not only the screen.** After an export, read the file. After an edit is committed, ask the database, with a query in the app or with `docker compose exec`. After a copy, read the `clipboard` file.
-- **What must not happen.** For a read-only connection, or a disabled item, show that the action is refused: `refused` for a click or a menu that must not go through, and `forget` then `clipboard` for a copy that must not happen. Never end a script with a step meant to fail, as its status would read as a failure.
+- **What must not happen.** For a read-only connection, or a disabled item, show that the action is refused: `refused` for a click or a menu that must not go through, and `forget` then `clipboard` for a copy that must not happen. In an open menu, `refused` fails on an item that is not there, so a misspelled one is not read as a refusal. Where a disabled button opened no menu, any item is refused, so say in a `#` line which button it was, and add a `shot` that shows it dimmed. Never end a script with a step meant to fail, as its status would read as a failure.
 - **Both states where looks changed.** Run once with `dark` as the first step.
 
 Look at every picture yourself with the Read tool before reporting. A run that passed says the texts were there, not that the screen looks right.
@@ -100,7 +101,8 @@ Never delete `build/evidence/`: it is what the run was for.
 ## Limits
 
 - The window is drawn in memory. The real window, the system's dialogs, the keychain and the menu bar are not driven. A change to those needs the app itself: `XDG_CONFIG_HOME="$PWD/dev" XDG_DATA_HOME="$PWD/dev" go tool mygo dev`.
-- A save dialog is answered by `saveas`, and a dialog that opens a file is not answered at all.
+- The dialogs of the system are answered by `saveas` and `choose`, and canceled without them. **Open Config File** opens nothing: the report says which file the app asked to open.
+- A name given to `shot`, `texts`, `clipboard`, `items` or `saveas` is a file of the evidence, and each is written once in a run.
 - The programs the app runs (`pg_dump`, `mysqldump`, `psql`, `mysql`, `sqlite3`, `ssh`) are the ones of this machine. One that is missing fails the step that needs it.
 - macOS alone was tried.
 

@@ -16,6 +16,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,12 +49,14 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   wait <text>          wait until a text of the window is exactly that, for 20 seconds at most
   see <part>           wait until a text of the window contains that
   gone <part>          wait until no text of the window contains that
-  refused <step>       pass only if that step fails, as a click on what is disabled does: refused menu Copy as DBML
+  refused <step>       pass only if the app refuses that click or menu step, as for an item that is disabled,
+                       or a menu that a disabled button did not open: refused menu Export as CSV…
   shot <name>          write the window to <name>.png
   clipboard <name>     write what was copied to <name>.txt, which is empty when nothing was
   forget               empty the clipboard, so that the next clipboard shows what one action copied
   texts <name>         write every text of the window to <name>.txt
   saveas <name>        make the next dialog that asks where to save answer with that file of the evidence
+  choose <path>        make the next dialog that asks for a file to open answer with that file
   dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
@@ -60,7 +64,8 @@ A click goes to the first thing that shows the text. Where that is not the one m
 a picture has two pixels for each point of the window.
 
 A step that fails ends the run with status 1, and with a picture and the texts of the window as it was, in failed.png and failed.txt.
-The folder of -out is emptied first when it holds the report of an earlier run.
+A name is of a file of the evidence, without a folder, and each is written once in a run.
+The files an earlier run wrote to the folder of -out are removed first, and no others.
 
 Flags:
 `
@@ -74,7 +79,6 @@ const (
 
 func main() {
 	out := flag.String("out", "build/evidence/run", "the folder the evidence is written to")
-	config := flag.String("config", "dev/pixelrow/config.toml", "the config file whose connections the app shows")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, usage)
 		flag.PrintDefaults()
@@ -88,23 +92,24 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// What an earlier run wrote would read as evidence of this one. Any other folder is left as it is.
-	if _, err := os.Stat(filepath.Join(*out, "report.md")); err == nil {
-		if err := clear(*out); err != nil {
-			log.Fatal(err)
-		}
+	if err := clear(*out); err != nil {
+		log.Fatal(err)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
 	}
-	s, err := open(*config, *out)
+	s, err := open(config, *out)
 	if err != nil {
 		log.Fatal(err)
 	}
 	failed := s.run(steps)
 	s.app.Close()
 	os.RemoveAll(s.dir)
+	s.written = append(s.written, "report.md")
 	if err := os.WriteFile(filepath.Join(*out, "report.md"), []byte(s.report.String()), 0o644); err != nil {
+		log.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(*out, manifest), []byte(strings.Join(s.written, "\n")+"\n"), 0o644); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("wrote", filepath.Join(*out, "report.md"))
@@ -113,17 +118,24 @@ func main() {
 	}
 }
 
-// clear removes what a run writes from dir, and leaves the scripts kept beside it.
+const (
+	// config has the connections to the databases of compose.yaml, and names its SQLite file by a path from its own folder.
+	config = "dev/pixelrow/config.toml"
+	// manifest lists the files a run wrote to its folder, for the next run there to remove.
+	manifest = ".verify"
+)
+
+// clear removes what an earlier run wrote to dir, and leaves what else is kept there, as the script and notes.
 func clear(dir string) error {
-	entries, err := os.ReadDir(dir)
+	list, err := os.ReadFile(filepath.Join(dir, manifest))
 	if err != nil {
-		return err
+		return nil
 	}
-	for _, entry := range entries {
-		if entry.IsDir() || strings.HasSuffix(entry.Name(), ".steps") {
+	for _, name := range strings.Split(strings.TrimSpace(string(list)), "\n") {
+		if name == "" || name != filepath.Base(name) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
@@ -167,7 +179,11 @@ type session struct {
 	dir, out string
 	// saveAs is where the next dialog that asks for a file to save says to, or "" for a dialog that is canceled.
 	saveAs string
-	report strings.Builder
+	// chosen is the file the next dialog that asks for one to open says, or "" for a dialog that is canceled.
+	chosen string
+	// written are the files of the evidence so far, by name.
+	written []string
+	report  strings.Builder
 }
 
 func open(config, out string) (*session, error) {
@@ -208,6 +224,16 @@ func open(config, out string) (*session, error) {
 			s.saveAs = ""
 			return path, nil
 		},
+		ChooseFile: func() (string, error) {
+			path := s.chosen
+			s.chosen = ""
+			return path, nil
+		},
+		// Nothing is opened in another program: the report says which file the app asked for.
+		OpenFile: func(path string) error {
+			fmt.Fprintf(&s.report, "- the app opened `%s` in its own program\n", filepath.Base(path))
+			return nil
+		},
 	})
 	s.tt = ui.NewTesterWith(s.app.View, 1280, 800, ui.TesterOptions{})
 	s.tt.SetScale(scale)
@@ -218,7 +244,17 @@ func open(config, out string) (*session, error) {
 // run reports whether a step failed, which ends it.
 func (s *session) run(steps []step) (failed bool) {
 	fmt.Fprintf(&s.report, "# Verification\n\n")
+	var at step
+	// The app panicking is a finding, and what was seen up to it is still evidence.
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(&s.report, "- **PANIC** in `%s %s` (line %d): %v\n\n```\n%s```\n", at.verb, at.arg, at.line, r, debug.Stack())
+			fmt.Fprintf(os.Stderr, "line %d: %s %s: panic: %v\n", at.line, at.verb, at.arg, r)
+			failed = true
+		}
+	}()
 	for _, st := range steps {
+		at = st
 		if st.verb == "" {
 			fmt.Fprintf(&s.report, "\n%s\n\n", st.arg)
 			continue
@@ -226,8 +262,9 @@ func (s *session) run(steps []step) (failed bool) {
 		note, err := s.do(st)
 		if err != nil {
 			fmt.Fprintf(&s.report, "- **FAILED** `%s %s` (line %d): %v\n", st.verb, st.arg, st.line, err)
-			s.shot("failed")
-			s.texts("failed")
+			s.shot("failed.png")
+			s.texts("failed.txt")
+			s.written = append(s.written, "failed.png", "failed.txt")
 			fmt.Fprintf(&s.report, "\n![The window when the step failed](failed.png)\n")
 			fmt.Fprintf(os.Stderr, "line %d: %s %s: %v\nThe window shows: %q\n", st.line, st.verb, st.arg, err, s.tt.Texts())
 			return true
@@ -239,6 +276,12 @@ func (s *session) run(steps []step) (failed bool) {
 
 // do returns what the report says after the step, which is a picture or a file it wrote.
 func (s *session) do(st step) (note string, err error) {
+	var file string
+	if ext, ok := extensions[st.verb]; ok {
+		if file, err = s.name(st.arg, ext); err != nil {
+			return "", err
+		}
+	}
 	switch st.verb {
 	case "click":
 		err = s.tt.Click(st.arg)
@@ -275,17 +318,20 @@ func (s *session) do(st step) (note string, err error) {
 			err = fmt.Errorf("no menu is open")
 			break
 		}
-		if err = os.WriteFile(filepath.Join(s.out, st.arg+".txt"), []byte(strings.Join(items, "\n")+"\n"), 0o644); err == nil {
+		if err = os.WriteFile(filepath.Join(s.out, file), []byte(strings.Join(items, "\n")+"\n"), 0o644); err == nil {
 			note = fmt.Sprintf(" → %s", strings.Join(items, ", "))
 		}
 	case "refused":
 		verb, arg, _ := strings.Cut(st.arg, " ")
-		if verb == "refused" || verb == "see" || verb == "wait" || verb == "gone" {
-			return "", fmt.Errorf("%q cannot be refused: name a step that acts, as click or menu", verb)
+		if !slices.Contains([]string{"click", "rightclick", "menu"}, verb) {
+			return "", fmt.Errorf("%q cannot be refused: name a click, a rightclick or a menu", verb)
 		}
 		_, inner := s.do(step{line: st.line, verb: verb, arg: strings.TrimSpace(arg)})
-		if inner == nil {
+		switch {
+		case inner == nil:
 			return "", fmt.Errorf("the step went through, and was to be refused")
+		case !refusal(inner):
+			return "", fmt.Errorf("the step failed, but not because the app refused it: %w", inner)
 		}
 		note = fmt.Sprintf(" → refused: %v", inner)
 	case "forget":
@@ -301,28 +347,32 @@ func (s *session) do(st step) (note string, err error) {
 			s.tt.Key(mods, key)
 		}
 	case "wait":
-		err = s.until(func() bool { return s.tt.HasText(st.arg) })
+		err = s.until(func() bool { return slices.Contains(s.tt.Texts(), st.arg) })
 	case "see":
 		err = s.until(func() bool { return s.contains(st.arg) })
 	case "gone":
 		err = s.until(func() bool { return !s.contains(st.arg) })
 	case "shot":
 		s.settle()
-		if err = s.shot(st.arg); err == nil {
-			note = fmt.Sprintf("\n\n  ![%s](%s.png)\n", st.arg, st.arg)
+		if err = s.shot(file); err == nil {
+			note = fmt.Sprintf("\n\n  ![%s](%s)\n", st.arg, file)
 		}
 	case "clipboard":
-		if err = os.WriteFile(filepath.Join(s.out, st.arg+".txt"), []byte(s.tt.Clipboard()), 0o644); err == nil {
-			note = fmt.Sprintf(" → [%s.txt](%s.txt), %d bytes", st.arg, st.arg, len(s.tt.Clipboard()))
+		if err = os.WriteFile(filepath.Join(s.out, file), []byte(s.tt.Clipboard()), 0o644); err == nil {
+			note = fmt.Sprintf(" → [%s](%s), %d bytes", file, file, len(s.tt.Clipboard()))
 		}
 	case "texts":
 		s.settle()
-		if err = s.texts(st.arg); err == nil {
-			note = fmt.Sprintf(" → [%s.txt](%s.txt)", st.arg, st.arg)
+		if err = s.texts(file); err == nil {
+			note = fmt.Sprintf(" → [%s](%s)", file, file)
 		}
 	case "saveas":
-		if s.saveAs, err = filepath.Abs(filepath.Join(s.out, st.arg)); err == nil {
-			note = fmt.Sprintf(" → [%s](%s)", st.arg, st.arg)
+		if s.saveAs, err = filepath.Abs(filepath.Join(s.out, file)); err == nil {
+			note = fmt.Sprintf(" → [%s](%s)", file, file)
+		}
+	case "choose":
+		if _, err = os.Stat(st.arg); err == nil {
+			s.chosen, err = filepath.Abs(st.arg)
 		}
 	case "dark", "light":
 		s.tt.SetDark(st.verb == "dark")
@@ -343,14 +393,48 @@ func (s *session) do(st step) (note string, err error) {
 	return note, nil
 }
 
+// extensions are what the steps that write a file of the evidence put after its name.
+var extensions = map[string]string{"shot": ".png", "clipboard": ".txt", "texts": ".txt", "items": ".txt", "saveas": ""}
+
+// name returns the file of the evidence a step writes, and refuses one outside the folder or written before in the run,
+// so that no step replaces the evidence of another, the report, or a file of the repository.
+func (s *session) name(arg, ext string) (string, error) {
+	file := arg + ext
+	switch {
+	case arg == "" || file != filepath.Base(file) || strings.HasPrefix(file, "."):
+		return "", fmt.Errorf("%q is no name of a file of the evidence: write one without a folder", arg)
+	case slices.Contains(s.written, file) || slices.Contains([]string{"report.md", "failed.png", "failed.txt"}, file) || strings.HasSuffix(file, ".steps"):
+		return "", fmt.Errorf("%s is written already: give this one another name", file)
+	}
+	s.written = append(s.written, file)
+	return file, nil
+}
+
+// refusal reports whether err is the toolkit saying that the app did not take the action.
+// The toolkit gives these as texts alone, so they are told apart by their words: an item that is disabled,
+// no menu where a disabled button opened none, and a text that is there but takes no click.
+func refusal(err error) bool {
+	for _, words := range []string{"is disabled", "no context menu is shown", "is not the input target"} {
+		if strings.Contains(err.Error(), words) {
+			return true
+		}
+	}
+	return false
+}
+
 // until runs what the app's goroutines hand back until cond holds.
 func (s *session) until(cond func() bool) error {
 	deadline := time.After(patience)
+	// The clock of the window stands still but for Advance, so what a timer of the app shows or hides comes with these.
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
 	for !cond() {
 		select {
 		case fn := <-s.updates:
 			fn()
 			s.tt.Frame()
+		case <-tick.C:
+			s.tt.Advance(50 * time.Millisecond)
 		case <-deadline:
 			return fmt.Errorf("waited %s for it. Are the databases up? Run: docker compose up -d --wait", patience)
 		}
@@ -381,11 +465,11 @@ func (s *session) contains(part string) bool {
 	return false
 }
 
-func (s *session) shot(name string) error {
+func (s *session) shot(file string) error {
 	// The pointer rests where it last clicked, and would light up what is under it.
 	s.tt.Move(-10, -10)
 	s.tt.Frame()
-	f, err := os.Create(filepath.Join(s.out, name+".png"))
+	f, err := os.Create(filepath.Join(s.out, file))
 	if err != nil {
 		return err
 	}
@@ -396,8 +480,8 @@ func (s *session) shot(name string) error {
 	return f.Close()
 }
 
-func (s *session) texts(name string) error {
-	return os.WriteFile(filepath.Join(s.out, name+".txt"), []byte(strings.Join(s.tt.Texts(), "\n")+"\n"), 0o644)
+func (s *session) texts(file string) error {
+	return os.WriteFile(filepath.Join(s.out, file), []byte(strings.Join(s.tt.Texts(), "\n")+"\n"), 0o644)
 }
 
 var keys = map[string]ui.Key{
