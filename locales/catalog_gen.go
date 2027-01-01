@@ -442,6 +442,38 @@ func (msgs Messages) ConnFormPassword() string {
 	return Catalog.Format(msgs.locale, "connFormPassword", nil)
 }
 
+// ConnFormPasswordFile says "Password file"
+// in the language the app shows.
+//
+// The field of the file the password is looked up in when none is saved,
+// such as ~/.pgpass.
+func ConnFormPasswordFile() string { return In(i18n.Locale()).ConnFormPasswordFile() }
+
+// ConnFormPasswordFile says "Password file"
+// in the language of msgs.
+//
+// The field of the file the password is looked up in when none is saved,
+// such as ~/.pgpass.
+func (msgs Messages) ConnFormPasswordFile() string {
+	return Catalog.Format(msgs.locale, "connFormPasswordFile", nil)
+}
+
+// ConnFormPasswordFileDefault says "Empty for ~/.pgpass or ~/.my.cnf"
+// in the language the app shows.
+//
+// What the empty field of the password file shows: leaving it empty reads
+// the database's usual file. The two paths stay as they are.
+func ConnFormPasswordFileDefault() string { return In(i18n.Locale()).ConnFormPasswordFileDefault() }
+
+// ConnFormPasswordFileDefault says "Empty for ~/.pgpass or ~/.my.cnf"
+// in the language of msgs.
+//
+// What the empty field of the password file shows: leaving it empty reads
+// the database's usual file. The two paths stay as they are.
+func (msgs Messages) ConnFormPasswordFileDefault() string {
+	return Catalog.Format(msgs.locale, "connFormPasswordFileDefault", nil)
+}
+
 // ConnFormDatabase says "Database"
 // in the language the app shows.
 //

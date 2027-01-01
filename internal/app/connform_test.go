@@ -25,6 +25,10 @@ import (
 type dials struct {
 	opened, closed atomic.Int32
 	err            error
+	// last is the config of the session opened last.
+	last driver.Config
+	// filePassword is what the password file of fileDialDriver keeps for every connection, or "" for none.
+	filePassword string
 }
 
 // dialDriver opens sessions that answer a ping, on a server that listens on port, or on a file where port is 0.
@@ -34,14 +38,25 @@ type dialDriver struct {
 	dials *dials
 }
 
-func (d dialDriver) Open(context.Context, driver.Config) (driver.Conn, error) {
+func (d dialDriver) Open(_ context.Context, cfg driver.Config) (driver.Conn, error) {
 	d.dials.opened.Add(1)
+	d.dials.last = cfg
 	if d.dials.err != nil {
 		return nil, d.dials.err
 	}
 	return pingConn{dials: d.dials}, nil
 }
 func (d dialDriver) DefaultPort() int { return d.port }
+
+// fileDialDriver is a dialDriver whose database has a password file.
+type fileDialDriver struct{ dialDriver }
+
+func (d fileDialDriver) FilePassword(driver.Config, string) (string, string, error) {
+	if d.dials.filePassword == "" {
+		return "", "", nil
+	}
+	return d.dials.filePassword, passwordFile, nil
+}
 
 // pingConn is a session that answers a ping and can do nothing else.
 type pingConn struct {
@@ -92,7 +107,7 @@ func editorApp(t *testing.T, conf, mine string, mode os.FileMode, secrets map[st
 	}
 	e.a = New(Options{
 		Drivers: map[string]driver.Driver{
-			"postgres": dialDriver{port: 5432, dials: e.dials},
+			"postgres": fileDialDriver{dialDriver{port: 5432, dials: e.dials}},
 			"sqlite":   dialDriver{dials: e.dials},
 		},
 		ConfigPath: path,

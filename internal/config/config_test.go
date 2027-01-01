@@ -106,6 +106,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Options: Options{"sslrootcert": filepath.Join(home, "certs/ca.pem"), "search_path": "~"}}},
 			},
 			{
+				name: "finds the home folder in the password file of a connection",
+				text: "[connections.shop]\nhost = \"h\"\npassword_file = \"~/work/.pgpass\"\n",
+				want: []Connection{{Name: "shop", Kind: "postgres", Host: "h", PasswordFile: filepath.Join(home, "work/.pgpass")}},
+			},
+			{
 				name: "finds the home folder in the path of a database",
 				text: "[connections.notes]\nkind = \"sqlite\"\npath = \"~/Documents/notes.db\"\n",
 				want: []Connection{{Name: "notes", Kind: "sqlite", Path: filepath.Join(home, "Documents/notes.db")}},
@@ -128,6 +133,25 @@ func TestReadingTheConfigFile(t *testing.T) {
 			})
 		}
 
+		t.Run("looks for the password file of a connection from the folder of the file", func(t *testing.T) {
+			path := write(t, "[connections.shop]\nhost = \"h\"\npassword_file = \"secrets/pgpass\"\n")
+			got, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := filepath.Join(filepath.Dir(path), "secrets/pgpass"); len(got.Connections) != 1 || got.Connections[0].PasswordFile != want {
+				t.Errorf("got %+v, want the password file %s", got.Connections, want)
+			}
+		})
+		t.Run("reads a file that names a password file and holds no password with any permissions", func(t *testing.T) {
+			path := write(t, "[connections.shop]\nhost = \"h\"\npassword_file = \"~/.pgpass\"\n")
+			if err := os.Chmod(path, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(path); err != nil {
+				t.Errorf("got %v, want the file read", err)
+			}
+		})
 		t.Run("looks for the path of a database from the folder of the file", func(t *testing.T) {
 			path := write(t, "[connections.notes]\nkind = \"sqlite\"\npath = \"data/notes.db\"\n")
 			got, err := Load(path)

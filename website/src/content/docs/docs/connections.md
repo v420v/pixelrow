@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, its server's sessions and lock waits, and the settings a connection can have.
+description: Add, edit, duplicate, import, group and delete connections, password files, the sidebar, the tree of a connection, its server's sessions and lock waits, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -11,6 +11,7 @@ The sidebar lists the connections in the current space, in file order. Connectio
 Click **+** (**New Connection**) above the sidebar. The form has these fields:
 
 - **Name**, **Kind**, **Host**, **Port**, **User**, **Password** and **Database**. For SQLite, **File** takes the place of the host and the rest.
+- **Password file**, for the kinds that read one: see [Password files](#password-files).
 - **Space**, **Group**, **Color** and **Read-only**.
 - **SSH tunnel** and **Options**, which fold away until you open them.
 
@@ -84,6 +85,93 @@ A `[connections]` table in `config.toml` still works, but the app cannot edit it
 A name that is in both files is an error. Rename one of them.
 
 To stop keeping a password of `config.toml` in plain text, delete that connection from the file, and make it again with **+**.
+
+## Password files
+
+A connection saved without a password takes it from its database's password file.
+
+| Kind | File | What PixelRow reads |
+| --- | --- | --- |
+| PostgreSQL, CockroachDB | `~/.pgpass` | The password of the first line that matches the connection |
+| MySQL, MariaDB, TiDB | `~/.my.cnf` | `password` under `[client]` |
+
+SQLite and Redis connections read no password file.
+
+- A saved password always wins. PixelRow reads the file only when the connection has no password.
+- PixelRow reads the file each time it opens a tab's connection, starts a dump, or runs a SQL file. It doesn't read the file at launch or when you click **Reload**.
+- A tab, a dump, and a SQL file of one connection get the same password.
+- PixelRow never writes to the file, and never saves the file's password.
+- If the file isn't there, or has no password for the connection, PixelRow connects without a password.
+- If the database returns an error while a tab connects with a password from a file, the error names the file.
+
+### Name another file
+
+To read another file, set `password_file` on the connection:
+
+```toml
+[connections.shop]
+host = "db.example.com"
+user = "app"
+database = "shop"
+password_file = "~/work/.pgpass"
+```
+
+For a connection made in the app, type the path in the form's **Password file** field, or click the folder button (**Choose…**) beside it.
+Leave the field empty to read `~/.pgpass` or `~/.my.cnf`.
+
+- The file has the format of the connection's kind: the lines of `.pgpass`, or the `[client]` group of `.my.cnf`.
+- A path that starts with `~/` is relative to your home folder. Any other relative path is relative to the folder that contains the config file.
+- If the file you name isn't there, connecting fails with an error.
+- PixelRow saves the path in full, so the form shows `~/work/.pgpass` as a path from the root once saved.
+- `password_file` on a SQLite or Redis connection is an error.
+
+### Permissions
+
+PixelRow takes a password from a file only if no one but you has access to the file:
+
+```sh
+chmod 600 ~/.pgpass
+```
+
+If the group or others have any access to a file that holds the connection's password, connecting fails, and the error tells you which command to run.
+A file that holds no password for the connection doesn't stop it from connecting.
+Windows has no such check.
+
+### `.pgpass`
+
+Each line is `host:port:database:user:password`. PixelRow uses the first line that matches the connection.
+
+- `*` matches anything. `\:` is a colon and `\\` is a backslash. A line that starts with `#` is a comment.
+- PixelRow matches the connection's own host and port, also when the connection goes through an [SSH tunnel](../ssh-tunnels/).
+- A connection without a port matches `5432`, or `26257` for CockroachDB.
+- A connection without a database matches the database named like its user.
+
+PixelRow reads one file, the first that is set of these:
+
+1. `password_file` on the connection.
+2. `passfile` in the connection's `options`.
+3. The `PGPASSFILE` environment variable.
+4. `~/.pgpass`, or `%APPDATA%\postgresql\pgpass.conf` on Windows.
+
+If that file has no line for the connection, PixelRow doesn't read the next one, and `psql` and `pg_dump` don't either when PixelRow runs them.
+
+### `.my.cnf`
+
+PixelRow reads only `password` under `[client]`:
+
+```ini
+[client]
+user = app
+password = "secret"
+```
+
+- The user, the host, the port and everything else stay as the connection sets them.
+- If `[client]` names a `user` or a `host`, only a connection with that user and that host gets the password.
+- The value can be in single or double quotes. A line that starts with `#` or `;` is a comment.
+- PixelRow doesn't read other groups such as `[mysql]` and `[mysqldump]`, files named by `!include` and `!includedir`, `/etc/my.cnf`, or `~/.mylogin.cnf`.
+- On Windows, PixelRow reads an option file only when `password_file` names it.
+
+The `mysql` and `mysqldump` tools [read no option file](../files/#option-files) when PixelRow runs them.
 
 ## Group connections
 

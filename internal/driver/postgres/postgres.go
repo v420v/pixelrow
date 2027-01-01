@@ -58,6 +58,9 @@ func (d Driver) Open(ctx context.Context, cfg driver.Config) (driver.Conn, error
 	if err != nil {
 		return nil, err
 	}
+	// pgconn fills an empty password from a password file of its own choosing, by the host of a tunnel and whatever the file's permissions.
+	// The app reads that file itself, through FilePassword.
+	pc.Password = cfg.Password
 	// On ctx cancel, send a cancel request to stop the query instead of dropping the connection.
 	// If the query has not stopped after the delay, drop the connection.
 	pc.BuildContextWatcherHandler = func(c *pgconn.PgConn) ctxwatch.Handler {

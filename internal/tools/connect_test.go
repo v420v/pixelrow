@@ -84,8 +84,13 @@ func TestConnecting(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				got, env := pgConnect(tt.target)
-				if got != tt.want {
-					t.Errorf("got  %s\nwant %s", got, tt.want)
+				want := tt.want
+				// The cases are about the rest of the argument: what a target without a password adds has cases of its own below.
+				if tt.target.Password == "" {
+					want += " passfile='" + noPassfile + "'"
+				}
+				if got != want {
+					t.Errorf("got  %s\nwant %s", got, want)
 				}
 				wantEnv := tt.wantEnv
 				if wantEnv == nil {
@@ -327,6 +332,64 @@ func TestFindingAProgram(t *testing.T) {
 			}
 			if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Errorf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestPasswordFilesOfThePrograms(t *testing.T) {
+	cases := []struct {
+		name   string
+		target Target
+		want   string
+	}{
+		{
+			name:   "keeps psql and pg_dump from looking a password up themselves when the app found none",
+			target: Target{Host: "db", User: "me"},
+			want:   "--dbname=host='db' user='me' passfile='" + noPassfile + "'",
+		},
+		{
+			name:   "leaves out the passfile of the options then, which the app has read already",
+			target: Target{Host: "db", User: "me", Options: map[string]string{"passfile": "/home/me/pgpass"}},
+			want:   "--dbname=host='db' user='me' passfile='" + noPassfile + "'",
+		},
+		{
+			name:   "names no password file beside a password",
+			target: Target{Host: "db", User: "me", Password: "pw"},
+			want:   "--dbname=host='db' user='me'",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got, _ := pgConnect(c.target); got != c.want {
+				t.Errorf("got  %s\nwant %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestOptionFiles(t *testing.T) {
+	target := Target{Host: "db", User: "me", Password: "pw", Database: "blog"}
+	cases := []struct {
+		name string
+		args func() ([]string, []string)
+	}{
+		{name: "mysqldump reads no option file", args: func() ([]string, []string) { return mysqldump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mariadb-dump reads no option file", args: func() ([]string, []string) { return mariadbDump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mysqldump reads no option file for TiDB", args: func() ([]string, []string) { return tidbDump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mysql reads no option file", args: func() ([]string, []string) { return mysqlClient(RunOptions{Target: target}) }},
+		{name: "mariadb reads no option file", args: func() ([]string, []string) { return mariadbClient(RunOptions{Target: target}) }},
+		{name: "mysql reads no option file for TiDB", args: func() ([]string, []string) { return tidbClient(RunOptions{Target: target}) }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			args, env := c.args()
+			// The programs take --no-defaults only as their first argument.
+			if len(args) == 0 || args[0] != "--no-defaults" {
+				t.Errorf("got %v, want --no-defaults first", args)
+			}
+			if !slices.Equal(env, []string{"MYSQL_PWD=pw"}) {
+				t.Errorf("got the environment %v, want the connection's password in MYSQL_PWD", env)
 			}
 		})
 	}

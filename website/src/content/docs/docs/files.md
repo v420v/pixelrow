@@ -133,6 +133,14 @@ A MySQL connection needs MySQL's own `mysqldump`, not the one MariaDB installs u
 Its dumps hold no GTIDs, so that a server such as Amazon RDS, which refuses the lock that reading them takes, can be dumped.
 mysqldump 8.0.32 takes that lock all the same, so use 8.0.33 or later to dump such a server.
 
+### Option files
+
+PixelRow starts `mysql`, `mysqldump`, `mariadb`, and `mariadb-dump` with `--no-defaults`, so they read no option file, such as `~/.my.cnf`.
+A password in an option file would otherwise replace the connection's saved password, and a key the tool doesn't know would stop it.
+
+PixelRow reads the password of `~/.my.cnf` itself, for a connection saved without one: see [Password files](../connections/#password-files).
+To set anything else for a connection, use its [`options`](../connections/#driver-options).
+
 ### TiDB
 
 TiDB is dumped with `mysqldump` and loaded with `mysql`.

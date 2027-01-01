@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"path/filepath"
@@ -892,6 +893,13 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 		}
 	}
 	list := slices.Concat(file.Connections, mine)
+	for _, conf := range list {
+		drv := s.drivers[conf.Kind]
+		if _, reads := drv.(driver.PasswordFiler); conf.PasswordFile != "" && drv != nil && !reads {
+			s.loadErr = fmt.Errorf("connection %q sets password_file, which a connection of kind %q does not read: remove it", conf.Name, conf.Kind)
+			return
+		}
+	}
 
 	old := map[string]*connNode{}
 	for _, n := range s.nodes {
@@ -969,11 +977,46 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 	if drv == nil {
 		return nil, fmt.Errorf("unknown kind %q of connection %q", conf.Kind, conf.Name)
 	}
+	conf, from, err := s.filePassword(conf, conf.Database)
+	if err != nil {
+		return nil, err
+	}
 	host, port, err := s.endpoint(ctx, conf)
 	if err != nil {
 		return nil, err
 	}
-	return drv.Open(ctx, driverConfig(conf, host, port))
+	session, err := drv.Open(ctx, driverConfig(conf, host, port))
+	return session, fromFile(err, from)
+}
+
+// filePassword returns conf with the password that the file of its kind keeps for it, and the path of that file, or conf as it is and "" when it has a password or the file has none.
+// conf has its secrets revealed, and database is the one the session opens.
+// The file is asked by the host and the port of conf, before a tunnel moves them. It runs off the UI thread.
+func (s *connections) filePassword(conf config.Connection, database string) (config.Connection, string, error) {
+	filer, ok := s.drivers[conf.Kind].(driver.PasswordFiler)
+	if !ok || conf.Password != "" {
+		return conf, "", nil
+	}
+	password, from, err := filer.FilePassword(driver.Config{
+		Host: conf.Host, Port: conf.Port, User: conf.User, Database: database, Options: conf.Options,
+	}, conf.PasswordFile)
+	if err != nil {
+		return config.Connection{}, "", err
+	}
+	conf.Password = password
+	return conf, from, nil
+}
+
+// fromFile adds to what the database said as a session opened that the password came from the file at path, which is where to correct it.
+// path is "" for a password of no file. The app cannot tell a refused password from the database's other errors, so each of them gets it.
+func fromFile(err error, path string) error {
+	de, ok := errors.AsType[*driver.Error](err)
+	if !ok || path == "" {
+		return err
+	}
+	said := *de
+	said.Detail = strings.TrimPrefix(said.Detail+" · the password is from "+path, " · ")
+	return &said
 }
 
 // driverConfig is what a driver opens conf with, which has its secrets revealed, at host and port: the database's own, or its tunnel's.
@@ -1015,11 +1058,14 @@ func secretsOf(conf *config.Connection) map[string]*string {
 	return map[string]*string{"password": &conf.Password, "ssh-passphrase": &conf.SSH.Passphrase, "ssh-password": &conf.SSH.Password}
 }
 
-// reach reveals the secrets of conf into o, with where its database is reached through its tunnel, if it has one.
+// reach reveals the secrets of conf into o, which names its database, with where that is reached through its tunnel, if it has one.
 // It runs off the UI thread, for the programs of the jobs.
 func (s *connections) reach(ctx context.Context, conf config.Connection, o *tools.Target) error {
 	conf, err := s.reveal(ctx, conf)
 	if err != nil {
+		return err
+	}
+	if conf, _, err = s.filePassword(conf, o.Database); err != nil {
 		return err
 	}
 	o.Password = conf.Password

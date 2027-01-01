@@ -63,6 +63,8 @@ A script holds one step on a line. A line that starts with # is a comment, and i
                        the report says the name the app suggested
   choose <path>        make the next dialog that asks for a file to open answer with that file
   config <path>        replace the config file of the run with that file, for Reload to read
+  home <name> <path>   copy that file into the home folder of the run under that name, readable by its owner alone:
+                       home .pgpass build/evidence/run/pgpass. The run has a home folder of its own, which starts empty
   keep <file>          copy a file of the run into the evidence: notes.db, the SQLite database as the run left it,
                        connections.toml, the connections made in the run, with their passwords,
                        or groups.json, the groups of the sidebar the app kept folded as it last quit
@@ -241,6 +243,17 @@ func open(config, out string) (*session, error) {
 		if err := os.WriteFile(filepath.Join(dir, "notes.db"), db, 0o600); err != nil {
 			return nil, err
 		}
+	}
+	// A connection without a password reads the password file of the home folder, which must never be the user's own.
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Setenv("HOME", home); err != nil {
+		return nil, err
+	}
+	if err := os.Unsetenv("PGPASSFILE"); err != nil {
+		return nil, err
 	}
 	s := &session{updates: make(chan func(), 256), dir: dir, out: out, w: 1280, h: 800}
 	s.launch()
@@ -460,6 +473,15 @@ func (s *session) do(st step) (note string, err error) {
 		var text []byte
 		if text, err = os.ReadFile(st.arg); err == nil {
 			err = os.WriteFile(filepath.Join(s.dir, "config.toml"), text, 0o600)
+		}
+	case "home":
+		name, from, ok := strings.Cut(st.arg, " ")
+		if !ok || !filepath.IsLocal(name) || filepath.Base(name) != name {
+			return "", fmt.Errorf("%q is not a name in the home folder and a file to copy there: write home .pgpass <path>", st.arg)
+		}
+		var text []byte
+		if text, err = os.ReadFile(strings.TrimSpace(from)); err == nil {
+			err = os.WriteFile(filepath.Join(s.dir, "home", name), text, 0o600)
 		}
 	case "keep":
 		if !slices.Contains([]string{"notes.db", "connections.toml", "groups.json"}, st.arg) {
