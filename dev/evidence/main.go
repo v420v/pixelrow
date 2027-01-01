@@ -14,10 +14,12 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -83,6 +85,10 @@ func main() {
 		if !plain.MatchString(name) {
 			log.Fatalf("the folder %q cannot be part of an address: name it with letters, digits, dots, dashes and underscores alone", name)
 		}
+		// A run is known by the name of its folder, in the bucket as in the comment.
+		if slices.ContainsFunc(runs, func(r run) bool { return r.name == name }) {
+			log.Fatalf("two folders are named %q: rename one, as a run is known by the name of its folder", name)
+		}
 		runs = append(runs, run{name: name, dir: dir, report: string(report)})
 	}
 	b, err := settings()
@@ -144,7 +150,7 @@ func main() {
 }
 
 // link matches a link or a picture of Markdown whose target is a file beside the report: no folder and no scheme.
-var link = regexp.MustCompile(`(!?)\[([^\]]*)\]\(([^()/:]+)\)`)
+var link = regexp.MustCompile(`(!?)\[([^\]\n]*)\]\(([^()/:\n]+)\)`)
 
 // plain matches a name that an address takes as it is, so that what is signed is what is sent.
 var plain = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -179,14 +185,17 @@ func shown(report string) []picture {
 // A link to a file beside the report would lead nowhere from a comment, so the steps name the file.
 func section(name, report string, urls map[string]string) string {
 	title, steps, failed := name, 0, false
+	// The sentence of a run comes before its first step, and a line after it may be of the stack of a panic.
+	begun := false
 	for line := range strings.Lines(report) {
 		line = strings.TrimSpace(line)
+		begun = begun || strings.HasPrefix(line, "- ")
 		switch {
 		case strings.HasPrefix(line, "- **FAILED**"), strings.HasPrefix(line, "- **PANIC**"):
 			failed = true
 		case strings.HasPrefix(line, "- `"):
 			steps++
-		case title == name && line != "" && !strings.ContainsAny(line[:1], "-!#`"):
+		case !begun && title == name && line != "" && !strings.ContainsAny(line[:1], "-!#`"):
 			title = line
 		}
 	}
@@ -328,8 +337,8 @@ func parse(text string) map[string]string {
 func (b bucket) put(key, kind string, data []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	url := fmt.Sprintf("https://%s.r2.cloudflarestorage.com/%s/%s", b.account, b.name, key)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(data))
+	address := fmt.Sprintf("https://%s.r2.cloudflarestorage.com/%s/%s", b.account, b.name, key)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, address, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
@@ -338,6 +347,10 @@ func (b bucket) put(key, kind string, data []byte) error {
 	sign(req, data, b.key, b.secret, "auto", time.Now())
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
+		// The error of the client has the address in it, which names the account and the bucket of the .env file.
+		if e, ok := errors.AsType[*url.Error](err); ok {
+			err = e.Err
+		}
 		return fmt.Errorf("upload %s: %w", key, err)
 	}
 	defer res.Body.Close()

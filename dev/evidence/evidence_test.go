@@ -78,6 +78,26 @@ func TestComment(t *testing.T) {
 		}
 	})
 
+	t.Run("of a run whose steps have brackets", func(t *testing.T) {
+		const odd = "# Verification\n\n- `type SELECT '[draft'`\n- `shot before`\n\n  ![before](before.png)\n- **PANIC** in `click x` (line 3): boom\n\n```\ngoroutine 1 [running]:\n```\n"
+		got := section("copy", odd, map[string]string{"before.png": "https://e.example/before-0a.png"})
+		tests := []struct {
+			name string
+			want string
+		}{
+			{name: "shows the picture after a step that typed an open bracket", want: "![before](https://e.example/before-0a.png)"},
+			{name: "keeps the step that typed it", want: "- `type SELECT '[draft'`\n- `shot before`"},
+			{name: "takes no line of the stack of a panic for what the run was for", want: "### ❌ Failed: copy\n"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if !strings.Contains(got, tt.want) {
+					t.Errorf("does not contain %q:\n%s", tt.want, got)
+				}
+			})
+		}
+	})
+
 	t.Run("of a pull request", func(t *testing.T) {
 		first := merge("", []string{"copy", "blob"}, map[string]string{"copy": "copy 1", "blob": "blob 1"})
 		again := merge(first, []string{"copy", "dump"}, map[string]string{"copy": "copy 2", "dump": "dump 1"})
