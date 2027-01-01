@@ -1,0 +1,11 @@
+# A table opens from the tree and shows its rows.
+click Shop
+click shop
+see shop: Connected
+# The first schema opens by itself, and the tables are in the second.
+click audit
+click public
+see customers
+click customers
+see 100+ rows ·
+shot table
