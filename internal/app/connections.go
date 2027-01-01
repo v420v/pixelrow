@@ -82,7 +82,7 @@ type connections struct {
 	nodes []*connNode
 	// spaces holds the nodes as the sidebar pages them, and is never empty.
 	spaces []space
-	// folded holds the groups that show folded. It is not of the config file, so a reload leaves it as it is.
+	// folded is not of the config file, so a reload leaves it as it is.
 	folded map[config.Fold]bool
 	// pager is where the pages of the spaces are scrolled to, which is all that says which space shows.
 	pager ui.ScrollState
@@ -434,8 +434,7 @@ func (s *connections) tree(c *ui.Context, sp space, query string) ui.Element {
 	})
 }
 
-// groupItem builds the row of g, a group of space, with the connections of g that query finds under it.
-// A folded group builds none of them, and so opens none.
+// A folded group builds none of its connections, and so opens none.
 func (s *connections) groupItem(c *ui.Context, space string, g connGroup, query string) {
 	searching := query != ""
 	if searching && !slices.ContainsFunc(g.nodes, func(n *connNode) bool { return s.found(n, query) }) {

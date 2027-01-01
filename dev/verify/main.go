@@ -214,8 +214,9 @@ type session struct {
 	written []string
 	// saved are the names given to the dialogs that ask where to save.
 	saved []string
-	// w and h are the size of the window, in points, and dark whether it is drawn dark.
-	w, h   float32
+	// w and h are the size of the window, in points.
+	w, h float32
+	// dark is kept so that a relaunch draws the next window as the last one.
 	dark   bool
 	report strings.Builder
 }

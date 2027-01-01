@@ -184,7 +184,6 @@ func New(o Options) *App {
 	return a
 }
 
-// refold folds the groups the last run kept folded.
 // A file that cannot be read folds none, as one written by another version of the app may be.
 func (a *App) refold() {
 	if a.foldsPath == "" {

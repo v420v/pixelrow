@@ -115,7 +115,7 @@ For a connection made in the app, type the name in the form's **Group** field, b
 
 A group can't hold another group, and it has no color. You can't drag a connection into a group: change its `group`, or its **Group** field.
 
-PixelRow saves which groups are folded to `groups.json`, in the folder of [`connections.toml`](#where-they-are-saved), with permissions `0600`. The file holds the names of those groups and of their spaces, and it is there only while a group is folded.
+PixelRow saves which groups are folded to `groups.json`, in the folder of [`connections.toml`](#where-they-are-saved), with permissions `0600`. The file holds the names of those groups and of their spaces. PixelRow writes the file when you quit, and removes it when no group is folded.
 
 ## The buttons above the sidebar
 

@@ -414,7 +414,6 @@ func Load(path string) (File, error) {
 	return out, nil
 }
 
-// decodeError is why text could not be decoded, which the decoder gave as err, as the sidebar shows it.
 func decodeError(text string, err error) error {
 	// The decoder names the types of Go for a value of the wrong type, which says nothing of what to write.
 	var loose struct {

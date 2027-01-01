@@ -34,7 +34,6 @@ func rowsOf(tester *ui.Tester, width float32) []string {
 	return out
 }
 
-// groupsTest is the app of the cases of the groups, on files of its own.
 type groupsTest struct {
 	t      *testing.T
 	a      *App
@@ -46,7 +45,6 @@ type groupsTest struct {
 	closed []string
 }
 
-// start starts the app on the files, as a launch does, and draws its first frames.
 func (g *groupsTest) start() {
 	g.t.Helper()
 	g.a = New(Options{
@@ -64,7 +62,6 @@ func (g *groupsTest) start() {
 	g.settle()
 }
 
-// groupsApp starts the app on a config.toml holding conf.
 func groupsApp(t *testing.T, conf string) *groupsTest {
 	t.Helper()
 	dir := t.TempDir()
@@ -112,7 +109,7 @@ func (g *groupsTest) reload() {
 	g.settle()
 }
 
-// rows checks the rows of the tree of the space in view.
+// The rows are those of the space in view.
 func (g *groupsTest) rows(want ...string) {
 	g.t.Helper()
 	if got := rowsOf(g.tester, g.a.sidebarWidth); !slices.Equal(got, want) {
@@ -274,7 +271,7 @@ func TestGroups(t *testing.T) {
 			g.click("Support")
 			g.rows("Production", ".helpdesk")
 		})
-		t.Run("keeps the folded groups in a file that its owner alone reads, by the names of the space and the group", func(t *testing.T) {
+		t.Run("keeps the folded groups in a file, by the names of the space and the group", func(t *testing.T) {
 			got, err := config.LoadFolds(g.folds)
 			if want := []config.Fold{{Space: "Storefront", Group: "Production"}}; err != nil || !slices.Equal(got, want) {
 				t.Errorf("the file holds %v, %v want %v", got, err, want)
