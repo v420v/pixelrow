@@ -10,6 +10,7 @@ On Windows and Linux, press <kbd>Ctrl</kbd> where this page shows <kbd>⌘</kbd>
 | Keys | What it does |
 | --- | --- |
 | <kbd>⌘</kbd><kbd>T</kbd> | Opens a new query on the connection selected in the sidebar |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>T</kbd> | [Reopens the tab closed last](../queries/#reopen-a-closed-tab) |
 | <kbd>⌘</kbd><kbd>W</kbd> | Closes the tab in front. A [pinned tab](../queries/#pin-a-tab) stays open |
 | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>]</kbd>, or <kbd>Ctrl</kbd><kbd>Tab</kbd> | Shows the next tab in the pane, and goes from the last tab to the first |
 | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>[</kbd>, or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Tab</kbd> | Shows the previous tab in the pane, and goes from the first tab to the last |

@@ -34,6 +34,8 @@ type Connection struct {
 	Color string `toml:"color,omitempty"`
 	// Space is the name of the space of the sidebar the connection shows in, or "" for the one without a name.
 	Space string `toml:"space,omitempty"`
+	// Group is the name the sidebar shows the connection under, with the others of its space that name it, or "" for none.
+	Group string `toml:"group,omitempty"`
 	// ReadOnly keeps the app from writing to the database.
 	ReadOnly bool `toml:"readonly"`
 	// Options are the connection parameters of the kind's own driver, such as sslmode for PostgreSQL and tls for MySQL.
@@ -187,6 +189,11 @@ const template = `# Connections of PixelRow.
 # [connections.production]
 # space = "Side Project"
 
+# A group to keep some connections of a space together: the sidebar shows them under a row with its name, which folds.
+# [connections.production]
+# space = "Side Project"
+# group = "Production"
+
 # A color for a space, which tints the sidebar and the bars while it shows, or several for a gradient through them.
 # [spaces."Side Project"]
 # color = "#2f9461"
@@ -208,6 +215,7 @@ const template = `# Connections of PixelRow.
 # mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
 # mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 # pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
+# pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 # psql = "/opt/homebrew/opt/libpq/bin/psql"
 # sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 `
@@ -292,7 +300,7 @@ type File struct {
 }
 
 // knownTools are the programs a [tools] table can place.
-var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
+var knownTools = []string{"mysqldump", "pg_dump", "pg_restore", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
 
 // fileMode is the only mode a config file that holds a password is read with.
 const fileMode fs.FileMode = 0o600
@@ -337,10 +345,7 @@ func Load(path string) (File, error) {
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
-		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			return File{}, fmt.Errorf("line %d: %s", pe.Position.Line, pe.Message)
-		}
-		return File{}, err
+		return File{}, decodeError(string(data), err)
 	}
 	if unknown := md.Undecoded(); len(unknown) > 0 {
 		return File{}, fmt.Errorf("unknown key %q", unknown[0].String())
@@ -410,6 +415,25 @@ func Load(path string) (File, error) {
 	return out, nil
 }
 
+func decodeError(text string, err error) error {
+	// The decoder names the types of Go for a value of the wrong type, which says nothing of what to write.
+	var loose struct {
+		Connections map[string]map[string]any `toml:"connections"`
+	}
+	if _, looseErr := toml.Decode(text, &loose); looseErr == nil {
+		for _, name := range slices.Sorted(maps.Keys(loose.Connections)) {
+			group, has := loose.Connections[name]["group"]
+			if _, ok := group.(string); has && !ok {
+				return fmt.Errorf("connection %q has an invalid group %v: write a name in quotes, as group = \"Production\"", name, group)
+			}
+		}
+	}
+	if pe, ok := errors.AsType[toml.ParseError](err); ok {
+		return fmt.Errorf("line %d: %s", pe.Position.Line, pe.Message)
+	}
+	return err
+}
+
 // checked runs Check on each connection, in the order the file lists them.
 func checked(md toml.MetaData, conns map[string]Connection, dir string) ([]Connection, error) {
 	var out []Connection
@@ -435,7 +459,7 @@ func Check(conn Connection, dir string) (Connection, error) {
 	if conn.Kind == "" {
 		conn.Kind = DefaultKind
 	}
-	conn.Space = strings.TrimSpace(conn.Space)
+	conn.Space, conn.Group = strings.TrimSpace(conn.Space), strings.TrimSpace(conn.Group)
 	switch {
 	case conn.Path != "" && conn.Host != "":
 		return Connection{}, fmt.Errorf("connection %q has both host and path: a database is a server or a file", conn.Name)

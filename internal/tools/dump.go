@@ -36,6 +36,8 @@ type DumpOptions struct {
 	Drop bool
 	// Extras turns the tool's own options on, by the Key of the Extra.
 	Extras map[string]bool
+	// Custom asks for an archive in the tool's own format, which only its own program restores, in place of SQL.
+	Custom bool
 }
 
 // Extra is an option of one tool, offered as a check box.
@@ -45,6 +47,8 @@ type Extra struct {
 	Default bool
 	// WholeSchema marks an option that only applies when all of a schema is dumped.
 	WholeSchema bool
+	// SQLOnly marks an option the tool ignores when it writes an archive, where it is asked of the restore.
+	SQLOnly bool
 }
 
 type Dumper struct {
@@ -52,6 +56,8 @@ type Dumper struct {
 	Extras []Extra
 	// NoDrop marks a tool whose dump cannot drop what it creates, so that Drop is not offered.
 	NoDrop bool
+	// Custom marks a tool that can write an archive of its own, so that the format is offered.
+	Custom bool
 	// command returns the arguments and the environment for o. The password goes in the environment, never in the arguments, which other users of the machine can list.
 	command func(o DumpOptions) (args, env []string)
 	// explain, if not nil, returns what the tool said of a failure with what to do about it, where its words alone do not tell.
@@ -65,7 +71,7 @@ var Dumpers = map[string]*Dumper{
 	"mariadb": {Name: "mariadb-dump", Extras: mysqlExtras, command: mariadbDump},
 	// TiDB has no routines, events or triggers to dump, and reads its tables at one moment its own way.
 	"tidb":     {Name: "mysqldump", Extras: tidbExtras, command: tidbDump, explain: tidbExplain},
-	"postgres": {Name: "pg_dump", Extras: pgExtras, command: pgDump},
+	"postgres": {Name: "pg_dump", Extras: pgExtras, Custom: true, command: pgDump},
 	// CockroachDB answers pg_dump as PostgreSQL would once asked to, and names the version of PostgreSQL that pg_dump must be at least.
 	// What pg_dump writes to drop a table takes its constraints off first, which CockroachDB refuses of a table whose schema is locked, as its tables are made.
 	"cockroach": {Name: "pg_dump", Extras: pgExtras, NoDrop: true, command: cockroachDump},
@@ -150,7 +156,7 @@ func mysqlDumpArgs(o DumpOptions, read, own []string) (args, env []string) {
 }
 
 var pgExtras = []Extra{
-	{Key: "owner", Label: "Owners and privileges"},
+	{Key: "owner", Label: "Owners and privileges", SQLOnly: true},
 }
 
 func pgDump(o DumpOptions) (args, env []string) {
@@ -166,11 +172,16 @@ func pgDump(o DumpOptions) (args, env []string) {
 	case DataOnly:
 		args = append(args, "--data-only")
 	}
-	if o.Drop {
-		args = append(args, "--clean", "--if-exists")
-	}
-	if !o.Extras["owner"] {
-		args = append(args, "--no-owner", "--no-privileges")
+	if o.Custom {
+		// pg_dump ignores --clean and --no-owner when it writes an archive, which holds all of it for pg_restore to choose from.
+		args = append(args, "--format=custom")
+	} else {
+		if o.Drop {
+			args = append(args, "--clean", "--if-exists")
+		}
+		if !o.Extras["owner"] {
+			args = append(args, "--no-owner", "--no-privileges")
+		}
 	}
 	// The names are patterns to pg_dump, and quotes make it take them as they are.
 	if len(o.Tables) == 0 {
@@ -184,7 +195,7 @@ func pgDump(o DumpOptions) (args, env []string) {
 
 func cockroachDump(o DumpOptions) (args, env []string) {
 	o.Target = cockroachTarget(o.Target)
-	o.Drop = false
+	o.Drop, o.Custom = false, false
 	// The server turns this on by itself for a program named pg_dump, with a notice that would stand before every error.
 	// A server too old to know the setting says so, and could not be dumped either way.
 	o.Options = maps.Clone(o.Options)

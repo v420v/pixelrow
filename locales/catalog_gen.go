@@ -486,6 +486,22 @@ func (msgs Messages) ConnFormSpace() string {
 	return Catalog.Format(msgs.locale, "connFormSpace", nil)
 }
 
+// ConnFormGroup says "Group"
+// in the language the app shows.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func ConnFormGroup() string { return In(i18n.Locale()).ConnFormGroup() }
+
+// ConnFormGroup says "Group"
+// in the language of msgs.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func (msgs Messages) ConnFormGroup() string {
+	return Catalog.Format(msgs.locale, "connFormGroup", nil)
+}
+
 // ConnFormColor says "Color"
 // in the language the app shows.
 //
@@ -1339,26 +1355,26 @@ func (msgs Messages) TabsEmptyHint() string {
 // TabsAsleep says "Not connected"
 // in the language the app shows.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func TabsAsleep() string { return In(i18n.Locale()).TabsAsleep() }
 
 // TabsAsleep says "Not connected"
 // in the language of msgs.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func (msgs Messages) TabsAsleep() string {
 	return Catalog.Format(msgs.locale, "tabsAsleep", nil)
 }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language the app shows.
 //
 // Under tabsAsleep. connection is the name of a connection.
 func TabsAsleepHint(connection string) string { return In(i18n.Locale()).TabsAsleepHint(connection) }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language of msgs.
 //
 // Under tabsAsleep. connection is the name of a connection.
@@ -1392,6 +1408,24 @@ func TabsClose() string { return In(i18n.Locale()).TabsClose() }
 // In the menu of a tab.
 func (msgs Messages) TabsClose() string {
 	return Catalog.Format(msgs.locale, "tabsClose", nil)
+}
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language the app shows.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func TabsReopen() string { return In(i18n.Locale()).TabsReopen() }
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language of msgs.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func (msgs Messages) TabsReopen() string {
+	return Catalog.Format(msgs.locale, "tabsReopen", nil)
 }
 
 // TabsSplitRight says "Split Right"
@@ -3312,6 +3346,52 @@ func (msgs Messages) DumpContent() string {
 	return Catalog.Format(msgs.locale, "dumpContent", nil)
 }
 
+// DumpFormat says "Format"
+// in the language the app shows.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func DumpFormat() string { return In(i18n.Locale()).DumpFormat() }
+
+// DumpFormat says "Format"
+// in the language of msgs.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func (msgs Messages) DumpFormat() string {
+	return Catalog.Format(msgs.locale, "dumpFormat", nil)
+}
+
+// DumpFormatSQL says "SQL"
+// in the language the app shows.
+//
+// A format of a dump: a file of SQL statements.
+func DumpFormatSQL() string { return In(i18n.Locale()).DumpFormatSQL() }
+
+// DumpFormatSQL says "SQL"
+// in the language of msgs.
+//
+// A format of a dump: a file of SQL statements.
+func (msgs Messages) DumpFormatSQL() string {
+	return Catalog.Format(msgs.locale, "dumpFormatSQL", nil)
+}
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language the app shows.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func DumpFormatCustom() string { return In(i18n.Locale()).DumpFormatCustom() }
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language of msgs.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func (msgs Messages) DumpFormatCustom() string {
+	return Catalog.Format(msgs.locale, "dumpFormatCustom", nil)
+}
+
 // DumpDrop says "Drop each object before creating it"
 // in the language the app shows.
 //
@@ -3536,6 +3616,22 @@ func SqlFileSingle() string { return In(i18n.Locale()).SqlFileSingle() }
 // An option of running a SQL file.
 func (msgs Messages) SqlFileSingle() string {
 	return Catalog.Format(msgs.locale, "sqlFileSingle", nil)
+}
+
+// SqlFileOwners says "Owners and privileges"
+// in the language the app shows.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func SqlFileOwners() string { return In(i18n.Locale()).SqlFileOwners() }
+
+// SqlFileOwners says "Owners and privileges"
+// in the language of msgs.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func (msgs Messages) SqlFileOwners() string {
+	return Catalog.Format(msgs.locale, "sqlFileOwners", nil)
 }
 
 // SqlFileCanceled says "Run of {file} canceled. What already ran is not undone."

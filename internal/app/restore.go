@@ -2,6 +2,7 @@ package app
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -53,23 +54,30 @@ func (a *App) keep() {
 		}
 	}
 	for _, tb := range a.tabs {
-		k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Top: tops[tb.id], Pinned: tb.pinned}
+		k := tb.kept()
+		k.Top = tops[tb.id]
 		if areas[tb.area] {
 			k.Area = tb.area
 		}
 		if conf, ok := a.connections.conf(tb.conn); ok {
 			k.Shown = a.front[conf.Space] == tb.id
 		}
-		switch {
-		case tb.diagram != nil:
-			k.Schema, k.Diagram, k.Text = tb.diagram.schema, true, ""
-		case tb.pane.table != nil:
-			k.Schema, k.Table = tb.pane.table.schema, tb.pane.table.table
-		}
 		kept.Tabs = append(kept.Tabs, k)
 	}
 	kept.Tabs = append(kept.Tabs, a.unread...)
 	_ = config.SaveTabs(a.tabsPath, kept)
+}
+
+// kept is what comes back of the tab, for the next run or when it is opened again after it was closed: nothing of where it was.
+func (tb *tab) kept() config.Tab {
+	k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Pinned: tb.pinned}
+	switch {
+	case tb.diagram != nil:
+		k.Schema, k.Diagram, k.Text = tb.diagram.schema, true, ""
+	case tb.pane.table != nil:
+		k.Schema, k.Table = tb.pane.table.schema, tb.pane.table.table
+	}
+	return k
 }
 
 // restore opens the tabs the last run kept, without connecting to anything.
@@ -139,26 +147,31 @@ func (a *App) restore() {
 	a.show(a.active)
 }
 
-// restored adds the tab k was kept of, or returns nil when it cannot be: a table or a diagram needs its connection, and a query keeps its text without one.
+// returns reports whether restored adds a tab for k: a table or a diagram needs its connection, and a query keeps its text without one.
+func (a *App) returns(k config.Tab) bool {
+	if k.Table == "" && !k.Diagram {
+		return true
+	}
+	conf, ok := a.connections.conf(k.Connection)
+	return ok && (k.Diagram || a.drivers[conf.Kind] != nil)
+}
+
+// restored adds the tab k was kept of, in front, and asleep when it is a table or a diagram, or returns nil when returns says it cannot.
 func (a *App) restored(k config.Tab) *tab {
+	if !a.returns(k) {
+		return nil
+	}
 	if k.Table == "" && !k.Diagram {
 		tb := a.addTab(k.Connection, "", k.Title)
 		tb.pane.SetText(k.Text)
 		return tb
 	}
-	conf, ok := a.connections.conf(k.Connection)
-	if !ok {
-		return nil
-	}
 	var tb *tab
 	if k.Diagram {
 		tb = a.diagramTab(k.Connection, k.Schema)
 	} else {
-		drv := a.drivers[conf.Kind]
-		if drv == nil {
-			return nil
-		}
-		tb = a.tableTab(k.Connection, k.Schema, k.Table, condition(k.Text), drv)
+		conf, _ := a.connections.conf(k.Connection)
+		tb = a.tableTab(k.Connection, k.Schema, k.Table, condition(k.Text), a.drivers[conf.Kind])
 		// The field shows the condition as it was written, which may not be one yet.
 		tb.pane.SetText(k.Text)
 		tb.view = min(max(k.View, 0), 2)
@@ -167,7 +180,7 @@ func (a *App) restored(k config.Tab) *tab {
 	return tb
 }
 
-// wake lets a tab kept from the last run read from its database, as the user asked it to.
+// wake lets a tab that restored left asleep read from its database, as the user asked it to.
 func (a *App) wake(tb *tab) {
 	if !tb.asleep {
 		return
@@ -183,4 +196,74 @@ func (a *App) asleepView(c *ui.Context, tb *tab) {
 		ui.Text(c, locales.TabsAsleepHint(tb.conn)).FontSize(smallText).TextColor(t.TextMuted)
 		primaryButton(c, locales.TabsAsleepConnect()).OnClick(func() { a.wake(tb) })
 	})
+}
+
+// closedLimit is how many closed tabs the app remembers: few enough that the text of old queries does not stay in memory for the whole run.
+const closedLimit = 20
+
+type closedTab struct {
+	config.Tab
+	// area is the id of the area the tab was closed from, and at its place among the tabs of that area.
+	area, at int
+}
+
+func (a *App) remember(i int) {
+	tb := a.tabs[i]
+	k := closedTab{Tab: tb.kept(), area: tb.area}
+	for _, before := range a.tabs[:i] {
+		if before.area == tb.area {
+			k.at++
+		}
+	}
+	a.closed = append(a.closed, k)
+	if len(a.closed) > closedLimit {
+		a.closed = slices.Delete(a.closed, 0, len(a.closed)-closedLimit)
+	}
+}
+
+func (a *App) reopens() bool {
+	return slices.ContainsFunc(a.closed, func(k closedTab) bool { return a.returns(k.Tab) })
+}
+
+// reopen brings back the tab closed last, as restore does the tabs of the last run: it connects to nothing.
+// A tab that cannot come back, as a table whose connection left the config file, is passed over for the one closed before it.
+func (a *App) reopen() {
+	for len(a.closed) > 0 {
+		k := a.closed[len(a.closed)-1]
+		a.closed = a.closed[:len(a.closed)-1]
+		tb := a.restored(k.Tab)
+		if tb == nil {
+			continue
+		}
+		tb.pinned = k.Pinned
+		a.seat(tb, k.area, k.at)
+		a.active = a.tabIndex(tb.id)
+		a.order()
+		a.show(a.active)
+		return
+	}
+}
+
+// seat puts tb, the last of the tabs, in the area it was closed from, at its place among the tabs there.
+// An area that closed since leaves it where it was opened: in the area with the focus.
+func (a *App) seat(tb *tab, area, at int) {
+	held := false
+	for _, root := range a.layouts {
+		held = held || root.find(area) != nil
+	}
+	if !held {
+		return
+	}
+	tb.area = area
+	last := len(a.tabs) - 1
+	for i, other := range a.tabs[:last] {
+		if other.area != area {
+			continue
+		}
+		if at == 0 {
+			a.tabs = slices.Insert(a.tabs[:last], i, tb)
+			return
+		}
+		at--
+	}
 }

@@ -53,6 +53,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		folds, err := config.FoldsPath()
+		if err != nil {
+			log.Fatal(err)
+		}
 		service, err := config.SecretsService(data)
 		if err != nil {
 			log.Fatal(err)
@@ -80,6 +84,7 @@ func main() {
 			ConfigPath: path,
 			DataPath:   data,
 			TabsPath:   tabs,
+			FoldsPath:  folds,
 			Secrets:    secrets,
 			ImportHome: home,
 			ImportApps: []string{"/Applications", filepath.Join(home, "Applications")},

@@ -1,17 +1,17 @@
 ---
 title: Connections
-description: Add, edit, duplicate, import and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
+description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
-The sidebar lists the connections in the current space, in file order.
+The sidebar lists the connections in the current space, in file order. Connections that name a [group](#group-connections) come after the others, under their group.
 
 ## Add, edit and delete a connection
 
 Click **+** (**New Connection**) above the sidebar. The form has these fields:
 
 - **Name**, **Kind**, **Host**, **Port**, **User**, **Password** and **Database**. For SQLite, **File** takes the place of the host and the rest.
-- **Space**, **Color** and **Read-only**.
+- **Space**, **Group**, **Color** and **Read-only**.
 - **SSH tunnel** and **Options**, which fold away until you open them.
 
 **Test** connects with what the form holds and says whether it worked. **Save** never connects: the app connects only when you open the connection.
@@ -22,6 +22,7 @@ Right-click a connection and choose **Edit…** or **Delete…**. When you edit,
 
 To make a connection like one you already have, right-click it and choose **Duplicate…**.
 The form of a new connection opens with the same settings, under the same name with a number: `shop (2)`.
+The copy starts in the same space and the same group.
 
 - PixelRow copies the password, the SSH passphrase and the SSH password. To save the copy without one, click the trash button (**Remove**) beside its field.
 - Nothing is saved until you click **Save**. Saving never connects.
@@ -83,6 +84,38 @@ A `[connections]` table in `config.toml` still works, but the app cannot edit it
 A name that is in both files is an error. Rename one of them.
 
 To stop keeping a password of `config.toml` in plain text, delete that connection from the file, and make it again with **+**.
+
+## Group connections
+
+A group keeps some of a space's connections together in the sidebar, under a row with the group's name.
+To put a connection in a group, set `group` on it. PixelRow creates a group as soon as a connection names it:
+
+```toml
+[connections.shop-dev]
+space = "Storefront"
+group = "Development"
+host = "127.0.0.1"
+database = "shop"
+
+[connections.shop-prod]
+space = "Storefront"
+group = "Production"
+host = "db.example.com"
+database = "shop"
+readonly = true
+```
+
+For a connection made in the app, type the name in the form's **Group** field, beside **Space**. The field suggests the groups of that space.
+
+- A group belongs to the space of its connections. Two spaces can each have a group of the same name.
+- Connections without a group come first. The groups follow in the order in which they first appear in the file, each with its connections in file order.
+- To fold or unfold a group, click its row. A folded group hides its connections and their trees. It disconnects none of them, and their tabs stay open.
+- PixelRow keeps a group folded when you click **Reload**, and the next time you launch the app.
+- A group changes only the sidebar. Tabs, colors, the search field and **Close Tabs** still follow the [space](../spaces/).
+
+A group can't hold another group, and it has no color. You can't drag a connection into a group: change its `group`, or its **Group** field.
+
+PixelRow saves which groups are folded to `groups.json`, in the folder of [`connections.toml`](#where-they-are-saved), with permissions `0600`. The file holds the names of those groups and of their spaces. PixelRow writes the file when you quit, and removes it when no group is folded.
 
 ## The buttons above the sidebar
 
@@ -182,6 +215,7 @@ The app only reads roles: it has nothing that creates one or changes what one ma
 The field at the top of the sidebar searches connections, databases, tables, functions, procedures, and roles. It matches any part of a name and ignores case.
 Tables, functions, procedures, and roles are searched only in open connections, since the app does not connect to the others just to search.
 To put the keyboard in the field, press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>F</kbd>. If the sidebar is hidden, the keys show it first.
+While the field holds text, a match in a folded [group](#group-connections) shows under its group, and a group without a match is hidden. The group is folded again when you clear the field.
 
 ## Tell connections apart
 

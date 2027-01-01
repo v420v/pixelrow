@@ -42,8 +42,10 @@ type dumpForm struct {
 
 	program string
 	content tools.Content
-	drop    bool
-	extras  []bool
+	// custom is set for an archive in the tool's own format, which takes neither drop, the extras of SQL alone nor gzip: they keep what they were set to, for a change back to SQL.
+	custom bool
+	drop   bool
+	extras []bool
 	// gzip is set when the file is to be compressed, which a name ending in .gz does.
 	gzip bool
 
@@ -135,17 +137,27 @@ func (d *dumper) dialog(c *ui.Context) {
 			radio(c, &f.content, tools.DataOnly, locales.DumpDataOnly())
 		}).Label(locales.DumpContent())
 
+		if f.tool.Custom {
+			ui.RadioGroup(c, func() {
+				radio(c, &f.custom, false, locales.DumpFormatSQL())
+				radio(c, &f.custom, true, locales.DumpFormatCustom())
+			}).Label(locales.DumpFormat())
+		}
+
 		ui.Column(c).Gap(t.Space(1)).Children(func() {
-			if !f.tool.NoDrop {
+			if !f.tool.NoDrop && !f.custom {
 				check(c, &f.drop, locales.DumpDrop())
 			}
 			for i, extra := range f.tool.Extras {
-				if extra.WholeSchema && f.table != "" {
+				if extra.WholeSchema && f.table != "" || extra.SQLOnly && f.custom {
 					continue
 				}
 				check(c, &f.extras[i], extra.Label)
 			}
-			check(c, &f.gzip, locales.DumpGzip())
+			// The tool compresses an archive itself.
+			if !f.custom {
+				check(c, &f.gzip, locales.DumpGzip())
+			}
 		})
 
 		if f.table == "" {
@@ -203,8 +215,9 @@ func (f *dumpForm) options() (tools.DumpOptions, bool) {
 		Target:  target(f.conf, f.conf.Database),
 		Schema:  f.schema,
 		Content: f.content,
-		Drop:    f.drop,
+		Drop:    f.drop && !f.custom,
 		Extras:  map[string]bool{},
+		Custom:  f.custom,
 	}
 	for i, extra := range f.tool.Extras {
 		o.Extras[extra.Key] = f.extras[i]
@@ -281,16 +294,19 @@ func (d *dumper) start() {
 
 // fileName is the name the dump is suggested to be saved under.
 func (f *dumpForm) fileName() string {
-	name := fileName(f.conf.Name+"-"+f.target()) + ".sql"
-	if f.gzip {
-		name += ".gz"
+	name := fileName(f.conf.Name + "-" + f.target())
+	switch {
+	case f.custom:
+		return name + ".dump"
+	case f.gzip:
+		return name + ".sql.gz"
 	}
-	return name
+	return name + ".sql"
 }
 
 // saved is where the dump goes for the path the user chose: a dump to compress takes the ending that compresses it, if the user took it off.
 func (f *dumpForm) saved(path string) string {
-	if f.gzip && !strings.HasSuffix(strings.ToLower(path), ".gz") {
+	if f.gzip && !f.custom && !strings.HasSuffix(strings.ToLower(path), ".gz") {
 		return path + ".gz"
 	}
 	return path

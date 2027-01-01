@@ -225,6 +225,7 @@ func TestDumping(t *testing.T) {
 			drop    bool
 			extras  map[string]bool
 			tables  []string
+			custom  bool
 			// want follows the connection and --no-password.
 			want []string
 		}{
@@ -262,6 +263,29 @@ func TestDumping(t *testing.T) {
 				tables: []string{"users", "Order Items"},
 				want:   []string{"--no-owner", "--no-privileges", `--table="public"."users"`, `--table="public"."Order Items"`},
 			},
+			{
+				name:   "writes an archive with its owners and privileges in the custom format, for the restore to leave out",
+				custom: true,
+				want:   []string{"--format=custom", `--schema="public"`},
+			},
+			{
+				name:   "asks an archive for no drops, which pg_dump ignores and the restore is asked for",
+				custom: true,
+				drop:   true,
+				want:   []string{"--format=custom", `--schema="public"`},
+			},
+			{
+				name:    "writes the structure alone to an archive when asked to",
+				custom:  true,
+				content: StructureOnly,
+				want:    []string{"--schema-only", "--format=custom", `--schema="public"`},
+			},
+			{
+				name:   "writes the tables named alone to an archive",
+				custom: true,
+				tables: []string{"users"},
+				want:   []string{"--format=custom", `--table="public"."users"`},
+			},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -272,6 +296,7 @@ func TestDumping(t *testing.T) {
 					Drop:    tt.drop,
 					Extras:  tt.extras,
 					Tables:  tt.tables,
+					Custom:  tt.custom,
 				})
 				if want := append([]string{connect, "--no-password"}, tt.want...); !slices.Equal(args, want) {
 					t.Errorf("got  %q\nwant %q", args, want)
@@ -287,8 +312,9 @@ func TestDumping(t *testing.T) {
 		tests := []struct {
 			name string
 			// port is 0 when the connection names none.
-			port int
-			drop bool
+			port   int
+			drop   bool
+			custom bool
 			// options are those of the connection, which the dump must leave as they are.
 			options map[string]string
 			want    []string
@@ -308,6 +334,11 @@ func TestDumping(t *testing.T) {
 				want: []string{`--dbname=host='db' port='26257' user='root' dbname='ledger' options='-c pg_dump_compatibility=cockroachdb'`, "--no-password", "--no-owner", "--no-privileges", `--schema="public"`},
 			},
 			{
+				name:   "writes SQL, even when asked for an archive",
+				custom: true,
+				want:   []string{`--dbname=host='db' port='26257' user='root' dbname='ledger' options='-c pg_dump_compatibility=cockroachdb'`, "--no-password", "--no-owner", "--no-privileges", `--schema="public"`},
+			},
+			{
 				name:    "puts its setting beside the options of the connection",
 				options: map[string]string{"sslmode": "disable"},
 				want:    []string{`--dbname=host='db' port='26257' user='root' dbname='ledger' sslmode='disable' options='-c pg_dump_compatibility=cockroachdb'`, "--no-password", "--no-owner", "--no-privileges", `--schema="public"`},
@@ -315,7 +346,7 @@ func TestDumping(t *testing.T) {
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				o := DumpOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Database: "ledger", Options: tt.options}, Schema: "public", Drop: tt.drop}
+				o := DumpOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Database: "ledger", Options: tt.options}, Schema: "public", Drop: tt.drop, Custom: tt.custom}
 				before := len(o.Options)
 				args, _ := cockroachDump(o)
 				if !slices.Equal(args, tt.want) {
@@ -325,6 +356,31 @@ func TestDumping(t *testing.T) {
 					t.Errorf("the options of the connection were changed: %v", o.Options)
 				}
 			})
+		}
+	})
+
+	t.Run("in the custom format", func(t *testing.T) {
+		tests := []struct {
+			name string
+			kind string
+			want bool
+		}{
+			{name: "is offered for PostgreSQL", kind: "postgres", want: true},
+			{name: "is not offered for CockroachDB", kind: "cockroach"},
+			{name: "is not offered for MySQL", kind: "mysql"},
+			{name: "is not offered for MariaDB", kind: "mariadb"},
+			{name: "is not offered for TiDB", kind: "tidb"},
+			{name: "is not offered for SQLite", kind: "sqlite"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := Dumpers[tt.kind].Custom; got != tt.want {
+					t.Errorf("got %v, want %v", got, tt.want)
+				}
+			})
+		}
+		if len(tests) != len(Dumpers) {
+			t.Errorf("the cases state %d kinds of database, want the %d that are dumped", len(tests), len(Dumpers))
 		}
 	})
 
@@ -465,6 +521,15 @@ func TestPasswords(t *testing.T) {
 	for kind, c := range Clients {
 		t.Run("stay out of the arguments of a file run on "+kind, func(t *testing.T) {
 			args, _ := c.command(RunOptions{Target: target})
+			if inArgs(args) {
+				t.Errorf("the password is in %q", args)
+			}
+		})
+		if c.Restore == nil {
+			continue
+		}
+		t.Run("stay out of the arguments of an archive restored on "+kind, func(t *testing.T) {
+			args, _ := c.Restore.command(RunOptions{Target: target})
 			if inArgs(args) {
 				t.Errorf("the password is in %q", args)
 			}

@@ -14,6 +14,7 @@ The page of the website that describes the feature is the longer text: `website/
 | Dumps | [dumps.md](dumps.md) | `journeys/dump.steps` |
 | Redis keys | [redis.md](redis.md) | `journeys/redis.steps` |
 | Find and replace | [find.md](find.md) | `journeys/find.steps` |
+| Tabs: closing and reopening | [tabs.md](tabs.md) | none yet |
 
 Not mapped yet: the connection dialog, importing from other clients, SQL files, SSH tunnels, read-only connections, spaces and their colors, the keys of the config file.
 Add the file when a change touches one.
@@ -29,8 +30,8 @@ Add the file when a change touches one.
 | `cache` | Shop | Redis | databases `db0` and on, with keys and no tables |
 | `blog` | Content | MySQL | database `blog`; `showcase` |
 | `helpdesk` | Content | MariaDB | |
-| `rides` | Connections | TiDB | |
-| `ledger` | Connections | CockroachDB | |
+| `rides` | Connections, in the group Distributed SQL | TiDB | |
+| `ledger` | Connections, in the group Distributed SQL | CockroachDB | |
 | `notes` | Connections | SQLite | schema `main`, which opens by itself |
 
 Tables for the awkward cases:

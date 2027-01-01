@@ -15,12 +15,13 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// nodesOf returns connections written as "name" or "name@space", in that order.
+// nodesOf returns connections written as "name", "name@space" or "name@space/group", in that order.
 func nodesOf(specs ...string) []*connNode {
 	var nodes []*connNode
 	for _, spec := range specs {
 		name, space, _ := strings.Cut(spec, "@")
-		nodes = append(nodes, &connNode{conf: config.Connection{Name: name, Kind: "postgres", Host: "h", Space: space}})
+		space, group, _ := strings.Cut(space, "/")
+		nodes = append(nodes, &connNode{conf: config.Connection{Name: name, Kind: "postgres", Host: "h", Space: space, Group: group}})
 	}
 	return nodes
 }
