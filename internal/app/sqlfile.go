@@ -14,12 +14,14 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// fileRunner asks which SQL file to run on a connection and runs it with the database's own client.
+// fileRunner asks which SQL file to run on a connection and runs it with the database's own client, or restores an archive with the program that reads it.
 type fileRunner struct {
 	connections *connections
 	jobs        *jobs
 	// chooseFile asks for a file to open, and returns "" when the user cancels.
 	chooseFile func() (string, error)
+	// run is (*tools.Client).Run, which a test replaces so as to start no program.
+	run func(client *tools.Client, ctx context.Context, program, path string, o tools.RunOptions, read *atomic.Int64) error
 
 	// asking is set while the dialog shows, and form holds what it edits.
 	asking bool
@@ -39,7 +41,12 @@ type fileForm struct {
 	program   string
 	keepGoing bool
 	single    bool
-	err       string
+	// drop and owners are asked of an archive alone.
+	drop   bool
+	owners bool
+	err    string
+	// refused is set when the file cannot run on this connection at all, so that the dialog only says why.
+	refused bool
 }
 
 func (r *fileRunner) ask(conn, database string) {
@@ -60,6 +67,12 @@ func (r *fileRunner) ask(conn, database string) {
 		database = conf.Database
 	}
 	f := &fileForm{conf: conf, client: client, database: database, path: path, size: info.Size()}
+	r.form, r.asking = f, true
+	if client, err = client.For(path); err != nil {
+		f.err, f.refused = errorText(err), true
+		return
+	}
+	f.client = client
 	f.program = r.programs[client.Name]
 	if f.program == "" {
 		program, err := tools.Find(client.Name, r.connections.tools[client.Name])
@@ -68,7 +81,6 @@ func (r *fileRunner) ask(conn, database string) {
 		}
 		f.program = program
 	}
-	r.form, r.asking = f, true
 }
 
 func (r *fileRunner) dialog(c *ui.Context) {
@@ -92,23 +104,29 @@ func (r *fileRunner) dialog(c *ui.Context) {
 				ui.Text(c, f.target()).Bold().Selectable()
 			})
 		})
-		ui.Text(c, locales.SqlFileWarning()).TextColor(t.TextMuted)
+		if !f.refused {
+			ui.Text(c, locales.SqlFileWarning()).TextColor(t.TextMuted)
 
-		programField(c, f.client.Name, &f.program)
+			programField(c, f.client.Name, &f.program)
 
-		ui.Column(c).Gap(t.Space(1)).Children(func() {
-			check(c, &f.keepGoing, locales.SqlFileKeepGoing())
-			if f.client.SingleTransaction {
-				check(c, &f.single, locales.SqlFileSingle())
-			}
-		})
+			ui.Column(c).Gap(t.Space(1)).Children(func() {
+				check(c, &f.keepGoing, locales.SqlFileKeepGoing())
+				if f.client.SingleTransaction {
+					check(c, &f.single, locales.SqlFileSingle())
+				}
+				if f.client.Archive {
+					check(c, &f.drop, locales.DumpDrop())
+					check(c, &f.owners, locales.SqlFileOwners())
+				}
+			})
+		}
 
 		if f.err != "" {
 			ui.Text(c, f.err).TextColor(t.Danger).Selectable()
 		}
 		ui.Row(c).Gap(t.Space(2)).Justify(ui.End).Children(func() {
 			button(c, locales.CommonCancel()).OnClick(func() { r.asking = false })
-			primaryButton(c, locales.QueryRun()).OnClick(r.start)
+			primaryButton(c, locales.QueryRun()).Disabled(f.refused).OnClick(r.start)
 		})
 	})
 }
@@ -121,6 +139,9 @@ func (f *fileForm) target() string {
 
 func (r *fileRunner) start() {
 	f := r.form
+	if f.refused {
+		return
+	}
 	f.program = strings.TrimSpace(f.program)
 	if _, err := tools.Find(f.client.Name, f.program); err != nil || f.program == "" {
 		f.err = locales.ToolEnterPathOf(f.client.Name)
@@ -133,6 +154,8 @@ func (r *fileRunner) start() {
 		Target:            target(f.conf, f.database),
 		KeepGoing:         f.keepGoing,
 		SingleTransaction: f.single && f.client.SingleTransaction,
+		Drop:              f.drop && f.client.Archive,
+		Owners:            f.owners && f.client.Archive,
 	}
 	name := filepath.Base(f.path)
 	canceled := locales.SqlFileCanceled(name)
@@ -153,7 +176,7 @@ func (r *fileRunner) start() {
 			if err := r.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
-			err := f.client.Run(ctx, f.program, f.path, o, &read)
+			err := r.run(f.client, ctx, f.program, f.path, o, &read)
 			return locales.SqlFileDone(name, f.conf.Name), f.path, err
 		},
 		// Whatever the outcome, the file may have created or dropped tables.

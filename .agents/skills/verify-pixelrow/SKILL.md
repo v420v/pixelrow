@@ -131,7 +131,7 @@ Never delete `build/evidence/`: it is what the run was for.
 - The window is drawn in memory. The real window, the system's dialogs, the keychain and the menu bar are not driven. A change to those needs the app itself: `XDG_CONFIG_HOME="$PWD/dev" XDG_DATA_HOME="$PWD/dev" go tool mygo dev`.
 - The dialogs of the system are answered by `saveas` and `choose`, and canceled without them. **Open Config File** opens nothing: the report says which file the app asked to open.
 - A name given to `shot`, `texts`, `clipboard`, `items` or `saveas` is a file of the evidence, and each is written once in a run.
-- The programs the app runs (`pg_dump`, `mysqldump`, `psql`, `mysql`, `sqlite3`, `ssh`) are the ones of this machine. One that is missing fails the step that needs it.
+- The programs the app runs (`pg_dump`, `pg_restore`, `mysqldump`, `psql`, `mysql`, `sqlite3`, `ssh`) are the ones of this machine. One that is missing fails the step that needs it.
 - macOS alone was tried.
 
 ## The feature map
