@@ -308,6 +308,7 @@ func (p *QueryPane) View(c *ui.Context) {
 		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
 		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyEnter, p.runAll)
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
+		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyY, p.toggleHistory)
 	}
 
 	ui.Column(c).Fill().Children(func() {

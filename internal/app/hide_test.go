@@ -88,6 +88,15 @@ func TestHidingTheSidebar(t *testing.T) {
 			t.Errorf("the tab is at %v, want it after the button, which ends at %v", at.X, button.X+button.W)
 		}
 	})
+	t.Run("keeps the space in view, and its tabs, as the sidebar hides and shows", func(t *testing.T) {
+		// The query is of the space Shop, which comes after that of the connections without a space.
+		w := newSideWindow(t, 1)
+		click(t, w, locales.SidebarHide())
+		click(t, w, locales.SidebarShow())
+		if got := w.a.connections.space(); got != "Shop" || !w.tester.HasText("Query 1") {
+			t.Errorf("the space in view is %q, want Shop, and the window shows %q", got, w.tester.Texts())
+		}
+	})
 	t.Run("keeps where the tree is scrolled to as the sidebar hides and shows", func(t *testing.T) {
 		var conf strings.Builder
 		for i := range 60 {
