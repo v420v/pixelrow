@@ -236,6 +236,51 @@ func TestTheConnectionDialog(t *testing.T) {
 			t.Errorf("the form starts in space %q, want %q", got, "work")
 		}
 	})
+	t.Run("saves the group typed beside the space with the connection", func(t *testing.T) {
+		e := editorApp(t, conf, "", 0o600, map[string]map[string]string{})
+		e.click(locales.SidebarAddConnection())
+		e.fill(locales.ConnFormName(), "added")
+		e.fill(locales.ConnFormHost(), "db.example")
+		e.fill(locales.ConnFormSpace(), "work")
+		e.fill(locales.ConnFormGroup(), "Staging")
+		e.click(locales.ConnFormSave())
+		e.next()
+		if got := e.saved(); len(got) != 1 || got[0].Space != "work" || got[0].Group != "Staging" {
+			t.Errorf("connections.toml holds %+v, want one connection of the group Staging of the space work", got)
+		}
+	})
+	t.Run("suggests the groups of the space the form names, and none of another space", func(t *testing.T) {
+		const grouped = "[connections.a]\nhost = \"h\"\nspace = \"work\"\ngroup = \"Development\"\n" +
+			"[connections.b]\nhost = \"h\"\nspace = \"work\"\ngroup = \"Production\"\n" +
+			"[connections.c]\nhost = \"h\"\nspace = \"play\"\ngroup = \"Private\"\n"
+		e := editorApp(t, grouped, "", 0o600, nil)
+		e.click(locales.SidebarAddConnection())
+		// Each of the three names has a p, and those that start with what was typed come first.
+		e.fill(locales.ConnFormGroup(), "p")
+		var got []string
+		for _, info := range e.tester.AccessAll() {
+			if info.Role == ui.RoleListItem {
+				got = append(got, info.Name)
+			}
+		}
+		if want := []string{"Production", "Development"}; !slices.Equal(got, want) {
+			t.Errorf("the field suggests %q, want %q", got, want)
+		}
+	})
+	t.Run("shows the group of the connection edited, and keeps it when nothing is changed", func(t *testing.T) {
+		e := editorApp(t, conf, "[connections.made]\nhost = \"h\"\ngroup = \"Staging\"\n", 0o600, map[string]map[string]string{"made": {}})
+		if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.a.editor.form.group; got != "Staging" {
+			t.Errorf("the form shows the group %q, want %q", got, "Staging")
+		}
+		e.click(locales.ConnFormSave())
+		e.next()
+		if got := e.saved(); len(got) != 1 || got[0].Group != "Staging" {
+			t.Errorf("connections.toml holds %+v, want the group Staging", got)
+		}
+	})
 	t.Run("puts the caret in the name as the dialog opens", func(t *testing.T) {
 		e := editorApp(t, "", "", 0o600, nil)
 		e.click(locales.SidebarAddConnection())
@@ -518,6 +563,17 @@ func TestTheConnectionDialog(t *testing.T) {
 		}
 		if len(e.closed) != 0 {
 			t.Errorf("disconnected %q, want none", e.closed)
+		}
+	})
+	t.Run("duplicates a connection into the space and the group of the one it copies", func(t *testing.T) {
+		e := editorApp(t, "[connections.first]\nhost = \"h\"\nspace = \"work\"\ngroup = \"Staging\"\n", "", 0o600, map[string]map[string]string{})
+		if err := e.menu("first", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.ConnFormSave())
+		e.next()
+		if got := e.saved(); len(got) != 1 || got[0].Name != "first (2)" || got[0].Space != "work" || got[0].Group != "Staging" {
+			t.Errorf("connections.toml holds %+v, want a copy in the group Staging of the space work", got)
 		}
 	})
 	t.Run("counts on when the name with a number is taken too", func(t *testing.T) {

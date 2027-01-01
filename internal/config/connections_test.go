@@ -30,6 +30,7 @@ func TestTheConnectionsFile(t *testing.T) {
 				Options:  Options{"sslmode": "verify-full"},
 				Color:    "#dc2626",
 				Space:    "Side Project",
+				Group:    "Production",
 				ReadOnly: true},
 			{Name: "alpha", Kind: "sqlite", Path: "/data/notes.db"},
 			{Name: "mid", Kind: "redis", Host: "127.0.0.1"},
@@ -58,7 +59,7 @@ func TestTheConnectionsFile(t *testing.T) {
 
 	t.Run("writes no key a connection leaves empty", func(t *testing.T) {
 		_, text := saved(t, []Connection{{Name: "a", Kind: "postgres", Host: "h"}})
-		for _, key := range []string{"port", "password", "ssh", "options"} {
+		for _, key := range []string{"port", "password", "ssh", "options", "space", "group"} {
 			if strings.Contains(text, key) {
 				t.Errorf("saved text has %q: %s", key, text)
 			}
@@ -93,6 +94,15 @@ func TestTheConnectionsFile(t *testing.T) {
 		_, got := LoadConnections(write(t, text))
 		if want == nil || got == nil || got.Error() != want.Error() {
 			t.Fatalf("got %v want %v", got, want)
+		}
+	})
+
+	t.Run("refuses a group that is not a string, as the config file does", func(t *testing.T) {
+		text := "[connections.a]\nhost = \"h\"\ngroup = true\n"
+		_, want := Load(write(t, text))
+		_, got := LoadConnections(write(t, text))
+		if want == nil || got == nil || got.Error() != want.Error() || !strings.Contains(got.Error(), "write a name in quotes") {
+			t.Fatalf("got %v want %v, which says to write a name in quotes", got, want)
 		}
 	})
 

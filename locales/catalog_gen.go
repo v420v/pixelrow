@@ -486,6 +486,22 @@ func (msgs Messages) ConnFormSpace() string {
 	return Catalog.Format(msgs.locale, "connFormSpace", nil)
 }
 
+// ConnFormGroup says "Group"
+// in the language the app shows.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func ConnFormGroup() string { return In(i18n.Locale()).ConnFormGroup() }
+
+// ConnFormGroup says "Group"
+// in the language of msgs.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func (msgs Messages) ConnFormGroup() string {
+	return Catalog.Format(msgs.locale, "connFormGroup", nil)
+}
+
 // ConnFormColor says "Color"
 // in the language the app shows.
 //

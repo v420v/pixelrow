@@ -55,13 +55,13 @@ type connForm struct {
 	// It is as its file holds it, so with its secrets only where no keychain keeps them.
 	prev config.Connection
 
-	name, kind, host, port, user, database, path, space string
-	colored, readOnly                                   bool
-	color                                               ui.Color
-	sshOpen                                             bool
-	sshHost, sshUser, sshPort, sshKey                   string
-	optionsOpen                                         bool
-	options                                             []option
+	name, kind, host, port, user, database, path, space, group string
+	colored, readOnly                                          bool
+	color                                                      ui.Color
+	sshOpen                                                    bool
+	sshHost, sshUser, sshPort, sshKey                          string
+	optionsOpen                                                bool
+	options                                                    []option
 	// secrets holds the secrets as typed, in the fields secretsOf points at, where "" keeps what is saved.
 	secrets config.Connection
 	// saved tells by key whether a secret is saved, which an empty field keeps, and cleared whether the user asked to remove it.
@@ -114,7 +114,7 @@ func (e *connEditor) formOf(prev config.Connection) *connForm {
 	s := e.connections
 	f := &connForm{
 		prev: prev, name: prev.Name, kind: prev.Kind,
-		host: prev.Host, port: portText(prev.Port), user: prev.User, database: prev.Database, path: prev.Path, space: prev.Space,
+		host: prev.Host, port: portText(prev.Port), user: prev.User, database: prev.Database, path: prev.Path, space: prev.Space, group: prev.Group,
 		readOnly: prev.ReadOnly, sshOpen: prev.SSH.Host != "",
 		sshHost: prev.SSH.Host, sshUser: prev.SSH.User, sshPort: portText(prev.SSH.Port), sshKey: prev.SSH.Key,
 		optionsOpen: len(prev.Options) > 0, saved: map[string]bool{},
@@ -176,7 +176,7 @@ func (f *connForm) file() bool {
 
 // connection is the connection the form describes, without its secrets, checked as connections.toml is.
 func (f *connForm) connection() (config.Connection, error) {
-	conf := config.Connection{Name: strings.TrimSpace(f.name), Kind: f.kind, Space: f.space, ReadOnly: f.readOnly}
+	conf := config.Connection{Name: strings.TrimSpace(f.name), Kind: f.kind, Space: f.space, Group: f.group, ReadOnly: f.readOnly}
 	if f.colored {
 		color := f.color.SRGB()
 		conf.Color = fmt.Sprintf("#%02x%02x%02x", color.R, color.G, color.B)
@@ -476,8 +476,15 @@ func (e *connEditor) fields(c *ui.Context) {
 			spaces = append(spaces, sp.name)
 		}
 	}
-	labeled(c, locales.ConnFormSpace(), func() ui.Element {
-		return field(c, ui.Autocomplete(c, &f.space, spaces))
+	ui.Row(c).Gap(t.Space(2)).Children(func() {
+		labeled(c, locales.ConnFormSpace(), func() ui.Element {
+			return field(c, ui.Autocomplete(c, &f.space, spaces))
+		}).Grow(1).Basis(0)
+		// A group is of its space, so those of the space the form names are the ones to suggest.
+		groups := e.connections.groupsIn(strings.TrimSpace(f.space))
+		labeled(c, locales.ConnFormGroup(), func() ui.Element {
+			return field(c, ui.Autocomplete(c, &f.group, groups))
+		}).Grow(1).Basis(0)
 	})
 	ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 		// Unchecked, the connection has no color, which the picker alone could not say.

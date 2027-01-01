@@ -61,7 +61,7 @@ restore_tabs = false
 ## `[connections.<name>]`
 
 One table per connection. Quote names that contain spaces: `[connections."My DB"]`.
-The sidebar lists the connections in file order.
+The sidebar lists the connections in file order, those that name a `group` after the others.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
@@ -74,6 +74,7 @@ The sidebar lists the connections in file order.
 | `path` | string | The SQLite database file, used instead of `host` |
 | `ssh` | string or table | The SSH server to tunnel through: see [SSH tunnels](../ssh-tunnels/) |
 | `space` | string | The space the connection appears in: see [Spaces](../spaces/) |
+| `group` | string | The group the sidebar lists the connection under, within its space: see [Group connections](../connections/#group-connections). Defaults to none |
 | `color` | string | A color that identifies the connection, as `#rgb` or `#rrggbb` |
 | `readonly` | boolean | Keeps the app from writing: see [Read-only connections](../read-only/) |
 | `options` | table | Extra parameters for the driver: see [Connections](../connections/#driver-options) |

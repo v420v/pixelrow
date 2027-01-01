@@ -69,6 +69,8 @@ type App struct {
 	queries int
 	// tabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
 	tabsPath string
+	// foldsPath is the file the folded groups of the sidebar are kept in from one run to the next, and "" keeps none.
+	foldsPath string
 	// unread holds the tabs of the last run that this one could not open because its connections could not be read, to keep for the next.
 	unread []config.Tab
 }
@@ -106,6 +108,8 @@ type Options struct {
 	DataPath string
 	// TabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
 	TabsPath string
+	// FoldsPath is the file the folded groups of the sidebar are kept in from one run to the next, and "" keeps none.
+	FoldsPath string
 	// Secrets keeps the secrets of the connections made in the app, and nil keeps them in the file of DataPath.
 	Secrets Secrets
 	// Update runs a function on the UI thread and redraws, as Window.Update does.
@@ -137,7 +141,7 @@ type Secrets interface {
 }
 
 func New(o Options) *App {
-	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260, tabsPath: o.TabsPath}
+	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260, tabsPath: o.TabsPath, foldsPath: o.FoldsPath}
 	a.connections = &connections{
 		path:         o.ConfigPath,
 		drivers:      o.Drivers,
@@ -176,12 +180,33 @@ func New(o Options) *App {
 	// Read here and not by the sidebar as it is drawn: a view reads no file, and the first frame is already in the language the file names.
 	a.connections.reload()
 	a.restore()
+	a.refold()
 	return a
+}
+
+// refold folds the groups the last run kept folded.
+// A file that cannot be read folds none, as one written by another version of the app may be.
+func (a *App) refold() {
+	if a.foldsPath == "" {
+		return
+	}
+	folds, err := config.LoadFolds(a.foldsPath)
+	if err != nil {
+		return
+	}
+	a.connections.folded = map[config.Fold]bool{}
+	for _, fold := range folds {
+		a.connections.folded[fold] = true
+	}
 }
 
 // Close ends what would outlive the app, as it quits.
 func (a *App) Close() {
 	a.keep()
+	// The app is quitting, with no screen left to say on that the file could not be written.
+	if a.foldsPath != "" {
+		_ = config.SaveFolds(a.foldsPath, a.connections.folds())
+	}
 	a.connections.Close()
 }
 
