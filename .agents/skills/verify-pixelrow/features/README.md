@@ -14,6 +14,7 @@ The page of the website that describes the feature is the longer text: `website/
 | Dumps | [dumps.md](dumps.md) | `journeys/dump.steps` |
 | Redis keys | [redis.md](redis.md) | `journeys/redis.steps` |
 | Find and replace | [find.md](find.md) | `journeys/find.steps` |
+| Tabs: closing and reopening | [tabs.md](tabs.md) | none yet |
 
 Not mapped yet: the connection dialog, importing from other clients, SQL files, SSH tunnels, read-only connections, spaces and their colors, the keys of the config file.
 Add the file when a change touches one.
