@@ -540,6 +540,8 @@
   "@findCount": {"description": "In the find bar: which match is selected, counted from 1, of how many.", "placeholders": {"current": {"type": "int"}, "count": {"type": "int"}}},
   "findNone": "No results",
   "@findNone": {"description": "In the find bar, in place of findCount, when the text to find is nowhere in the editor."},
+  "findInvalid": "Invalid",
+  "@findInvalid": {"description": "In the find bar, in place of findCount, when the text to find is not a regular expression though it is read as one."},
   "findPrevious": "Previous Match",
   "@findPrevious": {"description": "The tooltip of the button of the find bar that goes to the match before."},
   "findNext": "Next Match",

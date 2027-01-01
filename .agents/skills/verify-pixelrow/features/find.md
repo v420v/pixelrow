@@ -44,7 +44,11 @@ shot replaced Both names are email now
 
 - What the editor holds is not a text of the window, so a replacement is proved by a `shot`, or by running the text and reading the result.
 - The keys open the bar only while the editor has the focus. With the focus in a field of the bar, **Cmd+Option+F** does nothing: press `key escape` first, or `click Toggle Replace`.
-- `click Replace with` puts the focus in the field of the replacement. `click Find` goes to the field of the query.
+- `click Replace with` puts the focus in the field of the replacement. The bar itself is also labelled `Find`, so `click Find` lands on the bar and not in the field of the query: go back to it with `clickat` on the field.
+- After `key escape` the last match stays selected, so `key cmd+enter` runs that selection alone. Press `key end` first to run the statement.
+- `key cmd+enter` in a field of the bar runs the query. It does not replace every match.
+- An editor narrower than 560 points shows no count, and one narrower than 360 only the fields, **Toggle Replace** and **Close**: `size 1280 800` or wider keeps the whole bar beside the sidebar.
+- An expression that is not valid reads `Invalid` where the count is, and the field has a red border.
 - `click Replace` is the button that replaces one match, as the toggle is named **Toggle Replace**.
 - `key tab` in the field of the query goes to the toggles, not to the field of the replacement.
 - After **Replace All** the bar counts `No results`, unless the replacement holds what was looked for.

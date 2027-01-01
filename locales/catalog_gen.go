@@ -4040,6 +4040,22 @@ func (msgs Messages) FindNone() string {
 	return Catalog.Format(msgs.locale, "findNone", nil)
 }
 
+// FindInvalid says "Invalid"
+// in the language the app shows.
+//
+// In the find bar, in place of findCount, when the text to find is not a
+// regular expression though it is read as one.
+func FindInvalid() string { return In(i18n.Locale()).FindInvalid() }
+
+// FindInvalid says "Invalid"
+// in the language of msgs.
+//
+// In the find bar, in place of findCount, when the text to find is not a
+// regular expression though it is read as one.
+func (msgs Messages) FindInvalid() string {
+	return Catalog.Format(msgs.locale, "findInvalid", nil)
+}
+
 // FindPrevious says "Previous Match"
 // in the language the app shows.
 //

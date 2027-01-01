@@ -270,6 +270,7 @@
   "findInSelection": "選択範囲内を検索",
   "findCount": "{current} / {count}",
   "findNone": "見つかりません",
+  "findInvalid": "正規表現が不正です",
   "findPrevious": "前の一致",
   "findNext": "次の一致",
   "findToggleReplace": "置換の表示を切り替え",

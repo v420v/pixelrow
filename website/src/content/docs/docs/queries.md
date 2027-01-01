@@ -43,7 +43,11 @@ To find text in the editor, press <kbd>⌘</kbd><kbd>F</kbd> and type. The edito
 To replace text, press <kbd>⌘</kbd><kbd>Option</kbd><kbd>F</kbd>, or <kbd>Ctrl</kbd><kbd>H</kbd> on Windows and Linux. You can also click **Toggle Replace** in the bar.
 
 - **Replace**, or <kbd>Enter</kbd> in the replacement field, replaces the selected match.
-- **Replace All**, or <kbd>⌘</kbd><kbd>Enter</kbd> in the replacement field, replaces every match. One undo brings the text back.
+- **Replace All** replaces every match. One undo brings the text back.
+
+In a narrow editor, the bar leaves out the count, then the toggles and the buttons beside the fields.
+
+> **Note:** <kbd>⌘</kbd><kbd>Enter</kbd> runs the query while the bar is open. After you close the bar, the last match stays selected, so **Run** runs that selection alone. Click in the editor first to run the whole statement.
 
 A table's filter field has no find bar.
 

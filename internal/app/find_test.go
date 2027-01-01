@@ -38,6 +38,81 @@ func TestFindAndReplace(t *testing.T) {
 		tester.Frame()
 	}
 
+	t.Run("keeps the text as it is when the bar is clicked beside its fields and a key is typed", func(t *testing.T) {
+		p, tester := opened(t)
+		tester.Key(ui.Cmd|ui.Alt, ui.KeyF)
+		tester.Type("name")
+		tester.Frame()
+		bar, ok := tester.Find("Find")
+		if !ok {
+			t.Fatalf("there is no bar: %q", tester.Texts())
+		}
+		tester.ClickAt(bar.X+3, bar.Y+3)
+		tester.Frame()
+		tester.ClickAt(bar.X+bar.W/2, bar.Y+bar.H/2)
+		tester.Frame()
+		all, _ := tester.Find("Replace All")
+		tester.ClickAt(all.X+all.W+24, all.Y+all.H/2)
+		tester.Frame()
+		tester.Type("x")
+		tester.Frame()
+		if got := p.editor.Buffer.String(); got != text {
+			t.Errorf("got %q want %q", got, text)
+		}
+	})
+	t.Run("says Invalid for a regular expression that is not one", func(t *testing.T) {
+		_, tester := opened(t)
+		tester.Key(ui.Cmd, ui.KeyF)
+		tester.Type("(")
+		tester.Frame()
+		if err := tester.Click("Use Regular Expression"); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		if !tester.HasText("Invalid") {
+			t.Errorf("the bar does not say that the expression is invalid: %q", tester.Texts())
+		}
+	})
+	t.Run("leaves out the count in a narrow editor, and keeps the fields", func(t *testing.T) {
+		p := NewQueryPane(testDriver{}, nil, func(fn func()) { fn() })
+		p.SetText(text)
+		tester := ui.NewTester(p.View, 420, 500)
+		tester.Frame()
+		if err := tester.Click("SQL"); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		tester.Key(ui.Cmd, ui.KeyF)
+		tester.Type("name")
+		tester.Frame()
+		tester.Frame()
+		if tester.HasText("1 of 2") {
+			t.Errorf("the bar counts the matches in an editor of 420 points: %q", tester.Texts())
+		}
+		if _, ok := tester.Find("Close"); !ok {
+			t.Errorf("the bar has no button to close it: %q", tester.Texts())
+		}
+	})
+	t.Run("opens no bar in the filter field of a table", func(t *testing.T) {
+		p := NewQueryPane(testDriver{}, nil, func(fn func()) { fn() })
+		p.SetTable(&tableRef{schema: "public", table: "users", drv: testDriver{}, paged: true}, "")
+		tester := ui.NewTester(p.View, 900, 500)
+		tester.Frame()
+		if err := tester.Click("WHERE age > 20"); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		tester.Type("name")
+		for _, mods := range []ui.Modifiers{ui.Cmd, ui.Cmd | ui.Alt} {
+			for _, key := range []ui.Key{ui.KeyF, ui.KeyL, ui.KeyH} {
+				tester.Key(mods, key)
+				tester.Frame()
+			}
+		}
+		if _, ok := tester.Find("Match Case"); ok {
+			t.Errorf("the filter field opened a find bar: %q", tester.Texts())
+		}
+	})
 	t.Run("opens the bar with Cmd+F, and counts the matches of what is typed", func(t *testing.T) {
 		_, tester := opened(t)
 		tester.Key(ui.Cmd, ui.KeyF)
