@@ -15,7 +15,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -25,11 +24,14 @@ import (
 
 const usage = `evidence uploads the pictures and the report of runs of dev/verify, and writes them to a pull request.
 
-  go run ./dev/evidence -pr 215 -post build/evidence/copy build/evidence/blob
+  dev/evidence/post.sh 215 build/evidence/copy build/evidence/blob
+  go run ./dev/evidence -pr 215 [-into comment.md] build/evidence/copy build/evidence/blob
 
 A pull request has one comment of evidence, with a section for each run: whether it passed and what it was for,
 its pictures with what to look at in each, and its steps folded away.
-With -post a run posted before is replaced in that comment, and the other runs stay. Without it the comment is printed.
+This uploads and prints that comment. With -into, it is the comment of that file with the runs put into it:
+a run that is there is replaced, and the other runs stay. post.sh reads the comment of the pull request with gh,
+runs this with it, and writes the result back.
 
 It uploads report.md and the pictures the report shows, and nothing else: no export, no dump, no database
 and no connections.toml, which the steps name without a link.
@@ -57,7 +59,7 @@ var pictures = map[string]string{".png": "image/png", ".gif": "image/gif", ".web
 func main() {
 	log.SetFlags(0)
 	pr := flag.Int("pr", 0, "the number of the pull request the evidence is for")
-	post := flag.Bool("post", false, "write the comment of the pull request, in place of printing it")
+	into := flag.String("into", "", "a file with the comment of evidence the pull request has, to put the runs into")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
 	if *pr <= 0 || flag.NArg() == 0 {
@@ -126,15 +128,19 @@ func main() {
 		names = append(names, r.name)
 		sections[r.name] = text
 	}
-	if !*post {
-		fmt.Print(merge("", names, sections))
-		return
+	old := ""
+	if *into != "" {
+		text, err := os.ReadFile(*into)
+		if err != nil {
+			log.Fatal(err)
+		}
+		old = strings.ReplaceAll(string(text), "\r\n", "\n")
 	}
-	url, err := write(*pr, names, sections)
-	if err != nil {
-		log.Fatal(err)
+	comment := merge(old, names, sections)
+	if n := len([]rune(comment)); n > limit {
+		log.Fatalf("the comment would have %d characters, and GitHub takes %d: post fewer runs, or runs of fewer steps", n, limit)
 	}
-	fmt.Println(url)
+	fmt.Print(comment)
 }
 
 // link matches a link or a picture of Markdown whose target is a file beside the report: no folder and no scheme.
@@ -207,7 +213,7 @@ func section(name, report string, urls map[string]string) string {
 	return b.String()
 }
 
-// marker is how the comment of a pull request that holds the evidence is found again.
+// marker is how the comment of a pull request that holds the evidence is found again, by post.sh too.
 const marker = "<!-- pixelrow-evidence -->"
 
 // head matches the line before the section of a run, which names the run.
@@ -245,45 +251,6 @@ func merge(old string, names []string, sections map[string]string) string {
 
 // limit is the longest comment GitHub takes, in characters.
 const limit = 65536
-
-// write puts the sections in the one comment of the pull request that holds its evidence, and returns its address.
-func write(pr int, names []string, sections map[string]string) (string, error) {
-	list := fmt.Sprintf("repos/{owner}/{repo}/issues/%d/comments", pr)
-	found, err := gh(nil, "api", "--paginate", list, "--jq", fmt.Sprintf(`.[] | select(.body | startswith(%q)) | .id`, marker))
-	if err != nil {
-		return "", err
-	}
-	id, _, _ := strings.Cut(strings.TrimSpace(found), "\n")
-	old := ""
-	if id != "" {
-		if old, err = gh(nil, "api", "repos/{owner}/{repo}/issues/comments/"+id, "--jq", ".body"); err != nil {
-			return "", err
-		}
-	}
-	body := merge(strings.ReplaceAll(old, "\r\n", "\n"), names, sections)
-	if len([]rune(body)) > limit {
-		return "", fmt.Errorf("the comment would have %d characters, and GitHub takes %d: post fewer runs, or runs of fewer steps", len([]rune(body)), limit)
-	}
-	if id == "" {
-		return gh([]byte(body), "api", list, "-F", "body=@-", "--jq", ".html_url")
-	}
-	return gh([]byte(body), "api", "-X", "PATCH", "repos/{owner}/{repo}/issues/comments/"+id, "-F", "body=@-", "--jq", ".html_url")
-}
-
-// gh runs the program of GitHub with input on its standard input, and returns what it printed.
-func gh(input []byte, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	cmd.Stdin = bytes.NewReader(input)
-	var errs bytes.Buffer
-	cmd.Stderr = &errs
-	out, err := cmd.Output()
-	if err != nil {
-		return "", fmt.Errorf("gh %s: %w: %s", args[0], err, strings.TrimSpace(errs.String()))
-	}
-	return strings.TrimSpace(string(out)), nil
-}
 
 type bucket struct {
 	account, key, secret, name string

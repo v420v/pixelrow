@@ -101,7 +101,7 @@ For a pull request, put in **How it was checked**: each journey's sentence, whet
 Then post the runs that show the change to the pull request:
 
 ```sh
-go run ./dev/evidence -pr <number> -post build/evidence/<name> build/evidence/<other>
+dev/evidence/post.sh <number> build/evidence/<name> build/evidence/<other>
 ```
 
 A pull request has one comment of evidence, with a section for each run, named by its folder.
