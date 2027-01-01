@@ -12,6 +12,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**. **Cmd+Shift+R** does what **Reload** does.
 - The search field: a click on it, or **Cmd+Shift+F**, which shows a hidden sidebar first.
 - The keys of the spaces and of the history do nothing while the keyboard is in a text field that is not an editor, as the search field or the find bar. A key of the tabs pressed there gives the keyboard to the editor of the tab that comes to the front.
+- The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
 
 ## How to get to it (user POV)
 
@@ -57,12 +58,47 @@ see ledger: Not connected
 - The field **Group** suggests the groups of the space that the field **Space** names, once a letter of one is typed: `click Group`, `type D`, then a `shot`, as what a field holds is no text of the window. The suggestions are texts: `see Distributed SQL` finds the row of the sidebar too, so prove them with the picture.
 - To prove that a folded group closes no connection, open a connection of the group and a table of it first, fold the group, and `see` the tab still showing its rows. Unfold it: the dot still reads `<name>: Connected`.
 
+### Triggers
+
+A trigger is reached through the folder **Triggers** of its schema, and opens in a query tab that holds its `CREATE TRIGGER` statement:
+
+```
+size 1280 1100
+click Shop
+click shop
+see shop: Connected
+click audit
+click showcase
+see Triggers
+click Triggers
+see announce on serials
+click Announce Mixed Case
+see Close shop Announce Mixed Case
+shot quoted The tab holds CREATE TRIGGER "Announce Mixed Case"
+click announce on serials
+see Close shop announce
+shot serials The tab holds the trigger on showcase.serials
+```
+
+| Connection | Schema | Triggers |
+| --- | --- | --- |
+| `shop` | `audit` | `events_announce`, on the partitioned table `events`: listed once, not for each partition |
+| `shop` | `showcase` | `Announce Mixed Case`, whose name needs quoting, and two named `announce`, listed as `announce on empty_table` and `announce on serials` |
+| `shop` | `public` | none, though its tables have foreign keys: the schema shows no folder |
+| `blog` | `hr` | `salaries_amount` |
+| `blog` | `showcase` | `Mixed Case Trigger` |
+| `helpdesk` | `helpdesk` | `satisfaction_ratings_solved` |
+| `notes` | `main` | `notes_touch` |
+
 ## Gotchas
 
 - An item of the tree below the window cannot be clicked: `is at (8, 814), outside the window`. Close an open schema above it, or give the window more room with `size 1280 1100`. A point taken for `clickat` at one size is not the same at another.
 - A tab belongs to the space it was opened in. After a click on another space the window shows `No query open`, and the tab is back with its space.
 - A config file with an error when the run starts lists no connection, and one reloaded with an error keeps the connections already listed. The sidebar reads `The config file could not be read: …`, with what to write instead.
 - To drive a key of the config file, write the file beside the script, with the connections it needs, and start the script with `config <path>` and `click Reload`. The same two steps later in a script show what **Reload** does to open tabs.
+- `click Triggers` goes to the first folder of that name in the window, so open one schema with triggers at a time.
+- The statement of a trigger is in the editor of its tab, which `see` does not read: prove it with a `shot`. The tab has the trigger's name alone as its title, so two of one name on two tables are told apart by the statement.
+- The schema `audit` of `shop` opens by itself and has a folder **Triggers** too. Close it before the click, as the steps above do.
 - The table `notes` of the connection `notes` has its name: `where notebooks`, then `clickat` one row of 28 points below it.
 
 - The window holds the texts of every space, so `see` finds a connection of a space that is not in view, but `click` fails on it with `has no visible area`. Click the space first.

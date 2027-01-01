@@ -293,6 +293,17 @@ SELECT e.id AS employee_id, CONCAT(e.first_name, ' ', e.last_name) AS name, s.am
 FROM employees AS e
 JOIN salaries AS s ON s.employee_id = e.id AND s.to_date IS NULL;
 
+-- A trigger, made once the rows are in, so it changes none.
+DELIMITER //
+CREATE TRIGGER salaries_amount BEFORE INSERT ON salaries
+FOR EACH ROW
+BEGIN
+    IF NEW.amount <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'a salary is more than nothing';
+    END IF;
+END//
+DELIMITER ;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- showcase: one table for each thing that is awkward to show
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -398,3 +409,7 @@ BEGIN
     DELETE FROM many_rows WHERE bucket = which;
 END//
 DELIMITER ;
+
+-- A trigger whose name has to be quoted. It changes no row: it only leaves the session a note of the last one changed.
+CREATE TRIGGER `Mixed Case Trigger` AFTER UPDATE ON `Mixed Case Table`
+FOR EACH ROW SET @last_changed = NEW.`Id`;

@@ -226,6 +226,49 @@ func (c *conn) Definition(ctx context.Context, schema string, r driver.Routine) 
 	return string(rows[0][0]), nil
 }
 
+// ownTriggers leaves out the triggers the server makes itself: those that hold a foreign key, and the copy in each partition of a trigger of a partitioned table.
+// A copy is told by its dependency on the trigger it copies, which every version that makes one records, where tgparentid is only in the later ones.
+const ownTriggers = `NOT t.tgisinternal AND NOT EXISTS (
+	SELECT 1 FROM pg_depend d
+	WHERE d.classid = 'pg_trigger'::regclass AND d.objid = t.oid AND d.refclassid = 'pg_trigger'::regclass)`
+
+// CockroachDB has triggers, which the app does not read yet.
+func (c *conn) Triggers(ctx context.Context, schema string) ([]driver.Trigger, error) {
+	if c.cockroach {
+		return nil, nil
+	}
+	rows, err := c.read(ctx, `
+		SELECT t.tgname, c.relname
+		FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = $1 AND `+ownTriggers+`
+		ORDER BY 1, 2`, schema)
+	if err != nil {
+		return nil, err
+	}
+	triggers := make([]driver.Trigger, len(rows))
+	for i, r := range rows {
+		triggers[i] = driver.Trigger{Name: string(r[0]), Table: string(r[1])}
+	}
+	return triggers, nil
+}
+
+func (c *conn) Trigger(ctx context.Context, schema string, t driver.Trigger) (string, error) {
+	if c.cockroach {
+		return "", fmt.Errorf("the app does not read the triggers of CockroachDB yet: run SHOW CREATE TRIGGER for %q in a query", t.Name)
+	}
+	rows, err := c.read(ctx, `
+		SELECT pg_get_triggerdef(t.oid)
+		FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3`, schema, t.Table, t.Name)
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", fmt.Errorf("%q has no trigger %q on %q anymore: refresh the connection", schema, t.Name, t.Table)
+	}
+	return string(rows[0][0]), nil
+}
+
 func (c *conn) Sequences(ctx context.Context, schema string) ([]string, error) {
 	rows, err := c.read(ctx, `
 		SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

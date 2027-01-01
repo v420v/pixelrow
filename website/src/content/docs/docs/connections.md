@@ -143,6 +143,7 @@ Click a connection to connect. PixelRow connects only to the connections you ope
 Under a connection are its schemas, and under a schema its tables and views.
 A schema that has functions or procedures lists them after its tables, in a folder named **Routines**.
 A schema that has sequences lists them after that, in a folder named **Sequences**.
+A schema that has triggers lists them last, in a folder named **Triggers**.
 After the schemas, a folder named **Roles** lists the roles and users of the server.
 The dot at the end of a connection's row shows its state: not connected, connecting, connected, or failed to connect.
 
@@ -155,6 +156,7 @@ Right-click an item in the tree for more:
 | A table | **Open**, **Dump Table…** |
 | A function or a procedure | **Open** |
 | A sequence | **Open** |
+| A trigger | **Open** |
 | A role | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
@@ -193,6 +195,20 @@ MariaDB only moves a sequence forward this way.
 - For MariaDB and TiDB, PixelRow lists a sequence in the folder, not among the tables. The tables to choose from in a MariaDB dump still include the sequences.
 - If the sequences of a schema cannot be read, the folder says why, and the tables are listed as usual.
 - MySQL, SQLite, and Redis have none to list.
+
+### Triggers
+
+Click a trigger to open it in a query tab, which holds the statement that creates it, as the database writes it.
+The tab is an ordinary query tab, so you can edit and copy the text. Clicking the trigger again returns to that tab.
+
+Hover over a trigger to see the table it is on.
+
+- PixelRow lists triggers for PostgreSQL, MySQL, MariaDB, and SQLite.
+- PostgreSQL allows triggers on different tables to share a name. The tree then adds the table to each: `announce on serials`.
+- For PostgreSQL, the app leaves out the triggers the server makes itself, such as those that enforce a foreign key, and the copies of a partitioned table's trigger in its partitions.
+- MySQL and MariaDB show a trigger only to a user with the `TRIGGER` privilege on its table. If the server refuses to show the statement, the tab says so.
+- If the triggers of a schema cannot be read, the folder says why, and the tables are listed as usual.
+- PixelRow doesn't list CockroachDB's triggers yet. TiDB and Redis have none to list.
 
 ### Roles
 

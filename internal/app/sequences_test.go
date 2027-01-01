@@ -38,6 +38,8 @@ func (sequenceConn) Sequences(_ context.Context, schema string) ([]string, error
 	return nil, nil
 }
 
+func (sequenceConn) Triggers(context.Context, string) ([]driver.Trigger, error) { return nil, nil }
+
 var errUnread = errors.New("the server does not show this user how the sequence \"invoice_numbers\" of \"shop\" is created: connect as a user who may read it")
 
 func (sequenceConn) Sequence(_ context.Context, schema, name string) (string, error) {

@@ -301,8 +301,7 @@ func (c *conn) created(ctx context.Context, kind, schema, name string) (sql.Null
 	if err != nil {
 		return sql.NullString{}, err
 	}
-	// The statement is in the column named for it, such as "Create Function", among others that differ from one server to another.
-	at := slices.IndexFunc(cols, func(name string) bool { return strings.HasPrefix(name, "Create ") })
+	at := slices.IndexFunc(cols, statementColumn)
 	if at < 0 || !rows.Next() {
 		return sql.NullString{}, cmp.Or(wrapErr(ctx, rows.Err()), fmt.Errorf("the server did not write how %q of %q is created: refresh the connection", name, schema))
 	}
@@ -315,6 +314,46 @@ func (c *conn) created(ctx context.Context, kind, schema, name string) (sql.Null
 		return sql.NullString{}, err
 	}
 	return vals[at], wrapErr(ctx, rows.Err())
+}
+
+// The server lists a trigger only to a user with the TRIGGER privilege on its table.
+// TiDB has no triggers.
+func (c *conn) Triggers(ctx context.Context, schema string) ([]driver.Trigger, error) {
+	if c.tidb {
+		return nil, nil
+	}
+	rows, err := c.sc.QueryContext(ctx, `
+		SELECT trigger_name, event_object_table FROM information_schema.triggers
+		WHERE trigger_schema = ? ORDER BY trigger_name, event_object_table`, schema)
+	if err != nil {
+		return nil, wrapErr(ctx, err)
+	}
+	defer rows.Close()
+	var triggers []driver.Trigger
+	for rows.Next() {
+		var t driver.Trigger
+		if err := rows.Scan(&t.Name, &t.Table); err != nil {
+			return nil, err
+		}
+		triggers = append(triggers, t)
+	}
+	return triggers, wrapErr(ctx, rows.Err())
+}
+
+func (c *conn) Trigger(ctx context.Context, schema string, t driver.Trigger) (string, error) {
+	created, err := c.created(ctx, "TRIGGER", schema, t.Name)
+	if err != nil {
+		return "", err
+	}
+	if !created.Valid {
+		return "", fmt.Errorf("the server does not show this user how the trigger %q of %q is created: connect as a user with the TRIGGER privilege on %q", t.Name, schema, t.Table)
+	}
+	return created.String, nil
+}
+
+// The statement SHOW CREATE answers with is in the column named for what was asked, such as "Create Function", or in "SQL Original Statement" for a trigger, among others that differ from one server to another.
+func statementColumn(name string) bool {
+	return strings.HasPrefix(name, "Create ") || name == "SQL Original Statement"
 }
 
 // mariadb-dump takes a sequence by name as it takes a table, and leaves it out of a dump of tables that does not name it.
