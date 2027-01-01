@@ -1,6 +1,6 @@
 ---
 title: Running queries
-description: Write SQL with completion, run one statement or all of them, read a plan as a tree, read, sort, and copy the results, and show tabs side by side.
+description: Write SQL with completion, run one statement or all of them, read a plan as a tree, read, sort, and copy the results, show tabs side by side, and reopen a closed tab.
 ---
 
 Right-click a connection and choose **New Query**, or press <kbd>⌘</kbd><kbd>T</kbd> (<kbd>Ctrl</kbd><kbd>T</kbd> on Windows and Linux) to open a query on the connection selected in the sidebar.
@@ -21,6 +21,22 @@ While a query runs, **Cancel** stops it on the server.
 Each tab has its own database session, so a slow query in one tab does not block another.
 
 To change the font and the text size of the editor, set [`[editor]`](../config-file/#editor) in the config file.
+
+### Notifications
+
+PixelRow shows a system notification when a query ends while another app is in front.
+It does so for a query that **Run** or **Run All** started and that ran for at least 10 seconds.
+
+- The title is the connection's name.
+- The text says how long the query took, such as `Query finished in 42 s`, or that it failed, with the first line of the error.
+- To go to the query's tab, click the notification. PixelRow comes to the front and shows the tab, in its space.
+
+PixelRow shows no notification while it is in front, or for a query you canceled.
+Opening a table and loading its next rows show none.
+
+To change the number of seconds, or to turn notifications off, set [`notify_after`](../config-file/#notify_after) in the config file.
+
+> **Note:** If you refuse notifications from PixelRow, or your system doesn't support them, PixelRow shows none and reports no error.
 
 ## Completion
 
@@ -178,6 +194,24 @@ To pin a tab, right-click it and choose **Pin Tab**.
 - To close a pinned tab, right-click it and choose **Close Tab**.
 
 To unpin a tab, click its pin, or right-click the tab and choose **Unpin Tab**.
+
+## Reopen a closed tab
+
+To bring back the tab you closed last, press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>T</kbd> (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd> on Windows and Linux).
+You can also right-click a tab or the tab bar and choose **Reopen Closed Tab**.
+Use it again to bring back the tab closed before that one.
+
+- The tab comes back in its connection's [space](../spaces/), in the pane and at the place it was closed from, in front. A pinned tab comes back pinned. If its pane is gone, the tab opens in the pane with the focus.
+- A query comes back with its title and the text of its editor. Its results do not.
+- A table comes back with its condition and the view that was showing, and a diagram with its schema. If the connection is open in the sidebar, the tab reads from the database again. If it isn't, the tab shows **Not connected** until you click **Connect**.
+- Edits that were not committed don't come back, and neither does the order a table was sorted in.
+- Tabs closed with **Close Tabs** come back one at a time, the last one closed first.
+- If a connection is no longer in the config file, its queries still come back, with their text. PixelRow skips its tables and diagrams and brings back the tab closed before them.
+- In a space with no open tab, right-click the empty area to find **Reopen Closed Tab**.
+
+PixelRow remembers the last 20 tabs you closed since it started.
+It keeps them in memory and never writes them to `tabs.json`, so they are gone after you quit.
+**Reopen Closed Tab** is disabled when no closed tab can come back.
 
 ## Tabs on the next launch
 

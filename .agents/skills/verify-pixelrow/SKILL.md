@@ -60,7 +60,8 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 | `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
 | `saveas <name>` | Makes the next save dialog answer with that file of the evidence. The report says the name the app suggested |
 | `config <path>` | Replaces the config file of the run with that file, for **Reload** to read |
-| `keep notes.db`, `keep connections.toml` | Copies the run's SQLite database, or the connections made in the run, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
+| `keep notes.db`, `keep connections.toml`, `keep groups.json` | Copies the run's SQLite database, the connections made in the run, or the groups the app kept folded as it last quit, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
+| `relaunch` | Quits the app and starts it again on the files of the run, as the next launch does. The folded groups of the sidebar come back, and no tab does |
 | `choose <path>` | Makes the next dialog that opens a file answer with that file |
 
 - Name things by their text. A button with an icon alone is named by its tooltip, as `locales/en.json` has it.
@@ -131,7 +132,7 @@ Never delete `build/evidence/`: it is what the run was for.
 - The window is drawn in memory. The real window, the system's dialogs, the keychain and the menu bar are not driven. A change to those needs the app itself: `XDG_CONFIG_HOME="$PWD/dev" XDG_DATA_HOME="$PWD/dev" go tool mygo dev`.
 - The dialogs of the system are answered by `saveas` and `choose`, and canceled without them. **Open Config File** opens nothing: the report says which file the app asked to open.
 - A name given to `shot`, `texts`, `clipboard`, `items` or `saveas` is a file of the evidence, and each is written once in a run.
-- The programs the app runs (`pg_dump`, `mysqldump`, `psql`, `mysql`, `sqlite3`, `ssh`) are the ones of this machine. One that is missing fails the step that needs it.
+- The programs the app runs (`pg_dump`, `pg_restore`, `mysqldump`, `psql`, `mysql`, `sqlite3`, `ssh`) are the ones of this machine. One that is missing fails the step that needs it.
 - macOS alone was tried.
 
 ## The feature map

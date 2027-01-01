@@ -7,6 +7,7 @@ A query tab has an editor, and shows the result of the statement the caret is in
 - Running: **Cmd+Enter** runs the statement under the caret.
 - The line under the result: `1 row · 32 ms`.
 - An error: the result shows what the database said, and the editor underlines the word where the database placed it.
+- A notification: a query that ran for `notify_after` seconds, 10 unless the config file says another number, is told to the system as it ends while the app is not in front.
 
 ## How to get to it (user POV)
 
@@ -28,6 +29,9 @@ see 1 row ·
 
 ## Gotchas
 
+- `dev/verify` has no system to notify and is never in front: `report.md` has a line for each notification the app sent, ``the app sent the notification `shop`: `Query finished in 2 s` ``, and none where it sent none. Lower the limit with a `config` step, of a file with `notify_after = 1` above the connections, and a `click Reload`, rather than wait ten seconds. A `see` waits 20 seconds at most, so keep `pg_sleep` under that.
+- The notification as the system shows it, that none shows while the app is in front, and the click that brings the tab back are seen in the built app alone.
+- `SELECT pg_sleep(2), 1/0` fails before it sleeps, so it is no query that fails late. One that sleeps and then fails is a block: `DO $$ BEGIN PERFORM pg_sleep(2); RAISE EXCEPTION 'late'; END $$`.
 - The underline of an error is painted, so no text of the window says it is there: a `shot` is the proof, and one after an edit or a run that succeeds shows it gone.
 - PostgreSQL places most errors, CockroachDB (`ledger`) syntax errors alone, and MySQL, MariaDB, TiDB and SQLite none. `SELECT 1/0` has no place anywhere.
 - **Run** sends the statement the caret is in. After `type` the caret is at the end, in the last statement: `key up` moves it to a line above. `key cmd+shift+enter` runs every statement.

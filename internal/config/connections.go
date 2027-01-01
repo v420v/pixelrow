@@ -71,10 +71,7 @@ func LoadConnections(path string) ([]Connection, error) {
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
-		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			return nil, fmt.Errorf("line %d: %s", pe.Position.Line, pe.Message)
-		}
-		return nil, err
+		return nil, decodeError(string(data), err)
 	}
 	if unknown := md.Undecoded(); len(unknown) > 0 {
 		return nil, fmt.Errorf("unknown key %q", unknown[0].String())

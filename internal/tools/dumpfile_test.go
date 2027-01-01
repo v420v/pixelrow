@@ -3,6 +3,7 @@ package tools
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -30,6 +31,7 @@ func TestDumpFiles(t *testing.T) {
 		{name: "compresses a dump under a name ending in .gz", file: "shop.sql.gz", gzip: true},
 		{name: "compresses whatever the case of the ending", file: "shop.SQL.GZ", gzip: true},
 		{name: "writes a dump as it is where .gz is not the ending", file: "shop.gz.sql"},
+		{name: "writes an archive as it is, which pg_dump compressed itself", file: "shop.dump"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -65,16 +67,26 @@ func TestDumpFiles(t *testing.T) {
 		})
 	}
 
-	for _, file := range []string{"shop.sql", "shop.sql.gz"} {
-		t.Run("leaves no file when the dump to "+file+" fails", func(t *testing.T) {
+	ends := []struct {
+		name string
+		file string
+		err  error
+	}{
+		{name: "leaves no file when a dump as SQL fails", file: "shop.sql", err: errors.New("pg_dump: connection refused")},
+		{name: "leaves no file when a dump to compress fails", file: "shop.sql.gz", err: errors.New("pg_dump: connection refused")},
+		{name: "leaves no file when a dump in the custom format fails", file: "shop.dump", err: errors.New("pg_dump: connection refused")},
+		{name: "leaves no file when a dump as SQL is canceled", file: "shop.sql", err: context.Canceled},
+		{name: "leaves no file when a dump in the custom format is canceled", file: "shop.dump", err: context.Canceled},
+	}
+	for _, tt := range ends {
+		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			failed := errors.New("pg_dump: connection refused")
-			_, err := save(filepath.Join(dir, file), nil, func(out io.Writer) error {
+			_, err := save(filepath.Join(dir, tt.file), nil, func(out io.Writer) error {
 				fill(out)
-				return failed
+				return tt.err
 			})
-			if !errors.Is(err, failed) {
-				t.Errorf("got error %v, want %v", err, failed)
+			if !errors.Is(err, tt.err) {
+				t.Errorf("got error %v, want %v", err, tt.err)
 			}
 			left, err := os.ReadDir(dir)
 			if err != nil {

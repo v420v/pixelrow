@@ -32,6 +32,10 @@ type App struct {
 	jobs         *jobs
 	sidebarWidth float32
 
+	notifier *notifier
+	// started is when the app started, which tells its notifications from those of an earlier run.
+	started time.Time
+
 	// histories holds the queries run by hand since the app started, by connection.
 	histories map[string]*history
 	// catalogs holds the tables known for completion, by connection.
@@ -64,13 +68,21 @@ type App struct {
 	resizing bool
 	// front is the id of the tab last in front in each space, to come back to.
 	front map[string]int
+	// coming is the id of a tab shown while its space slid into view, to bring to the front there, or 0.
+	// Without it a tab that shows in every space, in front while the other space still showed, would stay in front.
+	coming int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
 	ids     int
 	queries int
 	// tabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
 	tabsPath string
+	// foldsPath is the file the folded groups of the sidebar are kept in from one run to the next, and "" keeps none.
+	foldsPath string
 	// unread holds the tabs of the last run that this one could not open because its connections could not be read, to keep for the next.
 	unread []config.Tab
+	// closed holds the tabs closed in this run, the last closed last, for reopen to bring back.
+	// It is kept in memory alone, so that a query the user closed is not written to disk.
+	closed []closedTab
 }
 
 // tab is one query pane, with a database session of its own on one connection.
@@ -90,7 +102,7 @@ type tab struct {
 	diagram *erDiagram
 	// view is 0 for the rows, 1 for the structure and 2 for the relations.
 	view int
-	// asleep is set for a tab kept from the last run that reads from its database to show anything, until the user connects it.
+	// asleep is set for a tab kept from the last run, or closed and opened again, that reads from its database to show anything, until the user connects it.
 	// Showing it would otherwise connect to a database the user did not open.
 	asleep bool
 	// pinned keeps the tab before those of its bar that are not, and out of what sweep closes.
@@ -106,6 +118,8 @@ type Options struct {
 	DataPath string
 	// TabsPath is the file the tabs are kept in from one run to the next, and "" keeps none.
 	TabsPath string
+	// FoldsPath is the file the folded groups of the sidebar are kept in from one run to the next, and "" keeps none.
+	FoldsPath string
 	// Secrets keeps the secrets of the connections made in the app, and nil keeps them in the file of DataPath.
 	Secrets Secrets
 	// Update runs a function on the UI thread and redraws, as Window.Update does.
@@ -125,6 +139,12 @@ type Options struct {
 	SetTheme func(theme string)
 	// Askpass is the path of a program that calls tools.Askpass, for ssh to get passphrases from: the app's own executable.
 	Askpass string
+	// Notify asks the system to show a notification, and nil shows none. It is called on the UI thread, which it must not keep waiting.
+	Notify func(n Notification)
+	// InFront tells whether the app is the one in front, whose user sees work end without a notification, and nil notifies as if it never were.
+	InFront func() bool
+	// Now is the clock that work is timed by, and nil is time.Now.
+	Now func() time.Time
 }
 
 // Secrets is a credential store of the system, as tools.Store is.
@@ -137,7 +157,7 @@ type Secrets interface {
 }
 
 func New(o Options) *App {
-	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260, tabsPath: o.TabsPath}
+	a := &App{drivers: o.Drivers, update: o.Update, saveFile: o.SaveFile, sidebarWidth: 260, tabsPath: o.TabsPath, foldsPath: o.FoldsPath}
 	a.connections = &connections{
 		path:         o.ConfigPath,
 		drivers:      o.Drivers,
@@ -152,8 +172,14 @@ func New(o Options) *App {
 		onLanguage:   o.SetLanguage,
 		onTheme:      o.SetTheme,
 		// A config file that cannot be read leaves no spaces, and the sidebar still has a page to say so on.
-		spaces: spacesOf(nil),
+		spaces:      spacesOf(nil),
+		notifyAfter: notifyAfter,
 	}
+	a.notifier = &notifier{send: o.Notify, front: o.InFront, now: o.Now, after: &a.connections.notifyAfter}
+	if a.notifier.now == nil {
+		a.notifier.now = time.Now
+	}
+	a.started = a.notifier.now()
 	a.jobs = &jobs{update: o.Update}
 	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
@@ -162,12 +188,13 @@ func New(o Options) *App {
 	if o.ImportHome != "" {
 		a.connections.onImport = a.importer.ask
 	}
-	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run}
-	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile}
+	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run, notifier: a.notifier}
+	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile, run: (*tools.Client).Run, notifier: a.notifier}
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine
 	a.connections.onSequence = a.openSequence
+	a.connections.onTrigger = a.openTrigger
 	a.connections.onRole = a.openRole
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
@@ -176,12 +203,32 @@ func New(o Options) *App {
 	// Read here and not by the sidebar as it is drawn: a view reads no file, and the first frame is already in the language the file names.
 	a.connections.reload()
 	a.restore()
+	a.refold()
 	return a
+}
+
+// A file that cannot be read folds none, as one written by another version of the app may be.
+func (a *App) refold() {
+	if a.foldsPath == "" {
+		return
+	}
+	folds, err := config.LoadFolds(a.foldsPath)
+	if err != nil {
+		return
+	}
+	a.connections.folded = map[config.Fold]bool{}
+	for _, fold := range folds {
+		a.connections.folded[fold] = true
+	}
 }
 
 // Close ends what would outlive the app, as it quits.
 func (a *App) Close() {
 	a.keep()
+	// The app is quitting, with no screen left to say on that the file could not be written.
+	if a.foldsPath != "" {
+		_ = config.SaveFolds(a.foldsPath, a.connections.folds())
+	}
 	a.connections.Close()
 }
 
@@ -192,6 +239,7 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyT, a.reopen)
 	hidden := a.connections.hidden
 	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
 	t := c.Theme()
@@ -353,7 +401,8 @@ func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 	}
 	room.Children(func() {
 		if len(a.bar) == 0 {
-			ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
+			// The space has no bar to open the menu of, and its last tab may be the one to bring back.
+			ui.Column(c).Fill().Center().Gap(t.Space(1.5)).ContextMenu(func(m *ui.Menu) { a.reopenItem(m, &act) }).Children(func() {
 				ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
 				ui.Text(c, locales.TabsEmptyHint()).FontSize(smallText).TextColor(t.TextMuted)
 			})
@@ -397,6 +446,8 @@ func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 		a.pin(act.pin, true)
 	case act.unpin != 0:
 		a.pin(act.unpin, false)
+	case act.reopen:
+		a.reopen()
 	case act.focus != 0:
 		if i := a.tabIndex(act.focus); i >= 0 {
 			a.active = i
@@ -510,6 +561,13 @@ type tabAction struct {
 	focus int
 	// pin is the id of a tab to pin, and unpin of one to let go, or 0.
 	pin, unpin int
+	reopen     bool
+}
+
+func (a *App) reopenItem(m *ui.Menu, act *tabAction) {
+	if m.Item(locales.TabsReopen()).Shortcut(ui.Cmd|ui.Shift, ui.KeyT).Disabled(!a.reopens()).Chosen() {
+		act.reopen = true
+	}
 }
 
 // draggedTab is the id of the tab a drag carries.
@@ -607,6 +665,7 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 					ui.Column(c).Width(a.inset).Height(barHeight).Shrink(0).DragWindow()
 				}
 				bar := ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false)
+				bar.ContextMenu(func(m *ui.Menu) { a.reopenItem(m, act) })
 				bar.Children(func() {
 					a.tabBar(c, r, still, act)
 				})
@@ -764,6 +823,7 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 				if m.Item(locales.TabsClose()).Chosen() {
 					act.close = i
 				}
+				a.reopenItem(m, act)
 			})
 			over := false
 			if still {
@@ -912,6 +972,10 @@ func (a *App) openSequence(conn, schema, name string, read func(done func(ddl st
 	a.openText(conn, "\x00sequence\x00"+schema+"\x00"+name, name, read)
 }
 
+func (a *App) openTrigger(conn, schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
+	a.openText(conn, "\x00trigger\x00"+schema+"\x00"+triggerKey(t), t.Name, read)
+}
+
 func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {
 	a.openText(conn, "\x00role\x00"+r.Name+"\x00"+r.Host, roleName(r), read)
 }
@@ -961,6 +1025,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane.font = &a.connections.font
 	pane.limits = &a.connections.limits
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	pane.notifier, pane.note = a.notifier, a.noteID(a.ids)
 	if a.histories == nil {
 		a.histories = map[string]*history{}
 	}
@@ -986,8 +1051,11 @@ func (a *App) addTab(conn, table, title string) *tab {
 // show brings tab i to the front, and into view the space it belongs to.
 func (a *App) show(i int) {
 	a.refocus = a.refocus || a.tabs[i].area != a.focus
-	a.active = i
+	a.active, a.coming = i, 0
 	if conf, ok := a.connections.conf(a.tabs[i].conn); ok {
+		if conf.Space != a.connections.space() {
+			a.coming = a.tabs[i].id
+		}
 		if a.front == nil {
 			a.front = map[string]int{}
 		}
@@ -1060,6 +1128,11 @@ func (a *App) arrange() *area {
 		return root
 	}
 
+	if i := a.tabIndex(a.coming); i < 0 {
+		a.coming = 0
+	} else if conf, ok := a.connections.conf(a.tabs[i].conn); ok && conf.Space == space {
+		a.active, a.coming = i, 0
+	}
 	a.active = min(a.active, len(a.tabs)-1)
 	shown := a.tabs[a.active]
 	if !slices.Contains(a.bar, shown) {
@@ -1199,6 +1272,7 @@ func (a *App) catalog(conn string) *catalog {
 
 func (a *App) closeTab(i int) {
 	closed, shown := a.tabs[i], a.tabs[a.active]
+	a.remember(i)
 	closed.pane.Close()
 	a.tabs = slices.Delete(a.tabs, i, i+1)
 	if shown != closed {

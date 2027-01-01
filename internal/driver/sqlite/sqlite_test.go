@@ -571,6 +571,79 @@ func TestTimesOfDay(t *testing.T) {
 	}
 }
 
+func TestTriggers(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Driver{}.Open(t.Context(), driver.Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const touch = `CREATE TRIGGER notes_touch AFTER UPDATE OF title ON notes
+BEGIN
+    UPDATE notes SET seen = seen + 1 WHERE id = new.id;
+END`
+	const quoted = `CREATE TRIGGER "Keep Tags" BEFORE DELETE ON "note tags" BEGIN SELECT raise(ABORT, 'a tag is kept'); END`
+	for _, statement := range []string{
+		`CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, seen INT)`,
+		`CREATE TABLE "note tags" (id INTEGER PRIMARY KEY)`,
+		touch,
+		quoted,
+	} {
+		if _, err := c.Exec(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("lists the triggers of a database by name, each with the table it is on", func(t *testing.T) {
+		got, err := c.Triggers(t.Context(), "main")
+		want := []driver.Trigger{{Name: "Keep Tags", Table: "note tags"}, {Name: "notes_touch", Table: "notes"}}
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("got %v, %v want %v", got, err, want)
+		}
+	})
+
+	tests := []struct {
+		name    string
+		trigger driver.Trigger
+		want    string
+		// fails is a part of what the error says, and "" for a statement.
+		fails string
+	}{
+		{
+			name:    "writes the statement that creates a trigger as it was written",
+			trigger: driver.Trigger{Name: "notes_touch", Table: "notes"},
+			want:    touch,
+		},
+		{
+			name:    "writes the statement of a trigger whose name needs quoting",
+			trigger: driver.Trigger{Name: "Keep Tags", Table: "note tags"},
+			want:    quoted,
+		},
+		{
+			name:    "says of a trigger that is gone to refresh the connection",
+			trigger: driver.Trigger{Name: "dropped", Table: "notes"},
+			fails:   `"main" has no trigger "dropped" anymore: refresh the connection`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := c.Trigger(t.Context(), "main", tt.trigger)
+			if tt.fails != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.fails) {
+					t.Errorf("got %q, %v want an error that says %q", got, err, tt.fails)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("got %q, %v want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestBinaryValues(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "notes.db")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {

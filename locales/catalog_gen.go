@@ -486,6 +486,22 @@ func (msgs Messages) ConnFormSpace() string {
 	return Catalog.Format(msgs.locale, "connFormSpace", nil)
 }
 
+// ConnFormGroup says "Group"
+// in the language the app shows.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func ConnFormGroup() string { return In(i18n.Locale()).ConnFormGroup() }
+
+// ConnFormGroup says "Group"
+// in the language of msgs.
+//
+// The field, beside connFormSpace, of the group the sidebar shows the
+// connection under within its space: one there is, or a new name.
+func (msgs Messages) ConnFormGroup() string {
+	return Catalog.Format(msgs.locale, "connFormGroup", nil)
+}
+
 // ConnFormColor says "Color"
 // in the language the app shows.
 //
@@ -1160,6 +1176,58 @@ func (msgs Messages) SidebarSequence() string {
 	return Catalog.Format(msgs.locale, "sidebarSequence", nil)
 }
 
+// SidebarTriggers says "Triggers"
+// in the language the app shows.
+//
+// The folder of the triggers of a schema, after its sequences. A trigger is
+// what a database runs by itself when the rows of a table change.
+func SidebarTriggers() string { return In(i18n.Locale()).SidebarTriggers() }
+
+// SidebarTriggers says "Triggers"
+// in the language of msgs.
+//
+// The folder of the triggers of a schema, after its sequences. A trigger is
+// what a database runs by itself when the rows of a table change.
+func (msgs Messages) SidebarTriggers() string {
+	return Catalog.Format(msgs.locale, "sidebarTriggers", nil)
+}
+
+// SidebarTriggerTable says "Trigger on {table}"
+// in the language the app shows.
+//
+// The tooltip of a trigger in the tree. {table} is the name of the table
+// the trigger is on.
+func SidebarTriggerTable(table string) string { return In(i18n.Locale()).SidebarTriggerTable(table) }
+
+// SidebarTriggerTable says "Trigger on {table}"
+// in the language of msgs.
+//
+// The tooltip of a trigger in the tree. {table} is the name of the table
+// the trigger is on.
+func (msgs Messages) SidebarTriggerTable(table string) string {
+	return Catalog.Format(msgs.locale, "sidebarTriggerTable", map[string]any{"table": table})
+}
+
+// SidebarTriggerOn says "{name} on {table}"
+// in the language the app shows.
+//
+// How the tree names a trigger when another trigger of its schema has the
+// same name. {name} is the name of the trigger, and {table} that of the
+// table it is on.
+func SidebarTriggerOn(name string, table string) string {
+	return In(i18n.Locale()).SidebarTriggerOn(name, table)
+}
+
+// SidebarTriggerOn says "{name} on {table}"
+// in the language of msgs.
+//
+// How the tree names a trigger when another trigger of its schema has the
+// same name. {name} is the name of the trigger, and {table} that of the
+// table it is on.
+func (msgs Messages) SidebarTriggerOn(name string, table string) string {
+	return Catalog.Format(msgs.locale, "sidebarTriggerOn", map[string]any{"name": name, "table": table})
+}
+
 // SidebarFunction says "Function"
 // in the language the app shows.
 //
@@ -1232,6 +1300,40 @@ func SidebarDumpTable() string { return In(i18n.Locale()).SidebarDumpTable() }
 // In the menu of a table.
 func (msgs Messages) SidebarDumpTable() string {
 	return Catalog.Format(msgs.locale, "sidebarDumpTable", nil)
+}
+
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language the app shows.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func SidebarRefreshMaterializedView() string {
+	return In(i18n.Locale()).SidebarRefreshMaterializedView()
+}
+
+// SidebarRefreshMaterializedView says "Refresh Materialized View"
+// in the language of msgs.
+//
+// In the menu of a materialized view: has the database fill it again with
+// the rows its query reads now.
+func (msgs Messages) SidebarRefreshMaterializedView() string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshMaterializedView", nil)
+}
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language the app shows.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func SidebarRefreshing(name string) string { return In(i18n.Locale()).SidebarRefreshing(name) }
+
+// SidebarRefreshing says "Refreshing {name}"
+// in the language of msgs.
+//
+// What a screen reader says of the spinner on the row of a materialized
+// view while the database fills it again. {name} is the view.
+func (msgs Messages) SidebarRefreshing(name string) string {
+	return Catalog.Format(msgs.locale, "sidebarRefreshing", map[string]any{"name": name})
 }
 
 // SidebarDiagram says "ER Diagram"
@@ -1339,26 +1441,26 @@ func (msgs Messages) TabsEmptyHint() string {
 // TabsAsleep says "Not connected"
 // in the language the app shows.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func TabsAsleep() string { return In(i18n.Locale()).TabsAsleep() }
 
 // TabsAsleep says "Not connected"
 // in the language of msgs.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func (msgs Messages) TabsAsleep() string {
 	return Catalog.Format(msgs.locale, "tabsAsleep", nil)
 }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language the app shows.
 //
 // Under tabsAsleep. connection is the name of a connection.
 func TabsAsleepHint(connection string) string { return In(i18n.Locale()).TabsAsleepHint(connection) }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language of msgs.
 //
 // Under tabsAsleep. connection is the name of a connection.
@@ -1392,6 +1494,24 @@ func TabsClose() string { return In(i18n.Locale()).TabsClose() }
 // In the menu of a tab.
 func (msgs Messages) TabsClose() string {
 	return Catalog.Format(msgs.locale, "tabsClose", nil)
+}
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language the app shows.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func TabsReopen() string { return In(i18n.Locale()).TabsReopen() }
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language of msgs.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func (msgs Messages) TabsReopen() string {
+	return Catalog.Format(msgs.locale, "tabsReopen", nil)
 }
 
 // TabsSplitRight says "Split Right"
@@ -3376,6 +3496,52 @@ func (msgs Messages) DumpContent() string {
 	return Catalog.Format(msgs.locale, "dumpContent", nil)
 }
 
+// DumpFormat says "Format"
+// in the language the app shows.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func DumpFormat() string { return In(i18n.Locale()).DumpFormat() }
+
+// DumpFormat says "Format"
+// in the language of msgs.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func (msgs Messages) DumpFormat() string {
+	return Catalog.Format(msgs.locale, "dumpFormat", nil)
+}
+
+// DumpFormatSQL says "SQL"
+// in the language the app shows.
+//
+// A format of a dump: a file of SQL statements.
+func DumpFormatSQL() string { return In(i18n.Locale()).DumpFormatSQL() }
+
+// DumpFormatSQL says "SQL"
+// in the language of msgs.
+//
+// A format of a dump: a file of SQL statements.
+func (msgs Messages) DumpFormatSQL() string {
+	return Catalog.Format(msgs.locale, "dumpFormatSQL", nil)
+}
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language the app shows.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func DumpFormatCustom() string { return In(i18n.Locale()).DumpFormatCustom() }
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language of msgs.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func (msgs Messages) DumpFormatCustom() string {
+	return Catalog.Format(msgs.locale, "dumpFormatCustom", nil)
+}
+
 // DumpDrop says "Drop each object before creating it"
 // in the language the app shows.
 //
@@ -3600,6 +3766,22 @@ func SqlFileSingle() string { return In(i18n.Locale()).SqlFileSingle() }
 // An option of running a SQL file.
 func (msgs Messages) SqlFileSingle() string {
 	return Catalog.Format(msgs.locale, "sqlFileSingle", nil)
+}
+
+// SqlFileOwners says "Owners and privileges"
+// in the language the app shows.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func SqlFileOwners() string { return In(i18n.Locale()).SqlFileOwners() }
+
+// SqlFileOwners says "Owners and privileges"
+// in the language of msgs.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func (msgs Messages) SqlFileOwners() string {
+	return Catalog.Format(msgs.locale, "sqlFileOwners", nil)
 }
 
 // SqlFileCanceled says "Run of {file} canceled. What already ran is not undone."
@@ -4204,4 +4386,100 @@ func FindReplaceAll() string { return In(i18n.Locale()).FindReplaceAll() }
 // The button of the find bar that replaces every match.
 func (msgs Messages) FindReplaceAll() string {
 	return Catalog.Format(msgs.locale, "findReplaceAll", nil)
+}
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language the app shows.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func NotifyQueryDone(seconds int) string { return In(i18n.Locale()).NotifyQueryDone(seconds) }
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language of msgs.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func (msgs Messages) NotifyQueryDone(seconds int) string {
+	return Catalog.Format(msgs.locale, "notifyQueryDone", map[string]any{"seconds": seconds})
+}
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func NotifyQueryFailed(reason string) string { return In(i18n.Locale()).NotifyQueryFailed(reason) }
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyQueryFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyQueryFailed", map[string]any{"reason": reason})
+}
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func NotifyDumpDone(file string) string { return In(i18n.Locale()).NotifyDumpDone(file) }
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func (msgs Messages) NotifyDumpDone(file string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpDone", map[string]any{"file": file})
+}
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func NotifyDumpFailed(reason string) string { return In(i18n.Locale()).NotifyDumpFailed(reason) }
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyDumpFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpFailed", map[string]any{"reason": reason})
+}
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func NotifySqlFileDone() string { return In(i18n.Locale()).NotifySqlFileDone() }
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func (msgs Messages) NotifySqlFileDone() string {
+	return Catalog.Format(msgs.locale, "notifySqlFileDone", nil)
+}
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func NotifySqlFileFailed(reason string) string { return In(i18n.Locale()).NotifySqlFileFailed(reason) }
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func (msgs Messages) NotifySqlFileFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifySqlFileFailed", map[string]any{"reason": reason})
 }

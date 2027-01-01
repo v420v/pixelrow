@@ -10,6 +10,7 @@ On Windows and Linux, press <kbd>Ctrl</kbd> where this page shows <kbd>⌘</kbd>
 | Keys | What it does |
 | --- | --- |
 | <kbd>⌘</kbd><kbd>T</kbd> | Opens a new query on the connection selected in the sidebar |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>T</kbd> | [Reopens the tab closed last](../queries/#reopen-a-closed-tab) |
 
 When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts for a query and for a table act on the pane with the focus.
 

@@ -30,4 +30,5 @@ The file is in the evidence folder. Read it: the first line is the names of the 
 - An export reads every row of the table, not only the page in view, so the count is the table's.
 - The report says the name the app suggested to the save dialog, as `shop-customers.csv`, which is how to show the extension of a format.
 - An export of a table of many rows is tens of megabytes in the evidence. One format of one such table shows that every row is written.
-- The dumps are in [dumps.md](dumps.md). **Run SQL File…** is not mapped yet.
+- An export sends no notification. A dump and a run of a SQL file that ran for `notify_after` seconds do, which `report.md` has as a line: see [dumps.md](dumps.md).
+- The dumps are in [dumps.md](dumps.md), with the restore of an archive by **Run SQL File…**. **Run SQL File…** of a SQL file is not mapped yet.

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -17,6 +19,10 @@ import (
 	"github.com/v420v/pixelrow/internal/driver/sqlite"
 	"github.com/v420v/pixelrow/internal/tools"
 )
+
+// notifyWait is how long a notification waits to be shown, which on macOS is until the user answers whether the app may notify.
+// A minute is long enough to read that question, and past it the work the notification is about is no longer news.
+const notifyWait = time.Minute
 
 func main() {
 	// ssh starts the app again to ask it for a passphrase, which must not open a window.
@@ -48,6 +54,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		folds, err := config.FoldsPath()
+		if err != nil {
+			log.Fatal(err)
+		}
 		service, err := config.SecretsService(data)
 		if err != nil {
 			log.Fatal(err)
@@ -70,17 +80,33 @@ func main() {
 		}
 		// Without a home folder there is nowhere to look for the connections of other apps, and the app offers no import.
 		home, _ := os.UserHomeDir()
+		// Left nil where the system shows no notifications, as for an app that does not run from its bundle on macOS.
+		var notify func(n app.Notification)
+		if mygo.NotificationsSupported() {
+			notify = func(n app.Notification) {
+				note := mygo.NewNotification(mygo.NotificationOptions{ID: n.ID, Title: n.Title, Body: n.Body})
+				// What it returns is dropped: a refusal is the user's to make without a word from the app.
+				go func() {
+					ctx, cancel := context.WithTimeout(context.Background(), notifyWait)
+					defer cancel()
+					note.ShowContext(ctx)
+				}()
+			}
+		}
 		a := app.New(app.Options{
 			Drivers:    drivers,
 			ConfigPath: path,
 			DataPath:   data,
 			TabsPath:   tabs,
+			FoldsPath:  folds,
 			Secrets:    secrets,
 			ImportHome: home,
 			ImportApps: []string{"/Applications", filepath.Join(home, "Applications")},
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,
 			Askpass:    executable,
+			Notify:     notify,
+			InFront:    mygo.App.IsActive,
 			// The config file is where the language is chosen, so what the toolkit keeps from the last run is replaced at every start.
 			SetLanguage: mygo.App.SetLocale,
 			SetTheme:    func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },
@@ -105,6 +131,14 @@ func main() {
 			Width:                1280,
 			Height:               800,
 			Content:              ui.View(a.View),
+		})
+		mygo.App.OnNotificationClick(func(id string) {
+			update(func() { a.Notified(id) })
+			if win.IsMinimized() {
+				win.Restore()
+			}
+			win.Show()
+			mygo.App.Focus()
 		})
 	})
 	if err := mygo.App.Run(); err != nil {

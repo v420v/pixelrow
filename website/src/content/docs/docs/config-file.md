@@ -58,10 +58,20 @@ Like `language`, it must go above the first table.
 restore_tabs = false
 ```
 
+## `notify_after`
+
+How many seconds a query, a dump, or a SQL file must run before PixelRow [notifies you](../queries/#notifications) that it ended. Defaults to `10`.
+With `0`, PixelRow shows no notifications. A negative number is an error.
+Like `language`, it must go above the first table.
+
+```toml
+notify_after = 30
+```
+
 ## `[connections.<name>]`
 
 One table per connection. Quote names that contain spaces: `[connections."My DB"]`.
-The sidebar lists the connections in file order.
+The sidebar lists the connections in file order, those that name a `group` after the others.
 
 | Key | Type | Meaning |
 | --- | --- | --- |
@@ -74,6 +84,7 @@ The sidebar lists the connections in file order.
 | `path` | string | The SQLite database file, used instead of `host` |
 | `ssh` | string or table | The SSH server to tunnel through: see [SSH tunnels](../ssh-tunnels/) |
 | `space` | string | The space the connection appears in: see [Spaces](../spaces/) |
+| `group` | string | The group the sidebar lists the connection under, within its space: see [Group connections](../connections/#group-connections). Defaults to none |
 | `color` | string | A color that identifies the connection, as `#rgb` or `#rrggbb` |
 | `readonly` | boolean | Keeps the app from writing: see [Read-only connections](../read-only/) |
 | `options` | table | Extra parameters for the driver: see [Connections](../connections/#driver-options) |
@@ -145,6 +156,7 @@ Paths to the command-line tools the app runs, for when it cannot find them on it
 ```toml
 [tools]
 pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
+pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 psql = "/opt/homebrew/opt/libpq/bin/psql"
 mysqldump = "/opt/homebrew/opt/mysql-client/bin/mysqldump"
 mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
@@ -154,7 +166,7 @@ sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 ssh = "/usr/bin/ssh"
 ```
 
-These eight names are the only ones the table accepts.
+These nine names are the only ones the table accepts.
 
 ## A complete example
 

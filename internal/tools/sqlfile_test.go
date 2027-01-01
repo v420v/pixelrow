@@ -1,8 +1,12 @@
 package tools
 
 import (
+	"bytes"
+	"compress/gzip"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +44,160 @@ func TestRunningAFile(t *testing.T) {
 				}
 				if !slices.Equal(env, []string{"PGPASSWORD=pw"}) {
 					t.Errorf("env = %q", env)
+				}
+			})
+		}
+	})
+
+	t.Run("with pg_restore", func(t *testing.T) {
+		target := Target{Host: "db", User: "me", Password: "pw", Database: "app"}
+		const connect = `--dbname=host='db' user='me' dbname='app'`
+		tests := []struct {
+			name              string
+			keepGoing         bool
+			singleTransaction bool
+			drop              bool
+			owners            bool
+			// want follows the connection and --no-password.
+			want []string
+		}{
+			{
+				name: "stops at the first error, and restores neither owners nor privileges",
+				want: []string{"--exit-on-error", "--no-owner", "--no-privileges"},
+			},
+			{
+				name:      "carries on after errors when asked to, as pg_restore does unless told to stop",
+				keepGoing: true,
+				want:      []string{"--no-owner", "--no-privileges"},
+			},
+			{
+				name:              "restores in one transaction when asked to",
+				singleTransaction: true,
+				want:              []string{"--exit-on-error", "--single-transaction", "--no-owner", "--no-privileges"},
+			},
+			{
+				name:              "restores in one transaction, which stops at the first error, even when asked to carry on",
+				keepGoing:         true,
+				singleTransaction: true,
+				want:              []string{"--single-transaction", "--no-owner", "--no-privileges"},
+			},
+			{
+				name: "drops each object before creating it when asked to, without failing on one that is not there",
+				drop: true,
+				want: []string{"--exit-on-error", "--clean", "--if-exists", "--no-owner", "--no-privileges"},
+			},
+			{
+				name:   "restores owners and privileges when asked to",
+				owners: true,
+				want:   []string{"--exit-on-error"},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				args, env := pgRestore(RunOptions{Target: target, KeepGoing: tt.keepGoing, SingleTransaction: tt.singleTransaction, Drop: tt.drop, Owners: tt.owners})
+				if want := append([]string{connect, "--no-password"}, tt.want...); !slices.Equal(args, want) {
+					t.Errorf("got  %q\nwant %q", args, want)
+				}
+				if !slices.Equal(env, []string{"PGPASSWORD=pw"}) {
+					t.Errorf("env = %q", env)
+				}
+			})
+		}
+
+		never := []struct {
+			name string
+			// is reports whether an argument after the connection is what the rule forbids.
+			is func(arg string) bool
+		}{
+			{
+				name: "never creates a database, so that it restores into that of the connection",
+				is:   func(arg string) bool { return arg == "--create" || arg == "-C" },
+			},
+			{
+				name: "never asks for several jobs, which its standard input cannot feed",
+				is:   func(arg string) bool { return strings.HasPrefix(arg, "--jobs") || strings.HasPrefix(arg, "-j") },
+			},
+			{
+				name: "never names a file, so that it reads the archive from its standard input",
+				is:   func(arg string) bool { return !strings.HasPrefix(arg, "-") },
+			},
+		}
+		for _, tt := range never {
+			t.Run(tt.name, func(t *testing.T) {
+				for _, o := range []RunOptions{{}, {KeepGoing: true, SingleTransaction: true, Drop: true, Owners: true}} {
+					o.Target = target
+					if args, _ := pgRestore(o); slices.ContainsFunc(args[1:], tt.is) {
+						t.Errorf("got %q", args)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("by how the file starts", func(t *testing.T) {
+		const sql = "CREATE TABLE users (id int);\n"
+		// What follows the five bytes is not read to tell an archive.
+		const archive = "PGDMP\x01\x10\x00rest of the archive"
+		tests := []struct {
+			name string
+			kind string
+			file string
+			data string
+			// gzip is set for a file that holds data compressed.
+			gzip bool
+			// want is the name of the program, or "" where the file is refused.
+			want string
+		}{
+			{name: "runs a SQL file with psql", kind: "postgres", file: "shop.sql", data: sql, want: "psql"},
+			{name: "restores an archive with pg_restore", kind: "postgres", file: "shop.dump", data: archive, want: "pg_restore"},
+			{name: "restores an archive whose name ends in .sql with pg_restore", kind: "postgres", file: "shop.sql", data: archive, want: "pg_restore"},
+			{name: "runs a SQL file whose name ends in .dump with psql", kind: "postgres", file: "shop.dump", data: sql, want: "psql"},
+			{name: "restores an archive under a name ending in .gz, decompressed first", kind: "postgres", file: "shop.dump.gz", data: archive, gzip: true, want: "pg_restore"},
+			{name: "runs a compressed SQL file with psql", kind: "postgres", file: "shop.sql.gz", data: sql, gzip: true, want: "psql"},
+			{name: "runs a file shorter than the start of an archive with psql", kind: "postgres", file: "short.sql", data: "PGD", want: "psql"},
+			{name: "runs an empty file with psql", kind: "postgres", file: "empty.sql", want: "psql"},
+			{name: "runs a SQL file that names PGDMP after its start with psql", kind: "postgres", file: "shop.sql", data: "-- PGDMP\n" + sql, want: "psql"},
+			{name: "refuses an archive on a MySQL connection", kind: "mysql", file: "shop.dump", data: archive},
+			{name: "refuses an archive on a MariaDB connection", kind: "mariadb", file: "shop.dump", data: archive},
+			{name: "refuses an archive on a TiDB connection", kind: "tidb", file: "shop.dump", data: archive},
+			{name: "refuses an archive on a SQLite connection", kind: "sqlite", file: "shop.dump", data: archive},
+			{name: "refuses an archive on a CockroachDB connection", kind: "cockroach", file: "shop.dump", data: archive},
+			{name: "refuses a compressed archive on a MySQL connection", kind: "mysql", file: "shop.sql.gz", data: archive, gzip: true},
+			{name: "runs a SQL file on a MySQL connection with mysql", kind: "mysql", file: "blog.sql", data: sql, want: "mysql"},
+			{name: "runs a SQL file on a SQLite connection with sqlite3", kind: "sqlite", file: "notes.sql", data: sql, want: "sqlite3"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), tt.file)
+				data := []byte(tt.data)
+				if tt.gzip {
+					var b bytes.Buffer
+					gz := gzip.NewWriter(&b)
+					gz.Write(data)
+					gz.Close()
+					data = b.Bytes()
+				}
+				if err := os.WriteFile(path, data, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				got, err := Clients[tt.kind].For(path)
+				if tt.want == "" {
+					const what, where = "is an archive of pg_dump", "run it on a PostgreSQL connection"
+					if err == nil || !strings.Contains(err.Error(), what) || !strings.Contains(err.Error(), where) {
+						t.Errorf("got %v, want an error that says the file %s and to %s", err, what, where)
+					}
+					// The program named is not there, so a refusal of Run itself shows that it started none.
+					missing := filepath.Join(t.TempDir(), "no-such-program")
+					if ran := Clients[tt.kind].Run(t.Context(), missing, path, RunOptions{}, nil); ran == nil || ran.Error() != err.Error() {
+						t.Errorf("a run of the file gave %v, want %v and no program started", ran, err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Name != tt.want {
+					t.Errorf("got %s, want %s", got.Name, tt.want)
 				}
 			})
 		}

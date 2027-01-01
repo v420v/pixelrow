@@ -71,6 +71,16 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: []Connection{{Name: "a", Kind: "postgres", Host: "h"}},
 			},
 			{
+				name: "reads the group of a connection, without the blanks around its name",
+				text: "[connections.a]\nhost = \"h\"\nspace = \"Storefront\"\ngroup = \"Development\"\n[connections.b]\nhost = \"h\"\ngroup = \"  Production  \"\n",
+				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Space: "Storefront", Group: "Development"}, {Name: "b", Kind: "postgres", Host: "h", Group: "Production"}},
+			},
+			{
+				name: "takes a group of blanks as no group",
+				text: "[connections.a]\nhost = \"h\"\ngroup = \"  \"\n",
+				want: []Connection{{Name: "a", Kind: "postgres", Host: "h"}},
+			},
+			{
 				name: "accepts a short color",
 				text: "[connections.a]\nhost = \"h\"\ncolor = \"#F0a\"\n",
 				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Color: "#F0a"}},
@@ -158,6 +168,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: "editor has an invalid size NaN: write one from 8 to 40",
 			},
 			{
+				name: "refuses a negative number of seconds to notify after",
+				text: "notify_after = -1\n",
+				want: "notify_after has an invalid number of seconds -1: write 0 for no notifications, or a number above it",
+			},
+			{
 				name: "refuses fewer rows of a result than are of use",
 				text: "[results]\nmax_rows = 99\n",
 				want: "results has an invalid max_rows 99: write one from 100 to 100000",
@@ -201,6 +216,16 @@ func TestReadingTheConfigFile(t *testing.T) {
 				name: "refuses an unknown key of a connection",
 				text: "[connections.a]\nhost = \"h\"\nhots = \"x\"\n",
 				want: `unknown key "connections.a.hots"`,
+			},
+			{
+				name: "refuses a group that is a number, and says to write a name in quotes",
+				text: "[connections.a]\nhost = \"h\"\ngroup = 3\n",
+				want: `connection "a" has an invalid group 3: write a name in quotes, as group = "Production"`,
+			},
+			{
+				name: "refuses a group that is a list, as a connection is in one group",
+				text: "[connections.a]\nhost = \"h\"\ngroup = [\"Development\", \"Production\"]\n",
+				want: `connection "a" has an invalid group [Development Production]: write a name in quotes`,
 			},
 			{
 				name: "refuses an unknown table",
@@ -538,6 +563,39 @@ func TestReadingTheConfigFile(t *testing.T) {
 				got, err := Load(write(t, tt.text))
 				if err != nil || got.ForgetTabs != tt.want {
 					t.Errorf("got %v, %v, want %v", got.ForgetTabs, err, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("for its notifications", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// after is 0 for the seconds the app decides itself.
+			after int
+			none  bool
+		}{
+			{
+				name: "leaves the seconds to notify after to the app when the file names none",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name:  "takes the seconds to notify after that the file names",
+				text:  "notify_after = 3\n",
+				after: 3,
+			},
+			{
+				name: "notifies of nothing when notify_after is 0",
+				text: "notify_after = 0\n",
+				none: true,
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.NotifyAfter != tt.after || got.NoNotify != tt.none {
+					t.Errorf("got %d, %v, %v, want %d, %v", got.NotifyAfter, got.NoNotify, err, tt.after, tt.none)
 				}
 			})
 		}

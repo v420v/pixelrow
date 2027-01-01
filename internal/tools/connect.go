@@ -37,7 +37,7 @@ func (t Target) checkFile() error {
 	return nil
 }
 
-// libpqParams are the options psql and pg_dump take as connection parameters.
+// libpqParams are the options psql, pg_dump and pg_restore take as connection parameters.
 // The others are settings of the session, which is what the app's own driver makes of them.
 var libpqParams = []string{
 	"application_name", "channel_binding", "client_encoding", "connect_timeout", "krbsrvname",
@@ -45,7 +45,7 @@ var libpqParams = []string{
 	"sslcert", "sslcertmode", "sslkey", "sslmode", "sslnegotiation", "sslrootcert", "sslsni", "target_session_attrs",
 }
 
-// pgConnect returns the argument and the environment that make psql and pg_dump connect to t.
+// pgConnect returns the argument and the environment that make psql, pg_dump and pg_restore connect to t.
 func pgConnect(t Target) (arg string, env []string) {
 	var b strings.Builder
 	param := func(key, value string) {

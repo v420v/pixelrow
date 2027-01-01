@@ -8,7 +8,7 @@ This page lists the differences.
 
 | Kind | `kind` | Default port | Dump and SQL files |
 | --- | --- | --- | --- |
-| PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql` |
+| PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql`, `pg_restore` |
 | MySQL | `"mysql"` | 3306 | `mysqldump`, `mysql` |
 | MariaDB | `"mariadb"` | 3306 | `mariadb-dump`, `mariadb` |
 | TiDB | `"tidb"` | 4000 | `mysqldump`, `mysql` |

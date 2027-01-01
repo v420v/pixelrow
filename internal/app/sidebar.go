@@ -1,7 +1,9 @@
 package app
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -29,6 +31,12 @@ type browser struct {
 	rolesOpen bool
 	// rolesErr is why the roles could not be read, which leaves the schemas to show.
 	rolesErr error
+	// refreshes is set once the session is known to be of a database that refreshes its materialized views.
+	refreshes bool
+	// ctx ends once the browser is closed, which stop does: what waits for the session then opens none.
+	// Both are nil in a browser that was not made to connect, which never ends.
+	ctx  context.Context
+	stop context.CancelFunc
 
 	mu     sync.Mutex
 	conn   driver.Conn
@@ -42,6 +50,8 @@ type treeActions struct {
 	openRoutine func(schema string, r driver.Routine, read func(done func(ddl string, err error)))
 	// read reads how the sequence name is created, and where it stands, off the UI thread, and hands it to done on it.
 	openSequence func(schema, name string, read func(done func(ddl string, err error)))
+	// read reads how t is created off the UI thread, and hands it to done on it.
+	openTrigger func(schema string, t driver.Trigger, read func(done func(ddl string, err error)))
 	// read reads what r is and may do off the UI thread, and hands it to done on it.
 	openRole func(r driver.Role, read func(done func(grants string, err error)))
 	// dump asks to dump table of schema, or the whole schema when table is "". It is nil where no program dumps the database.
@@ -49,6 +59,8 @@ type treeActions struct {
 	diagram func(schema string)
 	// runFile asks to run a SQL file in schema. It is nil where a schema is not something a file can be aimed at.
 	runFile func(schema string)
+	// readOnly is set for a connection that takes no writes, which leaves what writes in the menus disabled.
+	readOnly bool
 }
 
 type schemaNode struct {
@@ -66,6 +78,15 @@ type schemaNode struct {
 	sequencesOpen bool
 	// sequencesErr is why the sequences could not be read, which leaves the tables to show.
 	sequencesErr error
+	// triggers are sorted by name, which is what puts those of one name next to each other for their labels.
+	triggers     []driver.Trigger
+	triggersOpen bool
+	// triggersErr is why the triggers could not be read, which leaves the tables to show.
+	triggersErr error
+	// refreshing and refreshErrs are by the name of a materialized view.
+	refreshing map[string]bool
+	// refreshErrs is why the last refresh of a view failed, until another of it starts or the view is gone from the tables.
+	refreshErrs map[string]error
 }
 
 // items builds the tree items of the schemas, inside the item of their connection.
@@ -177,7 +198,8 @@ func (n *schemaNode) found(query string) bool {
 		}
 	}
 	return slices.ContainsFunc(n.routines, func(r driver.Routine) bool { return hasText(r.Name, query) }) ||
-		slices.ContainsFunc(n.sequences, func(name string) bool { return hasText(name, query) })
+		slices.ContainsFunc(n.sequences, func(name string) bool { return hasText(name, query) }) ||
+		slices.ContainsFunc(n.triggers, func(t driver.Trigger) bool { return hasText(t.Name, query) })
 }
 
 func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
@@ -224,8 +246,17 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				item.Tooltip(locales.SidebarMaterializedView())
 				color = t.Success
 			}
+			busy := n.refreshing[table.Name]
 			item.Children(func() {
-				treeIcon(c, iconTable, color)
+				if busy {
+					// In the room of the icon, so that the name does not move.
+					ui.Row(c).Size(logoSize, logoSize).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+						ui.Spinner(c).FontSize(logoSize).Label(locales.SidebarRefreshing(table.Name))
+					})
+					ui.Column(c).Width(t.Space(1))
+				} else {
+					treeIcon(c, iconTable, color)
+				}
 				ui.Text(c, table.Name).SingleLine()
 			})
 			open := item.Clicked()
@@ -236,14 +267,22 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 				if m.Item(locales.SidebarDumpTable()).Disabled(actions.dump == nil).Chosen() {
 					actions.dump(n.name, table.Name)
 				}
+				if b.refreshes && table.Kind == driver.KindMaterializedView &&
+					m.Item(locales.SidebarRefreshMaterializedView()).Disabled(actions.readOnly || busy).Chosen() {
+					b.refresh(n, table.Name)
+				}
 			})
 			if open {
 				*selected = key
 				actions.openTable(n.name, table.Name)
 			}
+			if err := n.refreshErrs[table.Name]; err != nil {
+				ui.Text(c, errorText(err)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+			}
 		}
 		b.routineItems(c, n, selected, prefix, query, actions)
 		b.sequenceItems(c, n, selected, prefix, query, actions)
+		b.triggerItems(c, n, selected, prefix, query, actions)
 	}).Label(n.name)
 	chosenLook(c, schema, false)
 	schema.Children(func() {
@@ -375,6 +414,65 @@ func (b *browser) sequenceItems(c *ui.Context, n *schemaNode, selected *string, 
 	}
 }
 
+func (b *browser) triggerItems(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// A schema without any has no folder, unless it is there to say why they could not be read.
+	failed := n.triggersErr != nil && query == ""
+	if !failed && !slices.ContainsFunc(n.triggers, func(tr driver.Trigger) bool { return hasText(tr.Name, query) }) {
+		return
+	}
+	open, searching := &n.triggersOpen, query != ""
+	if searching {
+		open = new(true)
+	}
+	folder := ui.TreeItem(c, "", open, func() {
+		if failed {
+			ui.Text(c, errorText(n.triggersErr)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+		}
+		for i, tr := range n.triggers {
+			if !hasText(tr.Name, query) {
+				continue
+			}
+			// No table has a name with this byte, and the keys of a routine and of a sequence have fewer of them after the schema, so the key cannot be that of any.
+			key := prefix + "\x00" + n.name + "\x00\x00\x00\x00" + triggerKey(tr)
+			label := triggerLabel(n.triggers, i)
+			item := ui.TreeItem(c, "", nil, nil).Label(label).Tooltip(locales.SidebarTriggerTable(tr.Table))
+			chosenLook(c, item, *selected == key)
+			item.Children(func() {
+				treeIcon(c, iconTrigger, t.TextMuted)
+				ui.Text(c, label).SingleLine()
+			})
+			open := item.Clicked()
+			item.ContextMenu(func(m *ui.Menu) {
+				if m.Item(locales.SidebarOpen()).Chosen() {
+					open = true
+				}
+			})
+			if open {
+				*selected = key
+				actions.openTrigger(n.name, tr, func(done func(ddl string, err error)) { b.trigger(n.name, tr, done) })
+			}
+		}
+	}).Label(locales.SidebarTriggers())
+	chosenLook(c, folder, false)
+	folder.Children(func() {
+		treeIcon(c, iconFolder, t.TextMuted)
+		ui.Text(c, locales.SidebarTriggers()).SingleLine()
+	})
+	if folder.Clicked() && !searching {
+		n.triggersOpen = !n.triggersOpen
+	}
+}
+
+// triggers are sorted by name, as Conn.Triggers promises, so those of one name are next to each other.
+func triggerLabel(triggers []driver.Trigger, i int) string {
+	tr := triggers[i]
+	if i > 0 && triggers[i-1].Name == tr.Name || i+1 < len(triggers) && triggers[i+1].Name == tr.Name {
+		return locales.SidebarTriggerOn(tr.Name, tr.Table)
+	}
+	return tr.Name
+}
+
 // load reads the schema list, connecting first if needed, while preserving which schemas are open.
 func (b *browser) load() {
 	if b.loading {
@@ -385,7 +483,9 @@ func (b *browser) load() {
 		var names []string
 		var roles []driver.Role
 		var rolesErr error
+		var refreshes bool
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			_, refreshes = conn.(driver.Refreshing)
 			names, err = conn.Schemas(ctx)
 			return err
 		})
@@ -400,7 +500,7 @@ func (b *browser) load() {
 			b.loading, b.err = false, err
 			if err == nil {
 				b.setSchemas(names)
-				b.roles, b.rolesErr = roles, rolesErr
+				b.roles, b.rolesErr, b.refreshes = roles, rolesErr, refreshes
 			}
 		})
 	}()
@@ -435,18 +535,48 @@ func (b *browser) loadTables(n *schemaNode) {
 		var routinesErr error
 		var sequences []string
 		var sequencesErr error
+		var triggers []driver.Trigger
+		var triggersErr error
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 			if tables, err = conn.Tables(ctx, n.name); err != nil {
 				return err
 			}
-			// A server that lists its tables and not its routines or its sequences, as one too old for the query, still shows its tables.
+			// A server that lists its tables and not its routines, its sequences or its triggers, as one too old for the query, still shows its tables.
 			routines, routinesErr = conn.Routines(ctx, n.name)
 			sequences, sequencesErr = conn.Sequences(ctx, n.name)
+			triggers, triggersErr = conn.Triggers(ctx, n.name)
 			return nil
 		})
 		b.update(func() {
 			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 			n.sequences, n.sequencesErr = sequences, sequencesErr
+			n.triggers, n.triggersErr = triggers, triggersErr
+			maps.DeleteFunc(n.refreshErrs, func(name string, _ error) bool {
+				return !slices.ContainsFunc(tables, func(t driver.Table) bool { return t.Name == name })
+			})
+		})
+	}()
+}
+
+// It is called on the UI thread, and takes as long as the database does: closing the browser is what stops it.
+func (b *browser) refresh(n *schemaNode, name string) {
+	if n.refreshing == nil {
+		n.refreshing = map[string]bool{}
+	}
+	n.refreshing[name] = true
+	delete(n.refreshErrs, name)
+	go func() {
+		err := b.session(0, func(ctx context.Context, conn driver.Conn) error {
+			return conn.(driver.Refreshing).Refresh(ctx, n.name, name)
+		})
+		b.update(func() {
+			delete(n.refreshing, name)
+			if err != nil {
+				if n.refreshErrs == nil {
+					n.refreshErrs = map[string]error{}
+				}
+				n.refreshErrs[name] = err
+			}
 		})
 	}()
 }
@@ -492,23 +622,56 @@ func (b *browser) sequence(schema, name string, done func(ddl string, err error)
 	}()
 }
 
+// triggerKey tells t from the other triggers of its schema, of which two on different tables can have one name.
+func triggerKey(t driver.Trigger) string {
+	return t.Name + "\x00" + t.Table
+}
+
+// done is called on the UI thread.
+func (b *browser) trigger(schema string, t driver.Trigger, done func(ddl string, err error)) {
+	go func() {
+		var ddl string
+		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			ddl, err = conn.Trigger(ctx, schema, t)
+			return err
+		})
+		b.update(func() { done(ddl, err) })
+	}()
+}
+
 func (b *browser) withConn(fn func(ctx context.Context, conn driver.Conn) error) error {
+	return b.session(treeTimeout, fn)
+}
+
+// treeTimeout is how long the tree waits for the database to answer one of its questions, and for a session to open.
+const treeTimeout = 15 * time.Second
+
+// session gives fn the session of the tree, opened first if needed, once whatever else uses it is done.
+// fn has limit from then on, or until the browser is closed when limit is 0.
+func (b *browser) session(limit time.Duration, fn func(ctx context.Context, conn driver.Conn) error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	life := cmp.Or(b.ctx, context.Background())
+	// Opening and asking whether the session still answers are bounded whatever fn is given.
+	bounded, cancel := context.WithTimeout(life, cmp.Or(limit, treeTimeout))
 	defer cancel()
-	if b.closed {
+	ctx := bounded
+	if limit == 0 {
+		ctx = life
+	}
+	// A browser that is closing has canceled what ran, which leaves no session: what waited behind it must not open another.
+	if b.closed || life.Err() != nil {
 		return context.Canceled
 	}
 	if b.conn == nil {
-		conn, err := b.open(ctx)
+		conn, err := b.open(bounded)
 		if err != nil {
 			return err
 		}
 		b.conn = conn
 	}
 	err := fn(ctx, b.conn)
-	if err != nil && b.conn.Ping(ctx) != nil {
+	if err != nil && b.conn.Ping(bounded) != nil {
 		b.conn.Close()
 		b.conn = nil
 	}
@@ -517,6 +680,9 @@ func (b *browser) withConn(fn func(ctx context.Context, conn driver.Conn) error)
 
 // close waits for any ongoing load to finish before closing the connection. The browser is not used again.
 func (b *browser) close() {
+	if b.stop != nil {
+		b.stop()
+	}
 	go func() {
 		b.mu.Lock()
 		defer b.mu.Unlock()

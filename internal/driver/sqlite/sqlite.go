@@ -194,6 +194,33 @@ func (c *conn) Sequence(_ context.Context, _, name string) (string, error) {
 	return "", fmt.Errorf("SQLite keeps no sequences, so %q is none", name)
 }
 
+func (c *conn) Triggers(ctx context.Context, schema string) ([]driver.Trigger, error) {
+	var triggers []driver.Trigger
+	err := c.read(ctx, `
+		SELECT name, tbl_name FROM `+sqlite3.QuoteIdentifier(schema)+`.sqlite_schema
+		WHERE type = 'trigger' ORDER BY name`, nil, func(s *sqlite3.Stmt) {
+		triggers = append(triggers, driver.Trigger{Name: s.ColumnText(0), Table: s.ColumnText(1)})
+	})
+	return triggers, err
+}
+
+func (c *conn) Trigger(ctx context.Context, schema string, t driver.Trigger) (string, error) {
+	var found bool
+	var created string
+	err := c.read(ctx, `
+		SELECT sql FROM `+sqlite3.QuoteIdentifier(schema)+`.sqlite_schema
+		WHERE type = 'trigger' AND name = ?1`, []string{t.Name}, func(s *sqlite3.Stmt) {
+		found, created = true, s.ColumnText(0)
+	})
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", fmt.Errorf("%q has no trigger %q anymore: refresh the connection", schema, t.Name)
+	}
+	return created, nil
+}
+
 func (c *conn) Tables(ctx context.Context, schema string) ([]driver.Table, error) {
 	var tables []driver.Table
 	err := c.read(ctx, `

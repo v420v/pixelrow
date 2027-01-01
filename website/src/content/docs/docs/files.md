@@ -1,10 +1,15 @@
 ---
 title: Exports, dumps, and SQL files
-description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a schema or a table, and run a SQL file.
+description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a schema or a table, and run a SQL file or restore a pg_dump archive.
 ---
 
-Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files.
+Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files or `pg_dump` archives.
 Only one dump, SQL file, or export runs at a time. While it runs, it is shown at the bottom of the sidebar with a button to cancel it.
+
+When a dump or a SQL file that ran for at least 10 seconds ends while another app is in front, PixelRow shows a system notification.
+Its title is the connection's name, and its text is `Dump finished:` with the file's name, `SQL file finished`, or that it failed, with the first line of the error.
+PixelRow shows none for an export, or for a dump or a SQL file you canceled.
+To change the number of seconds, or to turn notifications off, set [`notify_after`](../config-file/#notify_after) in the config file.
 
 ## Export rows
 
@@ -31,6 +36,7 @@ Right-click a schema and choose **Dump Schema…**, or a table and choose **Dump
 | Option | Meaning |
 | --- | --- |
 | **Content** | Structure and data, structure only, or data only |
+| **Format** | PostgreSQL only: **SQL**, or **Custom (for pg_restore)**. Defaults to **SQL** |
 | **Drop each object before creating it** | Lets the dump replace what the target database already has |
 | **Tables** | For a schema, which tables to include |
 
@@ -45,6 +51,23 @@ If you choose a name without `.gz`, PixelRow adds it.
 
 PixelRow compresses a dump when the file's name ends in `.gz`, so you can also type that ending yourself.
 To load the file again, use **Run SQL File…**, which decompresses it.
+
+### Dump in the custom format
+
+For PostgreSQL, **Format** chooses what `pg_dump` writes:
+
+- **SQL** writes a file of SQL statements. This is the default.
+- **Custom (for pg_restore)** writes an archive in the custom format of `pg_dump`, which `pg_restore` reads.
+
+The save dialog suggests a name that ends in `.dump` for an archive.
+**Content** and **Tables** work as they do for SQL.
+
+The dialog hides three options for the custom format:
+
+- **Compress with gzip**, because `pg_dump` compresses an archive itself.
+- **Drop each object before creating it** and **Owners and privileges**, because you choose them when you [restore the archive](#restore-a-pg_dump-archive). The archive always holds the owners and privileges.
+
+CockroachDB has no custom format in PixelRow. PixelRow can't write the directory and tar formats of `pg_dump`.
 
 ## Run a SQL file
 
@@ -65,13 +88,40 @@ The statements in the file change the database. Canceling stops the run, but sta
 
 SQL files cannot be run on a [read-only connection](../read-only/).
 
+### Restore a pg_dump archive
+
+To restore an archive that `pg_dump` wrote in the custom format, choose it with **Run SQL File…** on a PostgreSQL connection.
+PixelRow recognizes an archive by its first five bytes, `PGDMP`, not by its name, and runs `pg_restore` instead of `psql`.
+PixelRow first decompresses an archive whose name ends in `.gz`.
+
+`pg_restore` restores the archive into the connection's database. It doesn't create a database.
+
+For an archive, the dialog has four options, all off by default:
+
+| Option | Meaning |
+| --- | --- |
+| **Keep going after a statement fails** | Restores the rest of the archive instead of stopping at the first error |
+| **Run in one transaction, undone as a whole if it fails** | Stops at the first error, even if **Keep going after a statement fails** is checked |
+| **Drop each object before creating it** | Lets the archive replace what the database already has |
+| **Owners and privileges** | Restores who owns each object and who may use it. When off, everything belongs to the connection's user |
+
+If `pg_restore` fails, PixelRow shows what it said. An archive written by a newer `pg_dump` than your `pg_restore` is refused this way.
+
+These limits apply:
+
+- PixelRow restores an archive only on a PostgreSQL connection. On any other connection, including CockroachDB, it shows an error and runs nothing.
+- `pg_restore` reads the archive as a stream, so it restores with one job, not several in parallel.
+- You can't choose which objects of an archive to restore.
+- PixelRow can't restore the directory and tar formats of `pg_dump`.
+- You can't restore an archive on a [read-only connection](../read-only/).
+
 ## Required tools
 
 Dumps and SQL files use the databases' own command-line tools, which must be installed.
 
 | Kind | To dump | To run a SQL file |
 | --- | --- | --- |
-| PostgreSQL | `pg_dump` | `psql` |
+| PostgreSQL | `pg_dump` | `psql`, and `pg_restore` to restore an archive |
 | CockroachDB | `pg_dump` | `psql` |
 | MySQL | `mysqldump` | `mysql` |
 | MariaDB | `mariadb-dump` | `mariadb` |
@@ -113,5 +163,6 @@ If a tool is not found, the dialog asks for its path. To make a path permanent, 
 ```toml
 [tools]
 pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
+pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 psql = "/opt/homebrew/opt/libpq/bin/psql"
 ```

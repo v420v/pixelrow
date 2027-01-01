@@ -64,7 +64,10 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   choose <path>        make the next dialog that asks for a file to open answer with that file
   config <path>        replace the config file of the run with that file, for Reload to read
   keep <file>          copy a file of the run into the evidence: notes.db, the SQLite database as the run left it,
-                       or connections.toml, the connections made in the run, with their passwords
+                       connections.toml, the connections made in the run, with their passwords,
+                       or groups.json, the groups of the sidebar the app kept folded as it last quit
+  relaunch             quit the app and start it again on the files of the run, as the next launch does:
+                       what it keeps from one run to the next is the folded groups of the sidebar, and no tab
   dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
@@ -212,7 +215,9 @@ type session struct {
 	// saved are the names given to the dialogs that ask where to save.
 	saved []string
 	// w and h are the size of the window, in points.
-	w, h   float32
+	w, h float32
+	// dark is kept so that a relaunch draws the next window as the last one.
+	dark   bool
 	report strings.Builder
 }
 
@@ -237,7 +242,14 @@ func open(config, out string) (*session, error) {
 			return nil, err
 		}
 	}
-	s := &session{updates: make(chan func(), 256), dir: dir, out: out}
+	s := &session{updates: make(chan func(), 256), dir: dir, out: out, w: 1280, h: 800}
+	s.launch()
+	return s, nil
+}
+
+// launch starts the app on the files of dir, in a window as the last one was.
+func (s *session) launch() {
+	path := filepath.Join(s.dir, "config.toml")
 	s.app = app.New(app.Options{
 		Drivers: map[string]driver.Driver{
 			"postgres":  postgres.Driver{},
@@ -250,8 +262,10 @@ func open(config, out string) (*session, error) {
 		},
 		ConfigPath: path,
 		// With no keychain given, the connections made in a run keep their passwords in this file, which goes with the run.
-		DataPath: filepath.Join(dir, "connections.toml"),
-		Update:   func(fn func()) { s.updates <- fn },
+		DataPath: filepath.Join(s.dir, "connections.toml"),
+		// No file of tabs: a tab kept from one launch to the next would show in every step after a relaunch.
+		FoldsPath: filepath.Join(s.dir, "groups.json"),
+		Update:    func(fn func()) { s.updates <- fn },
 		SaveFile: func(name string) (string, error) {
 			path := s.saveAs
 			s.saveAs = ""
@@ -272,12 +286,15 @@ func open(config, out string) (*session, error) {
 			fmt.Fprintf(&s.report, "- the app opened `%s` in its own program\n", filepath.Base(path))
 			return nil
 		},
+		// No system shows them: the report says what the app sent. With no window, the app is never the one in front.
+		Notify: func(n app.Notification) {
+			fmt.Fprintf(&s.report, "- the app sent the notification `%s`: `%s`\n", n.Title, n.Body)
+		},
 	})
-	s.w, s.h = 1280, 800
 	s.tt = ui.NewTesterWith(s.app.View, int(s.w), int(s.h), ui.TesterOptions{})
 	s.tt.SetScale(scale)
+	s.tt.SetDark(s.dark)
 	s.tt.Frame()
-	return s, nil
 }
 
 // run reports whether a step failed, which ends it.
@@ -445,8 +462,8 @@ func (s *session) do(st step) (note string, err error) {
 			err = os.WriteFile(filepath.Join(s.dir, "config.toml"), text, 0o600)
 		}
 	case "keep":
-		if !slices.Contains([]string{"notes.db", "connections.toml"}, st.arg) {
-			return "", fmt.Errorf("%q is no file of the run to keep: write notes.db or connections.toml", st.arg)
+		if !slices.Contains([]string{"notes.db", "connections.toml", "groups.json"}, st.arg) {
+			return "", fmt.Errorf("%q is no file of the run to keep: write notes.db, connections.toml or groups.json", st.arg)
 		}
 		var data []byte
 		if data, err = os.ReadFile(filepath.Join(s.dir, st.arg)); err == nil {
@@ -459,8 +476,12 @@ func (s *session) do(st step) (note string, err error) {
 		if _, err = os.Stat(st.arg); err == nil {
 			s.chosen, err = filepath.Abs(st.arg)
 		}
+	case "relaunch":
+		s.app.Close()
+		s.launch()
 	case "dark", "light":
-		s.tt.SetDark(st.verb == "dark")
+		s.dark = st.verb == "dark"
+		s.tt.SetDark(s.dark)
 	case "size":
 		var w, h int
 		if _, err = fmt.Sscan(st.arg, &w, &h); err == nil {
