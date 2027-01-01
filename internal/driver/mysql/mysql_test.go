@@ -515,3 +515,19 @@ func TestTriggers(t *testing.T) {
 		})
 	}
 }
+
+func TestOtherDatabases(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		tidb bool
+	}{
+		{name: "a session of MySQL or MariaDB lists none, as its schemas are the databases of the server"},
+		{name: "a session of TiDB lists none", tidb: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, ok := session(&conn{tidb: tt.tidb}, t.Name(), false).(driver.Reaching); ok {
+				t.Error("the session lists other databases")
+			}
+		})
+	}
+}

@@ -49,6 +49,7 @@ Tables for the awkward cases:
 | A key of two columns without a default | `order_items` of `shop` |
 | A column without a type, holding a blob in its first row | `settings.value` of `notes` |
 | A read-only connection, with an option | `warehouse` |
+| A second database on a server, with a table named as one of the first | `shop_archive` on the server of `shop`, whose `orders` has 5 rows: see [connections.md](connections.md) |
 | Foreign keys to another schema | `fact` of `warehouse` |
 
 A value the seed does not have, as a text with `|`, is added from outside before the run, and is gone at the next `docker compose up -d --wait`.

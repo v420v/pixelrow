@@ -28,6 +28,7 @@ database = "shop"
 ```
 
 - The tree lists the schemas of the database, with their tables, views, and materialized views.
+- The tree lists the server's other databases in the folder [**Other Databases**](../connections/#other-databases). Each opens on a session of its own.
 - A SQL file can run in one transaction, which is undone as a whole if the file fails.
 - `options` takes connection parameters such as `sslmode`, and session settings such as `search_path` and `statement_timeout`.
 - [**Activity**](../connections/#activity) lists the sessions from `pg_stat_activity`, and stops them with `pg_cancel_backend` and `pg_terminate_backend`.
@@ -85,6 +86,7 @@ sslmode = "disable"     # for a server without TLS
 
 - The app talks to CockroachDB the way it talks to PostgreSQL, and dumps and loads it with PostgreSQL's tools.
 - A dump cannot drop each object before creating it, and a SQL file cannot run in one transaction.
+- The tree lists the server's other databases in the folder [**Other Databases**](../connections/#other-databases), without `system`.
 - A connection to CockroachDB has no [**Activity**](../connections/#activity) and no [**Locks**](../connections/#locks).
 
 ## SQLite

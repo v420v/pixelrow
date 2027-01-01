@@ -192,8 +192,6 @@ func (c *conn) Close() error {
 	return err
 }
 
-func (c *conn) Databases(ctx context.Context) ([]string, error) { return c.Schemas(ctx) }
-
 // Schemas returns the databases that hold a key, with the one the connection is in. A server has 16 unless set up
 // otherwise, and listing them all would be a list of empty ones.
 func (c *conn) Schemas(ctx context.Context) ([]string, error) {

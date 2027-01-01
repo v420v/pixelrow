@@ -474,7 +474,7 @@ func TestKeyboardShortcuts(t *testing.T) {
 		})
 		t.Run("⌘⇧Y does nothing on a table", func(t *testing.T) {
 			w := newSideWindow(t, 0)
-			tb := w.a.tableTab("shop", "public", "orders", "", testDriver{})
+			tb := w.a.tableTab("shop", "", "public", "orders", "", testDriver{})
 			w.settle()
 			w.press(ui.Cmd|ui.Shift, ui.KeyY)
 			if tb.pane.historyOpen {
@@ -483,7 +483,7 @@ func TestKeyboardShortcuts(t *testing.T) {
 		})
 		t.Run("⌘⇧Y does nothing on a diagram", func(t *testing.T) {
 			w := newSideWindow(t, 0)
-			tb := w.a.diagramTab("shop", "public")
+			tb := w.a.diagramTab("shop", "", "public")
 			// The diagram reads its tables as it shows, and what it hands back is left here.
 			held := make(chan func(), 8)
 			tb.diagram.update = func(fn func()) { held <- fn }

@@ -529,3 +529,46 @@ CREATE TRIGGER "Announce Mixed Case" AFTER UPDATE OF "select" ON showcase."Mixed
 FOR EACH ROW WHEN (OLD."select" IS DISTINCT FROM NEW."select") EXECUTE FUNCTION showcase.announce();
 
 ANALYZE;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- shop_archive: a second database of the server, which a session on shop does not read
+-- ---------------------------------------------------------------------------------------------------------------------
+
+-- The orders of the years before those shop keeps. Its orders has the name of the table of shop, other columns and other rows.
+CREATE DATABASE shop_archive;
+\connect shop_archive
+
+CREATE TABLE customers (
+    id    integer PRIMARY KEY,
+    email text NOT NULL UNIQUE,
+    name  text NOT NULL
+);
+
+CREATE TABLE orders (
+    id          bigint PRIMARY KEY,
+    customer_id integer NOT NULL REFERENCES customers (id),
+    status      text NOT NULL,
+    total_cents integer NOT NULL CHECK (total_cents >= 0),
+    ordered_at  timestamptz NOT NULL,
+    archived_on date NOT NULL
+);
+COMMENT ON TABLE orders IS 'Orders moved out of shop once their year was closed.';
+
+INSERT INTO customers (id, email, name) VALUES
+    (9001, 'archived.ada@example.com', 'Archived Ada'),
+    (9002, 'archived.bo@example.com', 'Archived Bo'),
+    (9003, 'archived.cy@example.com', 'Archived Cy');
+
+INSERT INTO orders (id, customer_id, status, total_cents, ordered_at, archived_on) VALUES
+    (900001, 9001, 'delivered', 12900, '2019-03-04 10:15:00+00', '2020-01-15'),
+    (900002, 9001, 'refunded',   4500, '2019-06-21 18:40:00+00', '2020-01-15'),
+    (900003, 9002, 'delivered', 87000, '2019-11-29 08:05:00+00', '2020-01-15'),
+    (900004, 9003, 'cancelled',     0, '2020-02-02 12:00:00+00', '2021-01-15'),
+    (900005, 9003, 'delivered',  2350, '2020-08-17 21:30:00+00', '2021-01-15');
+
+CREATE VIEW delivered_orders AS
+SELECT o.id, c.name AS customer, o.total_cents, o.ordered_at
+FROM orders o JOIN customers c ON c.id = o.customer_id
+WHERE o.status = 'delivered';
+
+ANALYZE;

@@ -84,6 +84,7 @@
   "sidebarFunction": "関数",
   "sidebarProcedure": "プロシージャ",
   "sidebarRoles": "ロール",
+  "sidebarOtherDatabases": "他のデータベース",
   "sidebarOpen": "開く",
   "sidebarDumpTable": "テーブルをダンプ…",
   "sidebarRefreshMaterializedView": "マテリアライズドビューを更新",

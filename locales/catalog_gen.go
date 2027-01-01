@@ -1302,6 +1302,22 @@ func (msgs Messages) SidebarRoles() string {
 	return Catalog.Format(msgs.locale, "sidebarRoles", nil)
 }
 
+// SidebarOtherDatabases says "Other Databases"
+// in the language the app shows.
+//
+// The folder of the databases of a server that are not the connection's
+// own, after its schemas and before its roles.
+func SidebarOtherDatabases() string { return In(i18n.Locale()).SidebarOtherDatabases() }
+
+// SidebarOtherDatabases says "Other Databases"
+// in the language of msgs.
+//
+// The folder of the databases of a server that are not the connection's
+// own, after its schemas and before its roles.
+func (msgs Messages) SidebarOtherDatabases() string {
+	return Catalog.Format(msgs.locale, "sidebarOtherDatabases", nil)
+}
+
 // SidebarOpen says "Open"
 // in the language the app shows.
 //

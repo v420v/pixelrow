@@ -721,3 +721,11 @@ func TestBinaryValues(t *testing.T) {
 		}
 	})
 }
+
+func TestOtherDatabases(t *testing.T) {
+	t.Run("a session lists none, as its schemas are the files attached to it", func(t *testing.T) {
+		if _, ok := driver.Conn(&conn{}).(driver.Reaching); ok {
+			t.Error("the session lists other databases")
+		}
+	})
+}

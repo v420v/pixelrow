@@ -31,19 +31,22 @@ type connections struct {
 	openFile func(path string) error
 	// askpass is the path of the program that hands ssh a passphrase: the app itself.
 	askpass string
-	onQuery func(conn string)
-	onTable func(conn, schema, table string)
+	// tunnel, if not nil, opens a tunnel in place of ssh, as a test does so as to start no program.
+	tunnel func(ctx context.Context, conf config.Connection) (passage, int, error)
+	// onQuery, and those below that take a database, are called with "" for the connection's own, or with the name of another of its server.
+	onQuery func(conn, database string)
+	onTable func(conn, database, schema, table string)
 	// onDisconnect is called after a connection is disconnected, or changed or removed in the config file.
 	onDisconnect func(conn string)
 	// onDump is called to dump table of schema, or the whole schema when table is "".
-	onDump    func(conn, schema, table string)
-	onDiagram func(conn, schema string)
+	onDump    func(conn, database, schema, table string)
+	onDiagram func(conn, database, schema string)
 	// onRoutine is called to open r of schema, as treeActions.openRoutine is.
-	onRoutine func(conn, schema string, r driver.Routine, read func(done func(ddl string, err error)))
+	onRoutine func(conn, database, schema string, r driver.Routine, read func(done func(ddl string, err error)))
 	// onSequence is called to open the sequence name of schema, as treeActions.openSequence is.
-	onSequence func(conn, schema, name string, read func(done func(ddl string, err error)))
+	onSequence func(conn, database, schema, name string, read func(done func(ddl string, err error)))
 	// onTrigger is called to open t of schema, as treeActions.openTrigger is.
-	onTrigger func(conn, schema string, t driver.Trigger, read func(done func(ddl string, err error)))
+	onTrigger func(conn, database, schema string, t driver.Trigger, read func(done func(ddl string, err error)))
 	// onRole is called to open r, as treeActions.openRole is.
 	onRole func(conn string, r driver.Role, read func(done func(grants string, err error)))
 	// onActivity is called to open the sessions of the server of a connection.
@@ -636,32 +639,7 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 	// The row has no label of the tree's own: the logo goes before the name, where a label would come first.
 	item := ui.TreeItem(c, "", open, func() {
 		if n.browser != nil {
-			n.browser.items(c, &s.selectedTable, name, query, treeActions{
-				openTable: func(schema, table string) {
-					s.selected = name
-					s.onTable(name, schema, table)
-				},
-				openRole: func(r driver.Role, read func(done func(grants string, err error))) {
-					s.selected = name
-					s.onRole(name, r, read)
-				},
-				openRoutine: func(schema string, r driver.Routine, read func(done func(ddl string, err error))) {
-					s.selected = name
-					s.onRoutine(name, schema, r, read)
-				},
-				openSequence: func(schema, sequence string, read func(done func(ddl string, err error))) {
-					s.selected = name
-					s.onSequence(name, schema, sequence, read)
-				},
-				openTrigger: func(schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
-					s.selected = name
-					s.onTrigger(name, schema, t, read)
-				},
-				dump:     s.dumpIn(n),
-				diagram:  func(schema string) { s.onDiagram(name, schema) },
-				runFile:  s.runFileIn(n),
-				readOnly: n.conf.ReadOnly,
-			})
+			n.browser.items(c, &s.selectedTable, name, query, s.actions(n, ""))
 		}
 	}).Label(name).Tooltip(n.conf.Kind + " · " + address(n.conf) + readOnlyNote(n.conf))
 	chosenLook(c, item, chosen)
@@ -694,7 +672,7 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 	item.ContextMenu(func(m *ui.Menu) {
 		if m.Item(locales.SidebarNewQuery()).Chosen() {
 			s.selected, s.selectedTable = name, ""
-			s.onQuery(name)
+			s.onQuery(name, "")
 		}
 		if m.Item(locales.SidebarRunFile()).Disabled(n.conf.ReadOnly || tools.Clients[n.conf.Kind] == nil).Chosen() {
 			s.onRunFile(name, "")
@@ -749,12 +727,57 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 	}
 }
 
-// dumpIn returns what dumps a schema or a table of n, or nil where no program does.
-func (s *connections) dumpIn(n *connNode) func(schema, table string) {
+// actions is what the items of a database do in the tree of n: the connection's own for "", or another of its server.
+func (s *connections) actions(n *connNode, database string) treeActions {
+	name := n.conf.Name
+	actions := treeActions{
+		openTable: func(schema, table string) {
+			s.selected = name
+			s.onTable(name, database, schema, table)
+		},
+		openRole: func(r driver.Role, read func(done func(grants string, err error))) {
+			s.selected = name
+			s.onRole(name, r, read)
+		},
+		openRoutine: func(schema string, r driver.Routine, read func(done func(ddl string, err error))) {
+			s.selected = name
+			s.onRoutine(name, database, schema, r, read)
+		},
+		openSequence: func(schema, sequence string, read func(done func(ddl string, err error))) {
+			s.selected = name
+			s.onSequence(name, database, schema, sequence, read)
+		},
+		openTrigger: func(schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
+			s.selected = name
+			s.onTrigger(name, database, schema, t, read)
+		},
+		dump:     s.dumpIn(n, database),
+		diagram:  func(schema string) { s.onDiagram(name, database, schema) },
+		readOnly: n.conf.ReadOnly,
+	}
+	if database != "" {
+		return actions
+	}
+	actions.runFile = s.runFileIn(n)
+	actions.within = func(database string) treeActions { return s.actions(n, database) }
+	actions.newQuery = func(database string) {
+		s.selected, s.selectedTable = name, ""
+		s.onQuery(name, database)
+	}
+	// The client is another program, which the read-only setting of the app's own sessions does not hold back.
+	if tools.Clients[n.conf.Kind] != nil && !n.conf.ReadOnly {
+		actions.runFileOn = func(database string) { s.onRunFile(name, database) }
+	}
+	actions.reread = func() { s.onRefresh(name) }
+	return actions
+}
+
+// dumpIn returns what dumps a schema or a table of a database of n, or nil where no program does.
+func (s *connections) dumpIn(n *connNode, database string) func(schema, table string) {
 	if tools.Dumpers[n.conf.Kind] == nil {
 		return nil
 	}
-	return func(schema, table string) { s.onDump(n.conf.Name, schema, table) }
+	return func(schema, table string) { s.onDump(n.conf.Name, database, schema, table) }
 }
 
 // runFileIn returns what runs a SQL file in a schema of n, or nil where a file cannot be aimed at one.
@@ -766,10 +789,16 @@ func (s *connections) runFileIn(n *connNode) func(schema string) {
 	return func(schema string) { s.onRunFile(n.conf.Name, schema) }
 }
 
+// refresh reads again what the tree shows of the connection named conn, in each of its databases that is open.
 func (s *connections) refresh(conn string) {
 	for _, n := range s.nodes {
 		if n.conf.Name == conn && n.browser != nil {
 			n.browser.load()
+			for _, d := range n.browser.others {
+				if d.browser != nil {
+					d.browser.load()
+				}
+			}
 		}
 	}
 }
@@ -778,15 +807,25 @@ func (s *connections) refresh(conn string) {
 func (n *connNode) connected() bool { return n.browser != nil && n.browser.loaded }
 
 func (s *connections) connect(n *connNode) {
-	name := n.conf.Name
+	n.browser = s.browse(n.conf.Name, "")
+	n.browser.load()
+}
+
+// browse returns what reads a database of the connection named name for the tree: the connection's own for "", or another of its server.
+// It connects to nothing until it is told to load.
+func (s *connections) browse(name, database string) *browser {
 	ctx, stop := context.WithCancel(context.Background())
-	n.browser = &browser{
-		open:   func(ctx context.Context) (driver.Conn, error) { return s.dial(ctx, name) },
+	b := &browser{
+		open:   func(ctx context.Context) (driver.Conn, error) { return s.dial(ctx, name, database) },
 		update: s.update,
 		ctx:    ctx,
 		stop:   stop,
+		nested: database != "",
 	}
-	n.browser.load()
+	if !b.nested {
+		b.other = func(database string) *browser { return s.browse(name, database) }
+	}
+	return b
 }
 
 // opened reports whether the user has the connection named name open in the sidebar, whether or not it answered.
@@ -963,8 +1002,9 @@ func (s *connections) conf(name string) (config.Connection, bool) {
 	return conf, ok
 }
 
-// dial opens a session on the connection named name. It runs off the UI thread.
-func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error) {
+// dial opens a session on a database of the connection named name: the connection's own for "", or another of its server.
+// It runs off the UI thread.
+func (s *connections) dial(ctx context.Context, name, database string) (driver.Conn, error) {
 	conf, ok := s.conf(name)
 	if !ok {
 		return nil, fmt.Errorf("connection %q is no longer in the config file", name)
@@ -977,15 +1017,20 @@ func (s *connections) dial(ctx context.Context, name string) (driver.Conn, error
 	if drv == nil {
 		return nil, fmt.Errorf("unknown kind %q of connection %q", conf.Kind, conf.Name)
 	}
-	conf, from, err := s.filePassword(conf, conf.Database)
+	database = cmp.Or(database, conf.Database)
+	filed, from, err := s.filePassword(conf, database)
 	if err != nil {
 		return nil, err
 	}
+	// The tunnel is asked for with the connection as it is, whatever the database of the session and the password its file keeps for that one.
+	// One asked for with either changed would be opened again, and cut every session that goes through it.
 	host, port, err := s.endpoint(ctx, conf)
 	if err != nil {
 		return nil, err
 	}
-	session, err := drv.Open(ctx, driverConfig(conf, host, port))
+	cfg := driverConfig(filed, host, port)
+	cfg.Database = database
+	session, err := drv.Open(ctx, cfg)
 	return session, fromFile(err, from)
 }
 
@@ -1065,10 +1110,12 @@ func (s *connections) reach(ctx context.Context, conf config.Connection, o *tool
 	if err != nil {
 		return err
 	}
-	if conf, _, err = s.filePassword(conf, o.Database); err != nil {
+	filed, _, err := s.filePassword(conf, o.Database)
+	if err != nil {
 		return err
 	}
-	o.Password = conf.Password
+	o.Password = filed.Password
+	// With the connection as it is, as dial asks for the tunnel.
 	o.Host, o.Port, err = s.endpoint(ctx, conf)
 	return err
 }
@@ -1095,7 +1142,15 @@ type tunnel struct {
 	mu sync.Mutex
 	// conf is what the tunnel was opened for: a change in the config file needs a new one.
 	conf config.Connection
-	open *tools.Tunnel
+	open passage
+	// port is the port on 127.0.0.1 that leads to the database while open is set.
+	port int
+}
+
+// passage is an SSH tunnel that is open, as a *tools.Tunnel is.
+type passage interface {
+	Alive() bool
+	Close()
 }
 
 // endpoint returns where to connect to reach the database of conf: the database itself, or the local end of its SSH tunnel, opened if needed.
@@ -1122,13 +1177,25 @@ func (s *connections) endpoint(ctx context.Context, conf config.Connection) (hos
 		t.open = nil
 	}
 	if t.open == nil {
-		opened, err := s.openTunnel(ctx, conf)
+		opened, port, err := s.tunnelTo(ctx, conf)
 		if err != nil {
 			return "", 0, err
 		}
-		t.open, t.conf = opened, conf
+		t.open, t.port, t.conf = opened, port, conf
 	}
-	return "127.0.0.1", t.open.Port, nil
+	return "127.0.0.1", t.port, nil
+}
+
+// tunnelTo opens the tunnel that the sessions of conf share, and returns it with the port of its local end.
+func (s *connections) tunnelTo(ctx context.Context, conf config.Connection) (passage, int, error) {
+	if s.tunnel != nil {
+		return s.tunnel(ctx, conf)
+	}
+	opened, err := s.openTunnel(ctx, conf)
+	if err != nil {
+		return nil, 0, err
+	}
+	return opened, opened.Port, nil
 }
 
 // openTunnel starts an SSH tunnel of its own to the database of conf, which has its secrets revealed, where endpoint shares one.

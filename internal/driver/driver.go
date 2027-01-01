@@ -73,7 +73,6 @@ type Span struct{ Start, End int }
 type Conn interface {
 	Ping(ctx context.Context) error
 
-	Databases(ctx context.Context) ([]string, error)
 	// Schemas returns the schema names in the connected database.
 	Schemas(ctx context.Context) ([]string, error)
 	// Tables returns the tables and views in schema, sorted by name.
@@ -307,6 +306,12 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// Reaching is what a Conn implements when its session reads one database of a server that has others, which a session of their own reads.
+type Reaching interface {
+	// OtherDatabases returns the names of the databases of the server that a session can be opened on, without the one of this session, sorted.
+	OtherDatabases(ctx context.Context) ([]string, error)
+}
 
 // Dumping is what a Conn implements when the program that dumps its database takes by name more than its Tables, as that of MariaDB takes sequences.
 type Dumping interface {

@@ -400,7 +400,7 @@ func TestRowsOfATable(t *testing.T) {
 				t.Fatal("the tab showed nothing")
 			}
 		}
-		a.openRows("free", "public", "users", `"id" = 2`)
+		a.openRows("free", "", "public", "users", `"id" = 2`)
 		wait()
 		t.Run("are read under the condition of the key", func(t *testing.T) {
 			if want := all + " WHERE (\"id\" = 2\n) ORDER BY \"id\" LIMIT 100 OFFSET 0"; !slices.Contains(*queries, want) {
@@ -408,12 +408,12 @@ func TestRowsOfATable(t *testing.T) {
 			}
 		})
 		t.Run("are read under the condition of another key in the tab the table already has", func(t *testing.T) {
-			a.openRows("free", "public", "users", `"id" = 3`)
+			a.openRows("free", "", "public", "users", `"id" = 3`)
 			wait()
 			if want := all + " WHERE (\"id\" = 3\n) ORDER BY \"id\" LIMIT 100 OFFSET 0"; (*queries)[len(*queries)-1] != want || len(a.tabs) != 1 {
 				t.Errorf("asked %q in %d tabs, want %q in one", *queries, len(a.tabs), want)
 			}
-			a.openRows("free", "public", "users", `"id" = 2`)
+			a.openRows("free", "", "public", "users", `"id" = 2`)
 			wait()
 		})
 		t.Run("show the condition in its field, to change", func(t *testing.T) {
