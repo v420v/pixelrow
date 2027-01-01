@@ -198,6 +198,7 @@ func TestColumnKinds(t *testing.T) {
 		{name: "BIT is binary", typ: "BIT", want: driver.KindBinary},
 		{name: "GEOMETRY is binary", typ: "GEOMETRY", want: driver.KindBinary},
 		{name: "JSON is a document", typ: "JSON", want: driver.KindJSON},
+		{name: "a JSON column of MariaDB, which the server names TEXT as it keeps it as one, is text", typ: "TEXT"},
 		{name: "VARCHAR is text", typ: "VARCHAR"},
 		{name: "CHAR is text", typ: "CHAR"},
 		{name: "TEXT is text", typ: "TEXT"},

@@ -70,6 +70,8 @@ type edits struct {
 	calendar calendarEdit
 	// doc is the text of the value panel while it edits the cell, and nil for a cell edited in the grid.
 	doc *docEdit
+	// back is set as an edit in the value panel ends, for the next build of the rows to take the keyboard back.
+	back bool
 
 	// err is why the last commit failed.
 	err error
@@ -232,6 +234,8 @@ func (r *result) beginEdit(at cell) {
 	v := r.valueAt(at)
 	e.editing, e.at, e.focused, e.draft = true, at, false, v.Text
 	e.list, e.calendar, e.doc = listEdit{}, calendarEdit{}, nil
+	// The editor of this cell takes the keyboard, not the rows.
+	e.back = false
 	switch e.editor(at.col) {
 	case editList:
 		from := listValue{text: v.Text, set: !v.Null}
@@ -248,8 +252,11 @@ func (r *result) closeEdit() bool {
 	if e == nil || !e.editing {
 		return true
 	}
-	if e.doc != nil && !e.doc.check() {
-		return false
+	if e.doc != nil {
+		if !e.doc.check() {
+			return false
+		}
+		e.back = true
 	}
 	r.endEdit(true)
 	return true
@@ -264,6 +271,7 @@ func (r *result) endEdit(keep bool) {
 	e.editing = false
 	doc := e.doc
 	e.doc = nil
+	e.unfill()
 	switch {
 	case !keep:
 		return
@@ -277,6 +285,9 @@ func (r *result) endEdit(keep bool) {
 			return
 		}
 		e.draft = e.list.value.text
+	// A look at the calendar of a cell that holds nothing is no edit of it.
+	case e.calendar.looked && e.draft == "" && r.valueAt(e.at).Null:
+		return
 	}
 	r.setCell(e.at, driver.Value{Text: e.draft})
 }

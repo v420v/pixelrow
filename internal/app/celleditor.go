@@ -145,6 +145,13 @@ func lastRune(s string) string {
 type calendarEdit struct {
 	open bool
 	day  time.Time
+	// filled is the date the calendar put in an empty field as it opened, which goes again when the calendar closes with no day chosen.
+	// It is "" for a field that had a date, and once a day was chosen.
+	filled string
+	// entered is set by Enter or Space in the calendar, until the next build reads what it chose.
+	entered bool
+	// looked is set once that date went again, so that the cell, which the edit has not touched, is left as it was.
+	looked bool
 	// back is set as the calendar closes, for the next build to give the keyboard back to the input.
 	back bool
 }
@@ -217,6 +224,7 @@ func (p *QueryPane) calendarButton(c *ui.Context, e *edits) {
 		return
 	}
 	shut := func() {
+		e.unfill()
 		// The keyboard comes back to the input in a later frame, which must not be taken for the input losing it.
 		cal.open, cal.back, e.focused = false, true, false
 	}
@@ -226,27 +234,53 @@ func (p *QueryPane) calendarButton(c *ui.Context, e *edits) {
 			shut()
 			return
 		}
+		cal.open, cal.day, cal.filled, cal.entered = true, day, "", false
 		// The calendar reports no choice of the day it shows, so an empty text takes today as it opens.
 		if !dated {
-			day = today
-			e.draft = withDay("", day)
+			cal.day = today
+			e.draft = withDay("", today)
+			cal.filled = e.draft
 		}
-		cal.open, cal.day = true, day
 	})
 	pop := ui.Popover(c, b, &cal.open, func() {
 		grid := ui.Calendar(c, &cal.day).Browse().AutoFocus()
+		grid.ObserveInput(func(ev ui.InputEvent) {
+			if ev.Kind == ui.InputKeyDown && ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
+				cal.entered = true
+			}
+		})
+		// The keys are on the days only while the days have the keyboard, and not a button of the months.
+		entered := cal.entered && grid.Focused()
+		cal.entered = false
 		// The calendar takes Space and Enter for the day its keys are on before a button of its months gets them, so the keys stay on its days.
 		// Page Up and Page Down show another month.
 		if !grid.Focused() {
 			grid.Focus()
 		}
-		if grid.Changed() {
+		switch {
+		case grid.Changed():
 			e.draft = withDay(e.draft, cal.day)
+			cal.filled = ""
+			shut()
+		// Enter or Space that chose no other day was on the day shown, which is then the one chosen.
+		case entered:
+			cal.filled = ""
 			shut()
 		}
 	})
 	if pop.Dismissed() {
 		shut()
+	}
+}
+
+// unfill empties a field that holds nothing but the date its calendar opened on.
+// A day that was chosen, or a text typed since, stays.
+func (e *edits) unfill() {
+	if cal := &e.calendar; cal.filled != "" {
+		if e.draft == cal.filled {
+			e.draft, cal.looked = "", true
+		}
+		cal.filled = ""
 	}
 }
 
@@ -326,15 +360,11 @@ func (p *QueryPane) beginEdit(r *result, at cell) {
 
 // applyDoc makes the text of the value panel the pending edit of the cell it edits, and reports whether the edit ended.
 func (p *QueryPane) applyDoc(r *result) bool {
-	if !r.closeEdit() {
-		return false
-	}
-	p.inspector.left = true
-	return true
+	return r.closeEdit()
 }
 
 func (p *QueryPane) cancelDoc(r *result) {
-	p.inspector.left = true
+	r.edits.back = true
 	r.endEdit(false)
 }
 

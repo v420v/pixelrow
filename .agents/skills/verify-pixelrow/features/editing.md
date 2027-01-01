@@ -105,15 +105,16 @@ Prove that nothing is written before **Commit** with a query in a new tab while 
 - A journey that commits changes the servers until the next `docker compose up -d --wait`. `journeys/editing.steps` fails on a second run, as the address it edits is no longer there. The SQLite file is a copy of the run's own, so it starts the same each time.
 - While a list is open it covers the window: a `click` or `rightclick` on anything but its values fails, as that thing is not what the press goes to. `key escape` closes the list first, which leaves the cell as it was.
 - `see` finds the values of an open list and the days of an open calendar, but not what a text field or the editor of the value panel holds: prove those with a `shot`.
-- The calendar stays open on **Previous month** and **Next month**, and on a click on the day the field already has. It closes on another day, which it writes.
-- On an empty or `NULL` cell, `click Choose a Date` writes today into the field at once and leaves the calendar open: `key escape` keeps today, and a click on another day takes that one.
+- The calendar stays open on **Previous month** and **Next month**, and on a click on the day the field already has. It closes on another day, which it writes, and for `key enter` or `key space` on the day it shows, which stays.
+- On an empty, `NULL` or `DEFAULT` cell, `click Choose a Date` shows today in the field and leaves the calendar open. `key enter` takes today, and a click on another day takes that one. `key escape`, a second click on the button or a press outside empties the field again, and the cell is then left as it was when the edit ends, with no change counted.
 - The keys of the calendar stay on its days: `key pagedown` and `key pageup` show another month, and `key tab` does not take them to **Previous month** or **Next month**, which are for the pointer.
 - A press outside the calendar closes it and leaves the field open, with the keyboard in it.
 - **Set NULL** is in the menu of a cell of every editor.
 - After a refusal of text that is not JSON, by `click Apply` as by `key cmd+enter`, the keyboard is in the editor of the panel, with the caret where the text stops being JSON: `type` goes on there, and `key escape` or `click Cancel` leaves.
 - While the panel holds typed text that is not JSON, `key enter` on another cell, **Set NULL** on another cell, **Add Row**, **Duplicate Row**, **Delete Row**, **Restore Row** and a click on a header do nothing but show `Not JSON at`. With typed text that is JSON they apply it first, so `see 1 change` follows. **Set NULL** on the cell the panel edits drops the text.
 - A click on **Value** in the bar under the rows closes the panel and drops its text, as **Close Value** does.
-- Nothing can be typed in the panel while the rows are being read, and a read that starts ends an edit in which nothing was typed. **Reload** is disabled once something was.
+- A read of the rows that starts ends an edit of the panel in which nothing was typed, and leaves the keyboard where it is, as in the filter field after `key enter` there. **Reload** is disabled once something was typed.
+- After the panel's text is applied, by **Apply** as by **Set NULL** on another cell, **Add Row**, **Duplicate Row**, **Delete Row** or a click on a header, the keyboard is in the rows: `key up` and `key down` move the cell chosen.
 - **Apply** on text that was not typed in ends the edit without a change and without a check, also on a value that is not JSON, as `{not json` of `notes`. Type into it first to see `Not JSON at`.
 - In a list, `key down` on the last value and `key up` on the first stay there, and `key enter` then takes the value the cell has, which is no change.
 - A tab of `notes` shows the path of the run's copy of the database, under the temporary folder of this machine. Run with `TMPDIR=/tmp` for pictures that are posted.

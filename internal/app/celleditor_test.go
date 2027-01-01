@@ -170,6 +170,16 @@ func center(t *testing.T, tester *ui.Tester, text string) [2]float32 {
 	return [2]float32{at.X + at.W/2, at.Y + at.H/2}
 }
 
+// rowsFocused reports whether the rows have the keyboard, with no cell of them being edited.
+func (w *cells) rowsFocused() bool {
+	for _, n := range w.tester.AccessAll() {
+		if n.Focused && (n.Role == ui.RoleTable || n.Role == ui.RoleRow) {
+			return true
+		}
+	}
+	return false
+}
+
 // pending returns the edit of the column col of the row that waits for a commit, and false when it has none.
 func (w *cells) pending(col int) (driver.Value, bool) {
 	v, ok := w.p.result.edits.cells[cell{0, col}]
@@ -433,10 +443,6 @@ func TestCellEditors(t *testing.T) {
 					}
 				}
 			}
-			w.tester.Key(0, ui.KeySpace)
-			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
-				t.Fatalf("the calendar is open %v on %q, want it open on the day the cell has", e.calendar.open, e.draft)
-			}
 			w.tester.Key(0, ui.KeyRight)
 			w.tester.Key(0, ui.KeySpace)
 			if e := w.p.result.edits; e.calendar.open || e.draft != "2026-03-05 05:06:07+09" {
@@ -530,6 +536,76 @@ func TestCellEditors(t *testing.T) {
 			w.tester.Key(0, ui.KeyEnter)
 			if want := today.AddDate(0, 0, 1).Format("2006-01-02"); r.edits.draft != want || r.edits.calendar.open {
 				t.Errorf("the input holds %q with the calendar open %v, want %q and no calendar", r.edits.draft, r.edits.calendar.open, want)
+			}
+		})
+		t.Run("leaves a cell set to NULL as it was when its calendar is closed with no day chosen", func(t *testing.T) {
+			tests := []struct {
+				name string
+				// shut closes the calendar.
+				shut func(w *cells)
+			}{
+				{name: "by Escape", shut: func(w *cells) { w.tester.Key(0, ui.KeyEscape) }},
+				{name: "by a second press on its button", shut: func(w *cells) { w.click(locales.EditCalendar()) }},
+				{name: "by a press on another cell", shut: func(w *cells) { w.click("infinity") }},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w := newCells(t)
+					r := w.p.result
+					r.setCell(cell{0, colAt}, null)
+					w.p.beginEdit(r, cell{0, colAt})
+					w.tester.Frame()
+					w.click(locales.EditCalendar())
+					tt.shut(w)
+					w.tester.Frame()
+					w.tester.Frame()
+					if r.edits.calendar.open || r.edits.editing && r.edits.draft != "" {
+						t.Fatalf("the calendar is open %v and the input holds %q, want it closed on an empty input", r.edits.calendar.open, r.edits.draft)
+					}
+					// The input loses the keyboard, which ends the edit with what it holds.
+					w.click("13:45:10")
+					w.tester.Frame()
+					if got, _ := w.pending(colAt); got != null || r.edits.editing || len(r.edits.cells) != 1 {
+						t.Errorf("the edits are %v, still editing %v, want the cell left NULL", r.edits.cells, r.edits.editing)
+					}
+				})
+			}
+		})
+		t.Run("keeps the date typed in place of the one its calendar opened on", func(t *testing.T) {
+			w := newCells(t)
+			r := w.p.result
+			r.setCell(cell{0, colAt}, null)
+			w.p.beginEdit(r, cell{0, colAt})
+			w.tester.Frame()
+			w.click(locales.EditCalendar())
+			w.tester.Key(0, ui.KeyEscape)
+			w.tester.Type("2031-05-06")
+			w.click(locales.EditCalendar())
+			w.tester.Key(0, ui.KeyEscape)
+			w.tester.Key(0, ui.KeyEnter)
+			w.wantPending(colAt, "2031-05-06")
+		})
+		t.Run("gives a cell set to NULL today for Enter on the day its calendar opens on", func(t *testing.T) {
+			w := newCells(t)
+			r := w.p.result
+			r.setCell(cell{0, colAt}, null)
+			w.p.beginEdit(r, cell{0, colAt})
+			w.tester.Frame()
+			w.click(locales.EditCalendar())
+			w.tester.Key(0, ui.KeyEnter)
+			if r.edits.calendar.open {
+				t.Fatal("Enter left the calendar open")
+			}
+			w.tester.Key(0, ui.KeyEnter)
+			w.wantPending(colAt, w.tester.Now().Format("2006-01-02"))
+		})
+		t.Run("closes the calendar for Space on the day the cell has, which stays", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("2026-03-04 05:06:07+09")
+			w.click(locales.EditCalendar())
+			w.tester.Key(0, ui.KeySpace)
+			if e := w.p.result.edits; e.calendar.open || !e.editing || e.draft != "2026-03-04 05:06:07+09" {
+				t.Errorf("the calendar is open %v, editing %v, on %q", e.calendar.open, e.editing, e.draft)
 			}
 		})
 		t.Run("has no calendar for an empty cell of a time alone", func(t *testing.T) {
@@ -740,17 +816,44 @@ func TestCellEditors(t *testing.T) {
 			}
 			w.wait()
 		})
-		t.Run("takes no typing while the rows are being read", func(t *testing.T) {
+		t.Run("leaves the keyboard out of the rows as they are read again, for the field that asked for them to keep it", func(t *testing.T) {
 			w, _ := open(t)
 			w.p.Reload()
-			// The rows shown are still those read before, and Enter still opens the panel on one of their cells.
 			w.tester.Frame()
-			w.tester.Key(0, ui.KeyEnter)
-			w.tester.Type("x")
-			if e := w.p.result.edits; e.doc != nil && e.doc.typed() {
-				t.Errorf("the panel holds %q while the rows are being read", e.doc.text.Buffer.String())
+			w.tester.Frame()
+			if w.rowsFocused() {
+				t.Error("the rows took the keyboard")
 			}
 			w.wait()
+		})
+		t.Run("gives the keyboard back to the rows once its text is applied by", func(t *testing.T) {
+			tests := []struct {
+				name string
+				do   func(w *cells)
+			}{
+				{name: "Apply", do: func(w *cells) { w.click(locales.ValueApply()) }},
+				{name: "setting another cell to NULL", do: func(w *cells) { w.menu("infinity", locales.EditSetNull()) }},
+				{name: "adding a row", do: func(w *cells) { w.click(locales.EditAddRow()) }},
+				{name: "duplicating a row", do: func(w *cells) { w.menu("infinity", locales.EditDuplicateRow()) }},
+				{name: "deleting a row", do: func(w *cells) { w.menu("infinity", locales.EditDeleteRow()) }},
+				{name: "sorting the rows by a header", do: func(w *cells) { w.click("note") }},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w, e := open(t)
+					w.tester.Key(ui.Cmd, ui.KeyA)
+					w.tester.Type("[7]")
+					tt.do(w)
+					w.tester.Frame()
+					w.tester.Frame()
+					if got, _ := w.pending(colDoc); e.doc != nil || e.count() == 0 {
+						t.Fatalf("the document is %+v, the panel still edits %v, want the text applied", got, e.doc != nil)
+					}
+					if !w.rowsFocused() {
+						t.Error("the rows do not have the keyboard")
+					}
+				})
+			}
 		})
 		t.Run("has the keyboard again after Apply refuses its text, for the text to be put right or dropped with Escape", func(t *testing.T) {
 			w, e := open(t)
@@ -925,12 +1028,21 @@ func TestCellEditors(t *testing.T) {
 		t.Run("gives a date the day chosen in the calendar, alone", func(t *testing.T) {
 			w, e := begin(t, colAt)
 			w.click(locales.EditCalendar())
-			// The calendar gave the cell today as it opened.
-			w.tester.Key(0, ui.KeyEscape)
+			w.tester.Key(0, ui.KeyEnter)
 			w.tester.Key(0, ui.KeyEnter)
 			want := insert("at", w.tester.Now().Format("2006-01-02"))
 			if got := e.statements(testDriver{}, w.p.result.rows); !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+		t.Run("leaves a date to its default when its calendar is closed with no day chosen", func(t *testing.T) {
+			w, e := begin(t, colAt)
+			w.click(locales.EditCalendar())
+			w.tester.Key(0, ui.KeyEscape)
+			w.click("infinity")
+			w.tester.Frame()
+			if e.editing || e.inserted[0][colAt] != nil {
+				t.Errorf("still editing %v, the cell is %v, want it left to its default", e.editing, e.inserted[0][colAt])
 			}
 		})
 		t.Run("gives JSON the text applied in the value panel", func(t *testing.T) {

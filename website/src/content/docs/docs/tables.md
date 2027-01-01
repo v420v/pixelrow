@@ -84,7 +84,7 @@ These columns get a text field:
 
 - A MySQL `SET` column, which takes several values at once.
 - A MySQL `tinyint(1)` column, which is a number.
-- A MariaDB `JSON` column, which MariaDB stores as text.
+- A MariaDB `JSON` column, which MariaDB stores and reports as text.
 - A text column that holds JSON.
 
 #### Choose from a list
@@ -111,8 +111,9 @@ Choosing a day closes the calendar.
 In the calendar, the arrow keys move by days, and <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by months. <kbd>Enter</kbd> or <kbd>Space</kbd> chooses the day the keys are on.
 Clicking the day the field already has changes nothing. To close the calendar without choosing, press <kbd>Esc</kbd> or click outside it.
 
-In an empty cell, opening the calendar puts today's date in the field.
-To keep today, close the calendar. To take another day, choose it.
+In an empty cell, the calendar opens on today and shows today's date in the field.
+To take today, press <kbd>Enter</kbd>. To take another day, choose it.
+If you close the calendar without choosing, the field is empty again, and a cell that was `NULL` or `DEFAULT` stays as it was.
 
 The button shows when the field is empty, or when its text starts with a date written as `YYYY-MM-DD`.
 A `time` column, and a value such as `infinity` or `0000-00-00`, has no calendar.
@@ -129,7 +130,8 @@ If the text isn't JSON, PixelRow doesn't apply it. The panel stays open and show
 Editing another cell, changing a row or sorting the rows applies the panel's text first.
 While the text isn't JSON, PixelRow does none of these, and **Commit** writes nothing: fix the text, or click **Cancel**.
 
-You can't type in the panel while the rows load.
+Reloading the rows ends an edit in the panel when you haven't typed in it.
+Once you have, **Reload** is disabled until you apply or cancel the text.
 
 ### Follow a foreign key
 

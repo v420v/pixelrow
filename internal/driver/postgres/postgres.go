@@ -911,7 +911,7 @@ func valuesOf(oid uint32, labels []byte) []string {
 		return []string{"t", "f"}
 	}
 	var values []string
-	// Labels that cannot be read leave the column one that takes any value, which is how it was edited before.
+	// A type that is no enum has no labels, which are then NULL.
 	if json.Unmarshal(labels, &values) != nil {
 		return nil
 	}

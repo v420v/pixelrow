@@ -505,8 +505,8 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	if !slices.Equal(r.sort, r.sortWas) {
 		p.sortBy(c, r)
 	}
-	if p.inspector.left {
-		p.inspector.left = false
+	if r.edits != nil && r.edits.back {
+		r.edits.back = false
 		r.table.Focus(c)
 	}
 	// A double click or Enter edits the cell the keys are on. A double click on a number is on no cell.
@@ -667,10 +667,10 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
-	// The rows the value panel edits a cell of are about to be replaced, and a text typed into it would go with them.
-	// None was typed yet, as one holds a read back.
+	// The rows the value panel edits a cell of are about to be replaced. Nothing was typed in it, as a text typed holds a read back.
+	// The keyboard stays where it is, as in the field of the condition that asked for the read.
 	if r := p.result; r != nil && r.edits != nil && r.edits.doc != nil {
-		p.cancelDoc(r)
+		r.endEdit(false)
 	}
 	// The query it shows is of rows about to be replaced.
 	if p.table != nil {

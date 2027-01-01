@@ -28,8 +28,6 @@ type inspector struct {
 	}
 	// formatted says the value shown is JSON laid out to be read, not the text the database gave.
 	formatted bool
-	// left is set as an edit in the panel ends, for the next build of the rows to take the keyboard back.
-	left bool
 }
 
 // inspected returns the cell of the rows shown that the keys are on.
@@ -112,8 +110,6 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 
 func (p *QueryPane) docView(c *ui.Context, r *result, d *docEdit) {
 	t := c.Theme()
-	// Rows being read take the place of those the cell is of, and of the text with them.
-	d.text.ReadOnly = p.running
 	// The key gives each edit an editor of its own, which takes the keyboard as it opens.
 	c.Key(d.text)
 	text := code(c, d.text, p.font).Fill().AutoFocus()
