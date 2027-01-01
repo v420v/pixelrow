@@ -61,7 +61,17 @@ click Run
 see Ran categories.dump on <connection>
 ```
 
-The same `choose` and **Run SQL File…** on blog or notes shows the refusal, which names a PostgreSQL connection, and a **Run** that cannot be clicked.
+The same `choose` and **Run SQL File…** on blog, helpdesk, notes or ledger shows the refusal, which names a PostgreSQL connection, and a dimmed **Run**:
+
+```
+see is an archive of pg_dump and not a SQL file
+click Run
+gone Running
+see is an archive of pg_dump and not a SQL file
+```
+
+`refused click Run` does not pass there: the click on the dimmed button goes through and starts nothing, so prove it by the dialog that stays and a `shot`.
+On a read-only connection **Run SQL File…** is in the menu and disabled: `refused menu Run SQL File…`.
 
 ## Gotchas
 
@@ -71,5 +81,8 @@ The same `choose` and **Run SQL File…** on blog or notes shows the refusal, wh
 - A dump of a table of many rows is megabytes in the evidence. `tags` of `blog` is small.
 - **Run SQL File…** of a SQL file is not mapped yet. `choose <path>` answers its dialog.
 - A restore changes the database it runs on, and shop is what the other journeys read. Restore into a database made for it (`CREATE DATABASE` on the server of shop, and a connection to it in a config file of the run), and drop it after.
-- An archive of all of `public` creates the schema, which a new database already has: without **Keep going after a statement fails** the restore stops there, as `pg_restore` says. An archive of a table, or of the schema `showcase`, restores into a new database as it is.
+- An archive of all of `public` creates the schema, which a new database already has: without **Keep going after a statement fails** the restore stops there, as `pg_restore` says. With it the rest is restored, and the message is still `Running public.dump failed: … schema "public" already exists`, so `see` a table of the tree and not `Ran`. An archive of a table, or of the schema `showcase`, restores into a new database as it is.
+- **Drop each object before creating it** ends with `Ran …` over a whole copy of what the archive holds. Over a database that has only some of `public` it stops at `type "public.order_status" does not exist`, as `pg_restore` makes a view of that type before it drops it.
+- A failure stays at the foot of the sidebar as `Running <file> failed: …`, which `gone Running <file>` never sees go: `click Dismiss` first.
+- `notes` needs `dev/pixelrow/notes.db`, which `docker compose up` writes in the checkout it ran in. A worktree has none until it is copied there.
 - `pg_dump` and `pg_restore` must be at least the version of the server, which is PostgreSQL 17.

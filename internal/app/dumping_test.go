@@ -71,16 +71,16 @@ func shows(tester *ui.Tester, s string) bool {
 func TestDumpFormat(t *testing.T) {
 	const owners = "Owners and privileges"
 
-	t.Run("is offered", func(t *testing.T) {
+	t.Run("the choice of a format", func(t *testing.T) {
 		tests := []struct {
 			name string
 			conn string
 			want bool
 		}{
-			{name: "on a PostgreSQL connection", conn: "pg", want: true},
-			{name: "not on a CockroachDB connection", conn: "roach"},
-			{name: "not on a MySQL connection", conn: "my"},
-			{name: "not on a SQLite connection", conn: "lite"},
+			{name: "offers the custom format on a PostgreSQL connection", conn: "pg", want: true},
+			{name: "offers SQL alone on a CockroachDB connection", conn: "roach"},
+			{name: "offers SQL alone on a MySQL connection", conn: "my"},
+			{name: "offers SQL alone on a SQLite connection", conn: "lite"},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -100,15 +100,15 @@ func TestDumpFormat(t *testing.T) {
 		}
 	})
 
-	t.Run("shows the options", func(t *testing.T) {
+	t.Run("the options of a format", func(t *testing.T) {
 		tests := []struct {
 			name   string
 			custom bool
 			// want is whether the options of a SQL file show: the drops, the owners and gzip.
 			want bool
 		}{
-			{name: "of a SQL file at first, which is the default", want: true},
-			{name: "of neither drops, owners nor gzip for the custom format", custom: true},
+			{name: "shows the drops, the owners and gzip for SQL, which is chosen at first", want: true},
+			{name: "hides the drops, the owners and gzip for the custom format", custom: true},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -139,7 +139,7 @@ func TestDumpFormat(t *testing.T) {
 		}
 	})
 
-	t.Run("gives the dump", func(t *testing.T) {
+	t.Run("what is dumped", func(t *testing.T) {
 		tests := []struct {
 			name string
 			// form is what the user set in the dialog.
@@ -149,19 +149,19 @@ func TestDumpFormat(t *testing.T) {
 			wantDrop   bool
 		}{
 			{
-				name:     "as SQL under a name ending in .sql, with the drops asked for",
+				name:     "suggests a name ending in .sql for SQL, and passes the drops asked for",
 				form:     dumpForm{drop: true},
 				wantName: "pg-public.users.sql",
 				wantDrop: true,
 			},
 			{
-				name:       "as an archive under a name ending in .dump",
+				name:       "suggests a name ending in .dump for an archive",
 				form:       dumpForm{custom: true},
 				wantName:   "pg-public.users.dump",
 				wantCustom: true,
 			},
 			{
-				name:       "as an archive that is neither compressed again nor asked for drops, whatever was checked for SQL before",
+				name:       "neither compresses an archive again nor asks it for drops, whatever was checked for SQL before",
 				form:       dumpForm{custom: true, drop: true, gzip: true},
 				wantName:   "pg-public.users.dump",
 				wantCustom: true,

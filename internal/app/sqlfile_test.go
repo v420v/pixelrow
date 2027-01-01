@@ -39,17 +39,17 @@ func ranWith(a *App) (program *string, options *tools.RunOptions) {
 }
 
 func TestRunningAFile(t *testing.T) {
-	t.Run("asks for the program", func(t *testing.T) {
+	t.Run("the program", func(t *testing.T) {
 		tests := []struct {
 			name string
 			file string
 			data string
 			want string
 		}{
-			{name: "psql for a SQL file", file: "shop.sql", data: "SELECT 1;\n", want: "psql"},
-			{name: "pg_restore for an archive", file: "shop.dump", data: archiveData, want: "pg_restore"},
-			{name: "pg_restore for an archive whose name ends in .sql", file: "shop.sql", data: archiveData, want: "pg_restore"},
-			{name: "psql for a SQL file whose name ends in .dump", file: "shop.dump", data: "SELECT 1;\n", want: "psql"},
+			{name: "asks for psql for a SQL file", file: "shop.sql", data: "SELECT 1;\n", want: "psql"},
+			{name: "asks for pg_restore for an archive", file: "shop.dump", data: archiveData, want: "pg_restore"},
+			{name: "asks for pg_restore for an archive whose name ends in .sql", file: "shop.sql", data: archiveData, want: "pg_restore"},
+			{name: "asks for psql for a SQL file whose name ends in .dump", file: "shop.dump", data: "SELECT 1;\n", want: "psql"},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -72,15 +72,15 @@ func TestRunningAFile(t *testing.T) {
 		}
 	})
 
-	t.Run("offers the options", func(t *testing.T) {
+	t.Run("the options", func(t *testing.T) {
 		tests := []struct {
 			name string
 			data string
 			// want is whether the options of a restore show: the drops and the owners.
 			want bool
 		}{
-			{name: "of a SQL file alone for a SQL file", data: "SELECT 1;\n"},
-			{name: "of drops and of owners too for an archive", data: archiveData, want: true},
+			{name: "offers neither drops nor owners for a SQL file", data: "SELECT 1;\n"},
+			{name: "offers drops and owners too for an archive", data: archiveData, want: true},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -106,18 +106,18 @@ func TestRunningAFile(t *testing.T) {
 		}
 	})
 
-	t.Run("gives the restore of an archive", func(t *testing.T) {
+	t.Run("the restore of an archive", func(t *testing.T) {
 		tests := []struct {
 			name string
 			// form is what the user checked in the dialog.
 			form fileForm
 			want tools.RunOptions
 		}{
-			{name: "nothing that was not asked for"},
-			{name: "the drops asked for", form: fileForm{drop: true}, want: tools.RunOptions{Drop: true}},
-			{name: "the owners and privileges asked for", form: fileForm{owners: true}, want: tools.RunOptions{Owners: true}},
-			{name: "the order to keep going", form: fileForm{keepGoing: true}, want: tools.RunOptions{KeepGoing: true}},
-			{name: "the one transaction asked for", form: fileForm{single: true}, want: tools.RunOptions{SingleTransaction: true}},
+			{name: "asks pg_restore for nothing that was not checked"},
+			{name: "drops each object first when that is checked", form: fileForm{drop: true}, want: tools.RunOptions{Drop: true}},
+			{name: "restores owners and privileges when that is checked", form: fileForm{owners: true}, want: tools.RunOptions{Owners: true}},
+			{name: "keeps going after a failure when that is checked", form: fileForm{keepGoing: true}, want: tools.RunOptions{KeepGoing: true}},
+			{name: "runs in one transaction when that is checked", form: fileForm{single: true}, want: tools.RunOptions{SingleTransaction: true}},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -138,14 +138,14 @@ func TestRunningAFile(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses an archive", func(t *testing.T) {
+	t.Run("an archive on another kind of database", func(t *testing.T) {
 		tests := []struct {
 			name string
 			conn string
 		}{
-			{name: "on a MySQL connection", conn: "my"},
-			{name: "on a SQLite connection", conn: "lite"},
-			{name: "on a CockroachDB connection", conn: "roach"},
+			{name: "is refused on a MySQL connection", conn: "my"},
+			{name: "is refused on a SQLite connection", conn: "lite"},
+			{name: "is refused on a CockroachDB connection", conn: "roach"},
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
@@ -179,18 +179,38 @@ func TestRunningAFile(t *testing.T) {
 		}
 	})
 
-	t.Run("restores no archive on a read-only connection", func(t *testing.T) {
-		a, _ := kindsApp(t)
-		chosen(t, a, "shop.dump", archiveData)
-		program, _ := ranWith(a)
-		a.fileRunner.ask("locked", "")
-		if a.fileRunner.asking || a.fileRunner.form != nil || a.jobs.running != nil || *program != "" {
-			t.Errorf("the dialog shows: %v, and %q ran", a.fileRunner.asking, *program)
-		}
-		// The same archive is taken on the connection beside it, so that the case does not pass for a reason of its own.
-		a.fileRunner.ask("pg", "")
-		if !a.fileRunner.asking || a.fileRunner.form.client.Name != "pg_restore" {
-			t.Fatal("a connection that is not read-only does not restore it either")
-		}
+	t.Run("a read-only connection", func(t *testing.T) {
+		t.Run("opens no dialog for an archive", func(t *testing.T) {
+			a, _ := kindsApp(t)
+			chosen(t, a, "shop.dump", archiveData)
+			program, _ := ranWith(a)
+			a.fileRunner.ask("locked", "")
+			if a.fileRunner.asking || a.fileRunner.form != nil || a.jobs.running != nil || *program != "" {
+				t.Errorf("the dialog shows: %v, and %q ran", a.fileRunner.asking, *program)
+			}
+			// The same archive is taken on the connection beside it, so that the case does not pass for a reason of its own.
+			a.fileRunner.ask("pg", "")
+			if !a.fileRunner.asking || a.fileRunner.form.client.Name != "pg_restore" {
+				t.Fatal("a connection that is not read-only does not restore it either")
+			}
+		})
+
+		t.Run("restores nothing when the connection became read-only while the dialog showed", func(t *testing.T) {
+			a, settle := kindsApp(t)
+			chosen(t, a, "shop.dump", archiveData)
+			program, _ := ranWith(a)
+			a.fileRunner.ask("pg", "")
+			a.fileRunner.form.program = a.connections.path
+			a.connections.mu.Lock()
+			conf := a.connections.confs["pg"]
+			conf.ReadOnly = true
+			a.connections.confs["pg"] = conf
+			a.connections.mu.Unlock()
+			a.fileRunner.start()
+			settle()
+			if a.fileRunner.asking || *program != "" {
+				t.Errorf("the dialog shows: %v, and %q ran", a.fileRunner.asking, *program)
+			}
+		})
 	})
 }

@@ -142,6 +142,11 @@ func (r *fileRunner) start() {
 	if f.refused {
 		return
 	}
+	// The program knows nothing of a connection that became read-only, or went, while the dialog showed.
+	if conf, ok := r.connections.conf(f.conf.Name); !ok || conf.ReadOnly {
+		r.asking = false
+		return
+	}
 	f.program = strings.TrimSpace(f.program)
 	if _, err := tools.Find(f.client.Name, f.program); err != nil || f.program == "" {
 		f.err = locales.ToolEnterPathOf(f.client.Name)

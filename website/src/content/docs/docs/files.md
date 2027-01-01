@@ -3,7 +3,7 @@ title: Exports, dumps, and SQL files
 description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a schema or a table, and run a SQL file or restore a pg_dump archive.
 ---
 
-Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files.
+Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files or `pg_dump` archives.
 Only one dump, SQL file, or export runs at a time. While it runs, it is shown at the bottom of the sidebar with a button to cancel it.
 
 ## Export rows
@@ -60,7 +60,7 @@ The save dialog suggests a name that ends in `.dump` for an archive.
 The dialog hides three options for the custom format:
 
 - **Compress with gzip**, because `pg_dump` compresses an archive itself.
-- **Drop each object before creating it** and **Owners and privileges**, because `pg_dump` ignores them when it writes an archive. The archive holds the owners and privileges, and you choose both options when you [restore it](#restore-a-pg_dump-archive).
+- **Drop each object before creating it** and **Owners and privileges**, because you choose them when you [restore the archive](#restore-a-pg_dump-archive). The archive always holds the owners and privileges.
 
 CockroachDB has no custom format in PixelRow. PixelRow can't write the directory and tar formats of `pg_dump`.
 
@@ -87,7 +87,7 @@ SQL files cannot be run on a [read-only connection](../read-only/).
 
 To restore an archive that `pg_dump` wrote in the custom format, choose it with **Run SQL File…** on a PostgreSQL connection.
 PixelRow recognizes an archive by its first five bytes, `PGDMP`, not by its name, and runs `pg_restore` instead of `psql`.
-An archive whose name ends in `.gz` is decompressed first.
+PixelRow first decompresses an archive whose name ends in `.gz`.
 
 `pg_restore` restores the archive into the connection's database. It doesn't create a database.
 
@@ -108,7 +108,7 @@ These limits apply:
 - `pg_restore` reads the archive as a stream, so it restores with one job, not several in parallel.
 - You can't choose which objects of an archive to restore.
 - PixelRow can't restore the directory and tar formats of `pg_dump`.
-- Nothing is restored on a [read-only connection](../read-only/).
+- You can't restore an archive on a [read-only connection](../read-only/).
 
 ## Required tools
 

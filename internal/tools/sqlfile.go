@@ -23,7 +23,6 @@ type RunOptions struct {
 	// SingleTransaction undoes everything the file did when it fails or is canceled. Only some clients offer it.
 	SingleTransaction bool
 	// Drop and Owners are asked of the restore of an archive alone.
-	// Drop drops each object of the archive before creating it, and Owners restores who owns each object and who may use it.
 	Drop   bool
 	Owners bool
 }
