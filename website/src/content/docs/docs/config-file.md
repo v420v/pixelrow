@@ -79,7 +79,8 @@ The sidebar lists the connections in file order, those that name a `group` after
 | `host` | string | The database server |
 | `port` | number | Defaults to the standard port for the kind: 5432, 3306, 4000, 26257, or 6379 |
 | `user` | string | The user to connect as |
-| `password` | string | That user's password |
+| `password` | string | That user's password. Without one, the connection reads a [password file](../connections/#password-files) |
+| `password_file` | string | The file to read the password from when `password` isn't set. Defaults to `~/.pgpass` or `~/.my.cnf`, by kind |
 | `database` | string | The database to connect to. For Redis, a database number, such as `"0"` |
 | `path` | string | The SQLite database file, used instead of `host` |
 | `ssh` | string or table | The SSH server to tunnel through: see [SSH tunnels](../ssh-tunnels/) |
@@ -91,7 +92,7 @@ The sidebar lists the connections in file order, those that name a `group` after
 
 A connection has either a `host` or a `path`, never both.
 
-A `path` that starts with `~/` is relative to your home folder. Any other relative path is relative to the folder that contains the config file.
+A `path` or a `password_file` that starts with `~/` is relative to your home folder. Any other relative path is relative to the folder that contains the config file.
 
 ## `[connections.<name>.ssh]`
 

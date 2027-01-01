@@ -7,6 +7,8 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - Spaces: the dots at the bottom of the sidebar, **Connections**, **Shop**, **Content**.
 - Groups: a row with a folder and the group's name, after the connections of the space that name no group, with its own connections under it. The space **Connections** has the group **Distributed SQL**, of `rides` and `ledger`, after `notes`.
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
+- The form has the field **Password file** under **Password**, for the kinds that read one: PostgreSQL, CockroachDB, MySQL, MariaDB and TiDB.
+- A connection without a password takes it from `~/.pgpass` or `~/.my.cnf` of the run's home folder, or from the file its `password_file` names.
 - The menu of a connection: **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…**.
 - Spaces by key: **Cmd+Option+→** and **Cmd+Option+←** move one space, and stop at the first and the last. They work with the sidebar hidden.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**. **Cmd+Shift+R** does what **Reload** does.
@@ -116,6 +118,28 @@ menu Refresh Materialized View
 - On `warehouse` the item is there and disabled: `refused menu Refresh Materialized View`, then `closemenu`.
 - For a refresh that fails, make the query of a view fail on the rows it reads now, such as a division by a column that a later `UPDATE` sets to 0.
 - `rightclick orders`, then `items`, shows that a table has no such item.
+
+### Password files
+
+A connection of the dev config has its password in that file, so a password file is driven with a config file of the script's own, which leaves the password out. Write it and the password file beside the script:
+
+```
+# pgpass:   127.0.0.1:55432:shop:postgres:postgres
+# config:   the connection shop of dev/pixelrow/config.toml, without its password
+home .pgpass build/evidence/<name>/pgpass
+config build/evidence/<name>/config.toml
+click Reload
+click shop
+see shop: Connected
+```
+
+- `home <name> <path>` puts the file in the home folder of the run with permissions `0600`. The app reads it when the connection opens, so the step comes before the click on the connection, not before the launch.
+- For a file the connection names, write `password_file = "~/named"` in the config file and `home named <path>`.
+- The proof that the file gave the password is `see <name>: Connected` on a connection whose config has none, and for a wrong password the error under the connection, which ends with the path of the file.
+- A dump and **Run SQL File…** on that connection prove that the programs got the same password: see `dumps.md` and `files.md` for how they are driven.
+- The servers of `rides` and `ledger` ask nobody for a password, so they prove nothing of a password file.
+- A run cannot make a file that others can read: `home` always writes `0600`. That rule is stated by the tests of `internal/driver`.
+- `blog` (MySQL) and `helpdesk` (MariaDB) take `home .my.cnf <path>`, with `[client]` and `password=…` in the file.
 
 ## Gotchas
 
