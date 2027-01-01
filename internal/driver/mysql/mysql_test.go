@@ -198,6 +198,7 @@ func TestColumnKinds(t *testing.T) {
 		{name: "BIT is binary", typ: "BIT", want: driver.KindBinary},
 		{name: "GEOMETRY is binary", typ: "GEOMETRY", want: driver.KindBinary},
 		{name: "JSON is a document", typ: "JSON", want: driver.KindJSON},
+		{name: "a JSON column of MariaDB, which the server names TEXT as it keeps it as one, is text", typ: "TEXT"},
 		{name: "VARCHAR is text", typ: "VARCHAR"},
 		{name: "CHAR is text", typ: "CHAR"},
 		{name: "TEXT is text", typ: "TEXT"},
@@ -209,6 +210,64 @@ func TestColumnKinds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := kindOf(tt.typ); got != tt.want {
 				t.Errorf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestColumnValues(t *testing.T) {
+	tests := []struct {
+		name string
+		// typ is the type of the column as the server writes it.
+		typ string
+		// want is nil for a column that takes any value.
+		want []string
+	}{
+		{name: "an enum takes its values in the order of its type", typ: `enum('small','medium','large')`, want: []string{"small", "medium", "large"}},
+		{name: "an enum of one value takes that value", typ: `enum('only')`, want: []string{"only"}},
+		{name: "a value keeps its comma", typ: `enum('a,b','c')`, want: []string{"a,b", "c"}},
+		{name: "a value keeps the quote the server writes twice", typ: `enum('it''s','q''')`, want: []string{"it's", "q'"}},
+		{name: "a value keeps the backslash MySQL writes twice", typ: `enum('back\\slash','c')`, want: []string{`back\slash`, "c"}},
+		{name: "a value keeps the backslash TiDB writes once", typ: `enum('back\slash','c')`, want: []string{`back\slash`, "c"}},
+		{name: "a value keeps the line feed the server writes as \\n", typ: `enum('a\nb','c')`, want: []string{"a\nb", "c"}},
+		{name: "a value keeps the carriage return and the zero byte the server writes as \\r and \\0", typ: `enum('a\rb','c\0d')`, want: []string{"a\rb", "c\x00d"}},
+		{name: "a value keeps a backslash before the letter n, which the server writes as two and the letter", typ: `enum('a\\nb')`, want: []string{`a\nb`}},
+		{name: "a value keeps a parenthesis and a space", typ: `enum('a) b','(c')`, want: []string{"a) b", "(c"}},
+		{name: "an enum takes its empty value", typ: `enum('','x')`, want: []string{"", "x"}},
+		{name: "a value keeps what is not ASCII", typ: `enum('日本','🐬')`, want: []string{"日本", "🐬"}},
+		{name: "a set takes any value, as one of its values is several of its members", typ: `set('read','write')`},
+		{name: "tinyint(1) takes any value, as the server reads it as a number", typ: `tinyint(1)`},
+		{name: "a text takes any value", typ: `varchar(40)`},
+		{name: "a type cut short takes any value", typ: `enum('a','b`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := enumValues(tt.typ); !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTimesOfDay(t *testing.T) {
+	tests := []struct {
+		name string
+		// typ is the type of the column as the server writes it.
+		typ  string
+		want bool
+	}{
+		{name: "time holds no date", typ: "time", want: true},
+		{name: "time with a precision holds no date", typ: "time(3)", want: true},
+		{name: "date holds a date", typ: "date"},
+		{name: "datetime holds a date", typ: "datetime(6)"},
+		{name: "timestamp holds a date", typ: "timestamp"},
+		{name: "year is no time of day", typ: "year"},
+		{name: "text is no time", typ: "varchar(40)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := timeOnly(tt.typ); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
 	}

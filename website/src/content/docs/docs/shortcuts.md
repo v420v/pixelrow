@@ -30,11 +30,12 @@ When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts
 | Keys | What it does |
 | --- | --- |
 | <kbd>⌘</kbd><kbd>Enter</kbd> | Reloads the rows from the beginning |
+| <kbd>⌘</kbd><kbd>Enter</kbd>, while the value panel edits a JSON cell | Applies the panel's text to the cell |
 | <kbd>Enter</kbd>, in the filter field | Applies the filter |
 | <kbd>Shift</kbd><kbd>Enter</kbd>, in the filter field | Starts a new line |
 | <kbd>Enter</kbd>, on a cell | Edits the cell |
-| <kbd>Enter</kbd>, while editing | Confirms the new value |
-| <kbd>Esc</kbd>, while editing | Cancels the edit |
+| <kbd>Enter</kbd>, while editing | Confirms the new value. In the value panel, it starts a new line |
+| <kbd>Esc</kbd>, while editing | Cancels the edit. With a calendar open, it closes the calendar first |
 | <kbd>⌘</kbd><kbd>S</kbd> | Commits the changes to the table |
 
 ## In any result

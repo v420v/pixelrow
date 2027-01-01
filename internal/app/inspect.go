@@ -57,6 +57,11 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 	t := c.Theme()
 	in := &p.inspector
 	at, ok := r.inspected()
+	// The panel stays on the cell it edits, wherever the keys go in the rows meanwhile.
+	var doc *docEdit
+	if r.edits != nil && r.edits.doc != nil {
+		doc, at, ok = r.edits.doc, r.edits.at, true
+	}
 	ui.Column(c).Fill().Background(t.Surface).Children(func() {
 		if !ok {
 			ui.Column(c).Fill().Center().Padding(t.Space(4)).Children(func() {
@@ -80,9 +85,13 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 			ui.Text(c, col.Type).FontSize(tinyText).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0)
 			ui.Spacer(c)
 			iconButton(c, iconCopy, locales.ValueCopy()).Disabled(v.Null).OnClick(func() { c.WriteClipboard(v.Text) })
-			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() { in.open = false })
+			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() { p.closeValue(r) })
 		})
 		hairline(c)
+		if doc != nil {
+			p.docView(c, r, doc)
+			return
+		}
 		if v.Null {
 			ui.Column(c).Fill().Padding(t.Space(3)).Children(func() {
 				ui.Text(c, "NULL").Italic().TextColor(t.TextMuted).Font(monospace).FontSize(smallText)
@@ -95,6 +104,28 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 		hairline(c)
 		ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(0.5), t.Space(3)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, size(v, in.formatted)).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
+		})
+	})
+}
+
+func (p *QueryPane) docView(c *ui.Context, r *result, d *docEdit) {
+	t := c.Theme()
+	// The key gives each edit an editor of its own, which takes the keyboard as it opens.
+	c.Key(d.text)
+	text := code(c, d.text, p.font).Fill().AutoFocus()
+	if d.focus {
+		d.focus = false
+		text.Focus()
+	}
+	hairline(c)
+	// The message has lines of its own, and the buttons go one under the other in a panel too narrow for both, so that neither is cut.
+	ui.Column(c).FillWidth().Shrink(0).Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(3)).Gap(t.Space(1)).Children(func() {
+		if d.err != "" {
+			ui.Text(c, d.err).FontSize(smallText).TextColor(t.Danger).Selectable().FillWidth().MaxLines(2).Tooltip(d.err)
+		}
+		ui.Row(c).FillWidth().Gap(t.Space(2)).Justify(ui.End).Wrap().Children(func() {
+			ui.Button(c, locales.CommonCancel()).Height(24).Shrink(0).OnClick(func() { p.cancelDoc(r) })
+			ui.PrimaryButton(c, locales.ValueApply()).Height(24).Shrink(0).Tooltip(locales.ValueApplyTip()).OnClick(func() { p.applyDoc(r) })
 		})
 	})
 }

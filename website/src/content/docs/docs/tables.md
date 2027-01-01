@@ -45,7 +45,7 @@ While there are uncommitted edits, only the loaded rows are sorted, so that no e
 ### Edit
 
 Double-click a cell, or press <kbd>Enter</kbd> on it, to edit it. <kbd>Enter</kbd> confirms the new value and <kbd>Esc</kbd> cancels.
-Right-click a cell for **Set NULL**, **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
+Right-click a cell for **Edit**, **Set NULL**, **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
 Right-click a row's number for **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
 
 Nothing is written until you commit. The bar below the rows shows the number of pending changes:
@@ -66,6 +66,72 @@ Some data cannot be edited:
 - Binary columns.
 - Columns the database computes, such as a generated column.
 - Any table on a [read-only connection](../read-only/).
+
+### Editors
+
+The editor depends on the column:
+
+| Column | Editor |
+| --- | --- |
+| A boolean or an enum | A list of the column's values |
+| A date or a timestamp | A text field, with a calendar for the date |
+| JSON | The value panel |
+| Anything else | A text field |
+
+A new row's cells get the same editors.
+
+These columns get a text field:
+
+- A MySQL `SET` column, which takes several values at once.
+- A MySQL `tinyint(1)` column, which is a number.
+- A MariaDB `JSON` column, which MariaDB stores and reports as text.
+- A text column that holds JSON.
+
+#### Choose from a list
+
+A boolean cell lists its two values, and an enum cell lists the labels of its type, in the type's order.
+The list opens on the cell's current value.
+
+1. Press the arrow keys to move, or type the first letters of a value.
+2. Press <kbd>Enter</kbd>, or click a value, to take it.
+
+<kbd>Esc</kbd> closes the list and leaves the cell as it was.
+
+The list shows the values as the database writes them: `t` and `f` in PostgreSQL and CockroachDB, and `1` and `0` in a SQLite column declared as a boolean.
+A SQLite column can hold a value that isn't in its list. The cell shows that value until you choose another.
+
+#### Choose a date
+
+A date or timestamp cell is a text field, so you can type any value the database accepts, such as `infinity` or a time zone.
+
+To change the day alone, click **Choose a Date** at the end of the field and choose a day in the calendar.
+PixelRow replaces the date at the start of the text and keeps the rest: `2026-03-04 05:06:07+09` becomes `2026-03-17 05:06:07+09`.
+Choosing a day closes the calendar.
+
+In the calendar, the arrow keys move by days, and <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by months. <kbd>Enter</kbd> or <kbd>Space</kbd> chooses the day the keys are on.
+Clicking the day the field already has changes nothing. To close the calendar without choosing, press <kbd>Esc</kbd> or click outside it.
+
+In an empty cell, the calendar opens on today and shows today's date in the field.
+To take today, press <kbd>Enter</kbd>. To take another day, choose it.
+If you close the calendar without choosing, the field is empty again, and a cell that was `NULL` or `DEFAULT` stays as it was.
+
+The button shows when the field is empty, or when its text starts with a date written as `YYYY-MM-DD`.
+A `time` column, and a value such as `infinity` or `0000-00-00`, has no calendar.
+
+#### Edit JSON
+
+Editing a JSON cell opens the [value panel](../queries/#read-a-whole-value) with the value formatted across multiple lines.
+
+- **Apply**, or <kbd>⌘</kbd><kbd>Enter</kbd>, makes the text the cell's pending value, as you typed it.
+- **Cancel**, or <kbd>Esc</kbd>, leaves the cell as it was. So does closing the panel.
+
+If the text isn't JSON, PixelRow doesn't apply it. The panel stays open and shows the line and column where the text stops being JSON.
+
+Editing another cell, changing a row or sorting the rows applies the panel's text first.
+While the text isn't JSON, PixelRow does none of these, and **Commit** writes nothing: fix the text, or click **Cancel**.
+
+Reloading the rows ends an edit in the panel when you haven't typed in it.
+Once you have, **Reload** is disabled until you apply or cancel the text.
 
 ### Follow a foreign key
 
