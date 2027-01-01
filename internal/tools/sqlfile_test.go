@@ -240,12 +240,12 @@ func TestRunningAFile(t *testing.T) {
 		}{
 			{
 				name: "connects to the port of tidb when none is named, and lets the file give the values of AUTO_RANDOM keys",
-				want: []string{"--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", explicit, "rides"},
+				want: []string{"--no-defaults", "--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", explicit, "rides"},
 			},
 			{
 				name: "connects to the port named",
 				port: 4001,
-				want: []string{"--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", explicit, "rides"},
+				want: []string{"--no-defaults", "--host=db", "--user=root", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", explicit, "rides"},
 			},
 		}
 		for _, tt := range tests {
@@ -270,27 +270,27 @@ func TestRunningAFile(t *testing.T) {
 		}{
 			{
 				name: "names the database of the connection",
-				want: []string{"--host=db", "--user=me", "--default-character-set=utf8mb4", "blog"},
+				want: []string{"--no-defaults", "--host=db", "--user=me", "--default-character-set=utf8mb4", "blog"},
 			},
 			{
 				name:       "names no database when the connection has none, for a file that chooses one",
 				noDatabase: true,
-				want:       []string{"--host=db", "--user=me", "--default-character-set=utf8mb4"},
+				want:       []string{"--no-defaults", "--host=db", "--user=me", "--default-character-set=utf8mb4"},
 			},
 			{
 				name: "asks for TCP with a port, which only counts over TCP",
 				port: 3307,
-				want: []string{"--host=db", "--user=me", "--default-character-set=utf8mb4", "--port=3307", "--protocol=TCP", "blog"},
+				want: []string{"--no-defaults", "--host=db", "--user=me", "--default-character-set=utf8mb4", "--port=3307", "--protocol=TCP", "blog"},
 			},
 			{
 				name:      "carries on after errors when asked to",
 				keepGoing: true,
-				want:      []string{"--host=db", "--user=me", "--default-character-set=utf8mb4", "--force", "blog"},
+				want:      []string{"--no-defaults", "--host=db", "--user=me", "--default-character-set=utf8mb4", "--force", "blog"},
 			},
 			{
 				name:    "encrypts as the connection asks",
 				options: map[string]string{"tls": "skip-verify"},
-				want:    []string{"--host=db", "--user=me", "--default-character-set=utf8mb4", "--ssl-mode=REQUIRED", "blog"},
+				want:    []string{"--no-defaults", "--host=db", "--user=me", "--default-character-set=utf8mb4", "--ssl-mode=REQUIRED", "blog"},
 			},
 		}
 		for _, tt := range tests {

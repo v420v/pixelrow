@@ -87,6 +87,10 @@ func pgConnect(t Target) (arg string, env []string) {
 	return "--dbname=" + strings.TrimSpace(b.String()), env
 }
 
+// noDefaults keeps mysql, mysqldump, mariadb and mariadb-dump from reading an option file, and is only taken as their first argument.
+// A password of ~/.my.cnf would otherwise outrank the one the app hands them, and a key they do not know there stops them.
+const noDefaults = "--no-defaults"
+
 // mariadbTLS is mysqlTLS for mariadb and mariadb-dump, which have no --ssl-mode and check the certificate unless told not to.
 func mariadbTLS(t Target) []string {
 	var args []string

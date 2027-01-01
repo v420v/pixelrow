@@ -75,7 +75,7 @@ func tidbTarget(t Target) Target {
 
 // own are the options only one of the programs has, or only one of the databases needs.
 func mysqlClientArgs(o RunOptions, own []string) (args, env []string) {
-	args = []string{"--host=" + o.Host, "--user=" + o.User, "--default-character-set=utf8mb4"}
+	args = []string{noDefaults, "--host=" + o.Host, "--user=" + o.User, "--default-character-set=utf8mb4"}
 	if o.Port != 0 {
 		args = append(args, fmt.Sprintf("--port=%d", o.Port), "--protocol=TCP")
 	}

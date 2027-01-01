@@ -128,7 +128,7 @@ func tidbExplain(msg string) string {
 
 // mysqlDumpArgs is what mysqldump and mariadb-dump share. read is how the tables are kept to one state while they are read, and own the options only one of the programs has.
 func mysqlDumpArgs(o DumpOptions, read, own []string) (args, env []string) {
-	args = append([]string{"--host=" + o.Host, "--user=" + o.User}, read...)
+	args = append([]string{noDefaults, "--host=" + o.Host, "--user=" + o.User}, read...)
 	args = append(args, "--default-character-set=utf8mb4")
 	if o.Port != 0 {
 		// A port only counts over TCP, and "localhost" alone means the socket file.

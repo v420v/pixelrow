@@ -10,7 +10,7 @@ import (
 
 func TestDumping(t *testing.T) {
 	t.Run("with mysqldump", func(t *testing.T) {
-		start := []string{"--host=db", "--user=me", "--single-transaction", "--default-character-set=utf8mb4"}
+		start := []string{"--no-defaults", "--host=db", "--user=me", "--single-transaction", "--default-character-set=utf8mb4"}
 		tests := []struct {
 			name string
 			port int
@@ -126,27 +126,27 @@ func TestDumping(t *testing.T) {
 			{
 				name:   "reads every table as of the moment it starts, in no transaction, which TiDB would end",
 				extras: map[string]bool{"snapshot": true},
-				want:   []string{"--host=db", "--user=root", "--skip-lock-tables", snapshot, "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+				want:   []string{"--no-defaults", "--host=db", "--user=root", "--skip-lock-tables", snapshot, "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
 			},
 			{
 				name: "reads the tables as they are when asked for no snapshot",
-				want: []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+				want: []string{"--no-defaults", "--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
 			},
 			{
 				name: "connects to the port named",
 				port: 4001,
-				want: []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
+				want: []string{"--no-defaults", "--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4001", "--protocol=TCP", "--skip-add-drop-table", "--skip-triggers", "rides"},
 			},
 			{
 				name:    "encrypts as the connection asks",
 				options: map[string]string{"tls": "true"},
-				want:    []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--ssl-mode=VERIFY_IDENTITY", "--skip-add-drop-table", "--skip-triggers", "rides"},
+				want:    []string{"--no-defaults", "--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--ssl-mode=VERIFY_IDENTITY", "--skip-add-drop-table", "--skip-triggers", "rides"},
 			},
 			{
 				name:   "drops each table first and dumps the tables named when asked to",
 				drop:   true,
 				tables: []string{"trips"},
-				want:   []string{"--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-triggers", "rides", "trips"},
+				want:   []string{"--no-defaults", "--host=db", "--user=root", "--skip-lock-tables", "--default-character-set=utf8mb4", "--port=4000", "--protocol=TCP", "--skip-triggers", "rides", "trips"},
 			},
 		}
 		for _, tt := range tests {

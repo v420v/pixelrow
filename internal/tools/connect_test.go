@@ -331,3 +331,30 @@ func TestFindingAProgram(t *testing.T) {
 		})
 	}
 }
+
+func TestOptionFiles(t *testing.T) {
+	target := Target{Host: "db", User: "me", Password: "pw", Database: "blog"}
+	cases := []struct {
+		name string
+		args func() ([]string, []string)
+	}{
+		{name: "mysqldump reads no option file", args: func() ([]string, []string) { return mysqldump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mariadb-dump reads no option file", args: func() ([]string, []string) { return mariadbDump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mysqldump reads no option file for TiDB", args: func() ([]string, []string) { return tidbDump(DumpOptions{Target: target, Schema: "blog"}) }},
+		{name: "mysql reads no option file", args: func() ([]string, []string) { return mysqlClient(RunOptions{Target: target}) }},
+		{name: "mariadb reads no option file", args: func() ([]string, []string) { return mariadbClient(RunOptions{Target: target}) }},
+		{name: "mysql reads no option file for TiDB", args: func() ([]string, []string) { return tidbClient(RunOptions{Target: target}) }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			args, env := c.args()
+			// The programs take --no-defaults only as their first argument.
+			if len(args) == 0 || args[0] != "--no-defaults" {
+				t.Errorf("got %v, want --no-defaults first", args)
+			}
+			if !slices.Equal(env, []string{"MYSQL_PWD=pw"}) {
+				t.Errorf("got the environment %v, want the connection's password in MYSQL_PWD", env)
+			}
+		})
+	}
+}
