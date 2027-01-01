@@ -214,6 +214,37 @@ func TestColumnKinds(t *testing.T) {
 	}
 }
 
+func TestColumnValues(t *testing.T) {
+	tests := []struct {
+		name string
+		// typ is the type of the column as the server writes it.
+		typ string
+		// want is nil for a column that takes any value.
+		want []string
+	}{
+		{name: "an enum takes its values in the order of its type", typ: `enum('small','medium','large')`, want: []string{"small", "medium", "large"}},
+		{name: "an enum of one value takes that value", typ: `enum('only')`, want: []string{"only"}},
+		{name: "a value keeps its comma", typ: `enum('a,b','c')`, want: []string{"a,b", "c"}},
+		{name: "a value keeps the quote the server writes twice", typ: `enum('it''s','q''')`, want: []string{"it's", "q'"}},
+		{name: "a value keeps the backslash MySQL writes twice", typ: `enum('back\\slash','c')`, want: []string{`back\slash`, "c"}},
+		{name: "a value keeps the backslash TiDB writes once", typ: `enum('back\slash','c')`, want: []string{`back\slash`, "c"}},
+		{name: "a value keeps a parenthesis and a space", typ: `enum('a) b','(c')`, want: []string{"a) b", "(c"}},
+		{name: "an enum takes its empty value", typ: `enum('','x')`, want: []string{"", "x"}},
+		{name: "a value keeps what is not ASCII", typ: `enum('日本','🐬')`, want: []string{"日本", "🐬"}},
+		{name: "a set takes any value, as one of its values is several of its members", typ: `set('read','write')`},
+		{name: "tinyint(1) takes any value, as the server reads it as a number", typ: `tinyint(1)`},
+		{name: "a text takes any value", typ: `varchar(40)`},
+		{name: "a type cut short takes any value", typ: `enum('a','b`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := enumValues(tt.typ); !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()

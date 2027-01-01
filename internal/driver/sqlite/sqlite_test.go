@@ -500,6 +500,52 @@ func TestGeneratedColumns(t *testing.T) {
 	}
 }
 
+func TestColumnValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Driver{}.Open(t.Context(), driver.Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const table = `CREATE TABLE notes (id INTEGER PRIMARY KEY, pinned BOOLEAN NOT NULL DEFAULT 0, done bool, flags TINYINT(1), title TEXT, kind TEXT CHECK (kind IN ('a', 'b')), anything)`
+	if _, err := c.Exec(t.Context(), table); err != nil {
+		t.Fatal(err)
+	}
+	info, err := c.Describe(t.Context(), "main", "notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string][]string{}
+	for _, col := range info.Columns {
+		values[col.Name] = col.Values
+	}
+
+	tests := []struct {
+		name   string
+		column string
+		// want is nil for a column that takes any value.
+		want []string
+	}{
+		{name: "a column declared BOOLEAN takes 1 and 0, as SQLite keeps true and false", column: "pinned", want: []string{"1", "0"}},
+		{name: "a column declared bool in small letters takes 1 and 0", column: "done", want: []string{"1", "0"}},
+		{name: "a column declared TINYINT(1) takes any value", column: "flags"},
+		{name: "a text takes any value", column: "title"},
+		{name: "a text with a CHECK takes any value, as the database alone reads the check", column: "kind"},
+		{name: "a column with no type takes any value", column: "anything"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := values[tt.column]
+			if !ok || !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("got %q, listed %v, want %q", got, ok, tt.want)
+			}
+		})
+	}
+}
+
 func TestBinaryValues(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "notes.db")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {

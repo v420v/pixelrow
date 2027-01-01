@@ -228,6 +228,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			Default:    driver.Value{Text: s.ColumnText(3), Null: s.ColumnType(3) == sqlite3.NULL},
 			PrimaryKey: s.ColumnInt(4) > 0,
 			Generated:  s.ColumnInt(5) > 1,
+			Values:     valuesOf(s.ColumnText(1)),
 		})
 	})
 	if err != nil {
@@ -582,6 +583,15 @@ func kindOf(decl string) driver.ColumnKind {
 		return driver.KindBinary
 	}
 	return driver.KindText
+}
+
+// valuesOf returns the values of a column declared as decl: the two numbers SQLite keeps a boolean as, and nil for any other.
+// The column holds whatever it is given all the same, as every column of SQLite does.
+func valuesOf(decl string) []string {
+	if kindOf(decl) == driver.KindBool {
+		return []string{"1", "0"}
+	}
+	return nil
 }
 
 func kindOfValue(t sqlite3.Datatype) driver.ColumnKind {

@@ -500,6 +500,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 		if c.maria && def.String == "NULL" {
 			col.Default = driver.Value{Null: true}
 		}
+		col.Values = enumValues(col.Type)
 		info.Columns = append(info.Columns, col)
 	}
 	if err := closeRows(ctx, rows); err != nil {
@@ -895,6 +896,42 @@ func wrapErr(ctx context.Context, err error) error {
 		return &driver.Error{Code: strconv.Itoa(int(me.Number)), Message: me.Message}
 	}
 	return err
+}
+
+// enumValues returns the values of a type the server writes as enum('a','b'), in its order, and nil for any other type.
+// A set is left out, as a value of one is several of its members at once.
+func enumValues(typ string) []string {
+	list, ok := strings.CutPrefix(typ, "enum(")
+	if !ok || !strings.HasSuffix(list, ")") {
+		return nil
+	}
+	list = strings.TrimSuffix(list, ")")
+	var values []string
+	for list != "" {
+		if list[0] != '\'' {
+			return nil
+		}
+		// A quote inside a value is written twice, and so is a backslash by MySQL and MariaDB.
+		// TiDB writes a backslash once, so two in a row of a value of its own are read as one.
+		var value strings.Builder
+		i := 1
+		for ; i < len(list); i++ {
+			twice := i+1 < len(list) && list[i+1] == list[i]
+			if list[i] == '\'' && !twice {
+				break
+			}
+			value.WriteByte(list[i])
+			if twice && (list[i] == '\'' || list[i] == '\\') {
+				i++
+			}
+		}
+		if i == len(list) {
+			return nil
+		}
+		values = append(values, value.String())
+		list = strings.TrimPrefix(list[i+1:], ",")
+	}
+	return values
 }
 
 // kindOf classifies a type name as the driver reports it, such as "UNSIGNED BIGINT" or "VARCHAR".

@@ -53,12 +53,23 @@ type edits struct {
 	// inserted are the new rows, the newest first, shown above the rows read. A nil value is left to its default.
 	inserted [][]*driver.Value
 
-	// editing is set while the cell at, of the rows shown, is a text input of draft.
+	// values holds for each column the values it takes, or nil for one that takes any, and kinds what each column holds.
+	// They choose the editor of a cell: a list of the values, the value panel for JSON, and a text input for the rest.
+	values [][]string
+	kinds  []driver.ColumnKind
+	// timeAlone marks the columns of a time of day, which take no date: an empty cell of one gets no calendar.
+	timeAlone []bool
+
+	// editing is set while the cell at, of the rows shown, is edited from draft.
 	editing bool
 	at      cell
 	draft   string
-	// focused is set once that input had the focus, so that losing it ends the edit.
-	focused bool
+	// focused is set once the text input had the focus, so that losing it ends the edit.
+	focused  bool
+	list     listEdit
+	calendar calendarEdit
+	// doc is the text of the value panel while it edits the cell, and nil for a cell edited in the grid.
+	doc *docEdit
 
 	// err is why the last commit failed.
 	err error
@@ -80,6 +91,11 @@ func newEdits(t *tableRef, info *driver.TableInfo, cols []driver.Column) *edits 
 			return nil
 		}
 		e.columns = append(e.columns, col.Name)
+		e.values = append(e.values, col.Values)
+		e.kinds = append(e.kinds, cols[i].Kind)
+		// Every database the app reads names such a type time, with or without a precision or a zone after it.
+		typ := strings.ToLower(col.Type)
+		e.timeAlone = append(e.timeAlone, strings.HasPrefix(typ, "time") && !strings.HasPrefix(typ, "timestamp"))
 		// binary values show as hex, which MySQL would store as text. Parse them per driver to edit them.
 		// A generated column takes no value at all.
 		e.locked[i] = cols[i].Kind == driver.KindBinary || col.Generated
@@ -103,7 +119,7 @@ func (e *edits) count() int {
 func (e *edits) reset() {
 	clear(e.cells)
 	clear(e.deleted)
-	e.inserted, e.editing, e.err = nil, false, nil
+	e.inserted, e.editing, e.doc, e.err = nil, false, nil, nil
 }
 
 // statement is one change to the table, with the values of its placeholders.
@@ -212,31 +228,40 @@ func (r *result) beginEdit(at cell) {
 		return
 	}
 	r.endEdit(true)
-	e.editing, e.at, e.focused, e.draft = true, at, false, ""
-	if at.row < len(e.inserted) {
-		if v := e.inserted[at.row][at.col]; v != nil {
-			e.draft = v.Text
-		}
-		return
+	// A new cell left to its default starts empty, as NULL does.
+	draft := r.valueAt(at).Text
+	e.editing, e.at, e.focused, e.draft = true, at, false, draft
+	e.list, e.calendar, e.doc = listEdit{}, calendarEdit{}, nil
+	switch e.editor(at.col) {
+	case editList:
+		e.list = listEdit{open: true, from: draft}
+	case editDoc:
+		e.doc = newDocEdit(r.valueAt(at))
 	}
-	at.row -= len(e.inserted)
-	v, ok := e.cells[at]
-	if !ok {
-		v = r.rows[at.row][at.col]
-	}
-	e.draft = v.Text
 }
 
-// endEdit closes the text input of the cell being edited, keeping what was typed or not.
+// endEdit closes the editor of the cell being edited, keeping what it holds or not.
+// A list keeps only a value that was chosen, and the value panel a text that was typed in and is JSON.
 func (r *result) endEdit(keep bool) {
 	e := r.edits
 	if e == nil || !e.editing {
 		return
 	}
 	e.editing = false
-	if keep {
-		r.setCell(e.at, driver.Value{Text: e.draft})
+	doc := e.doc
+	e.doc = nil
+	switch {
+	case !keep:
+		return
+	case doc != nil:
+		if !doc.typed() || !doc.valid() {
+			return
+		}
+		e.draft = doc.text.Buffer.String()
+	case e.editor(e.at.col) == editList && e.draft == e.list.from:
+		return
 	}
+	r.setCell(e.at, driver.Value{Text: e.draft})
 }
 
 func (r *result) addRow() {
@@ -355,20 +380,15 @@ func (p *QueryPane) cellView(c *ui.Context, r *result, at cell) {
 	t := c.Theme()
 	e := r.edits
 	if e != nil && e.editing && e.at == at {
-		in := ui.TextInput(c, &e.draft).Label(e.columns[at.col]).AutoFocus().Grow(1).MinWidth(0)
-		switch {
-		case in.Submitted():
-			r.endEdit(true)
-			r.table.Focus(c)
-		case in.Shortcut(0, ui.KeyEscape):
-			r.endEdit(false)
-			r.table.Focus(c)
-		case in.Focused():
-			e.focused = true
-		case e.focused:
-			r.endEdit(true)
+		switch e.editor(at.col) {
+		case editList:
+			if p.listCell(c, r) {
+				return
+			}
+		case editText:
+			p.textCell(c, r)
+			return
 		}
-		return
 	}
 
 	created := 0
@@ -451,7 +471,7 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 		}
 		m.Separator()
 		if m.Item(locales.EditEdit()).Disabled(!r.editable(at)).Chosen() {
-			r.beginEdit(at)
+			p.beginEdit(r, at)
 		}
 		if m.Item(locales.EditSetNull()).Disabled(!r.settable(at)).Chosen() {
 			r.endEdit(false)
@@ -496,10 +516,17 @@ func (p *QueryPane) editBar(c *ui.Context, r *result) {
 // commit writes the edits of the result shown to its table in one transaction, and reads the table again.
 func (p *QueryPane) commit() {
 	r := p.result
-	if r == nil || r.edits.count() == 0 || p.busy() {
+	if r == nil || r.edits == nil || p.busy() {
 		return
 	}
 	e := r.edits
+	// A text in the value panel that is not JSON stays there, with what is wrong with it, and nothing is written.
+	if e.doc != nil && !p.applyDoc(r) {
+		return
+	}
+	if e.count() == 0 {
+		return
+	}
 	r.endEdit(true)
 	e.err = nil
 	stmts := e.statements(p.table.drv, r.rows)

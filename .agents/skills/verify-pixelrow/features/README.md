@@ -38,6 +38,7 @@ Tables for the awkward cases:
 | Case | Where |
 | --- | --- |
 | Every type, with a binary column in the middle | `showcase.data_types` of `shop` (`a_bytea`) and of `blog` |
+| A column for each editor of a cell, and values no type holds SQLite to | `data_types` of `notes` |
 | Names that need quoting | `showcase."Mixed Case Table"` of `shop`, with the columns `select`, `with space` and `日本語の列` |
 | No primary key | `showcase.no_primary_key` of `shop` |
 | Many rows | `showcase.many_rows`: 250,000 in `shop`, 200,000 in `blog`. `orders` of `shop` has 5,000, and `customers` 500 |

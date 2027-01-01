@@ -219,6 +219,30 @@ func TestColumnKinds(t *testing.T) {
 	}
 }
 
+func TestColumnValues(t *testing.T) {
+	tests := []struct {
+		name string
+		oid  uint32
+		// labels are those of the column's type in pg_enum, and none for a type that is no enum.
+		labels []string
+		// want is nil for a column that takes any value.
+		want []string
+	}{
+		{name: "a boolean takes t and f, as the server writes true and false", oid: pgtype.BoolOID, want: []string{"t", "f"}},
+		{name: "an enum takes its labels in the order of its type", oid: 99999, labels: []string{"sad", "ok", "happy"}, want: []string{"sad", "ok", "happy"}},
+		{name: "a text takes any value", oid: pgtype.TextOID},
+		{name: "a number takes any value", oid: pgtype.Int4OID},
+		{name: "a type of the database's own that is no enum takes any value", oid: 99999},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := valuesOf(tt.oid, tt.labels); !slices.Equal(got, tt.want) || (got == nil) != (tt.want == nil) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTypeNames(t *testing.T) {
 	tests := []struct {
 		name string

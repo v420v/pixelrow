@@ -299,7 +299,7 @@ func (p *QueryPane) View(c *ui.Context) {
 	switch {
 	case p.aside:
 	case p.table != nil:
-		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.Reload)
+		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.enter)
 		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
 	default:
 		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
@@ -449,7 +449,7 @@ func (p *QueryPane) setView(c *ui.Context) {
 		ui.Column(c).Fill()
 	case r.planned():
 		p.planView(c, r)
-	case p.inspector.open:
+	case p.inspector.open || r.edits != nil && r.edits.doc != nil:
 		split(c, func(first, second func()) ui.Element { return ui.SplitPercent(c, &p.inspector.split, first, second) }, func() { p.rowsView(c, r) }, func() { p.inspectorView(c, r) }).Fill()
 	default:
 		p.rowsView(c, r)
@@ -496,7 +496,8 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 		}
 		p.cellView(c, r, cell{row, col - 1})
 	}).Fill()
-	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing) {
+	// A cell edited in the grid has the keys, and copies its own text. One edited in the value panel leaves the rows theirs.
+	if r.table.Shortcut(c, ui.Cmd, ui.KeyC) && (r.edits == nil || !r.edits.editing || r.edits.doc != nil) {
 		if rows, cols := r.chosenCells(cell{}, false); len(rows) > 0 && len(cols) > 0 {
 			c.WriteClipboard(r.clip(rows, cols, formatTSV, false))
 		}
@@ -504,15 +505,23 @@ func (p *QueryPane) rowsView(c *ui.Context, r *result) {
 	if !slices.Equal(r.sort, r.sortWas) {
 		p.sortBy(c, r)
 	}
+	if p.inspector.left {
+		p.inspector.left = false
+		r.table.Focus(c)
+	}
 	// A double click or Enter edits the cell the keys are on. A double click on a number is on no cell.
 	if col, err := strconv.Atoi(r.table.Cells.Cursor); editing && err == nil && table.Submitted() && !onNumber {
-		r.beginEdit(cell{r.row, col})
+		p.beginEdit(r, cell{r.row, col})
 	}
 }
 
-// unsaved reports whether the result shown has edits, which another run would lose.
+// unsaved reports whether the result shown has edits, or a text typed in the value panel and not applied, which another run would lose.
 func (p *QueryPane) unsaved() bool {
-	return p.result != nil && p.result.edits.count() > 0
+	if p.result == nil || p.result.edits == nil {
+		return false
+	}
+	e := p.result.edits
+	return e.count() > 0 || e.doc != nil && e.doc.typed()
 }
 
 func (p *QueryPane) statusView(c *ui.Context) {

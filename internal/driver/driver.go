@@ -161,6 +161,9 @@ type ColumnInfo struct {
 	PrimaryKey bool
 	// Generated is set for a column whose value the database computes itself and refuses to be given.
 	Generated bool
+	// Values are the texts the column takes, in the order of its type, as the labels of an enum or the two of a boolean.
+	// nil is a column that takes any value.
+	Values []string
 }
 
 type Index struct {

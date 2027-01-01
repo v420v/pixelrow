@@ -5,6 +5,9 @@ A table's rows are changed in its tab, and nothing is written until **Commit**.
 ## Sub-features
 
 - Typing into a cell: <kbd>Enter</kbd> on it, the new value, <kbd>Enter</kbd> again.
+- A list of values, for a boolean or an enum: <kbd>Enter</kbd> on the cell, the arrows or the first letters of a value, <kbd>Enter</kbd> again. <kbd>Esc</kbd> leaves the cell as it was.
+- A calendar, for a cell whose text starts with a date, or an empty one that is no time alone: <kbd>Enter</kbd> on the cell, **Choose a Date** at the end of the field, a day. The field keeps the time and the zone, and <kbd>Enter</kbd> ends the edit.
+- The value panel, for JSON: <kbd>Enter</kbd> on the cell, the text, then **Apply** or <kbd>⌘</kbd><kbd>Enter</kbd>. **Cancel** and <kbd>Esc</kbd> leave the cell as it was, and text that is not JSON stays in the panel with `Not JSON at line …, column …`.
 - The menu of a cell: **Edit**, **Set NULL**, **Add Row**, **Delete Row**. The menu of a row's number has the last two.
 - The bar under the rows: `1 change`, **Discard**, **Commit**. An error of the database shows there, and the changes stay.
 - A new row shows `DEFAULT` in every cell left to the database.
@@ -30,6 +33,59 @@ click Commit
 gone 1 change
 ```
 
+The editors of a cell, on `showcase.data_types` of `shop`, whose first row has `happy`, `2024-02-29` and JSON.
+The table is wide, so the window is made wide enough to show the cells first:
+
+```
+size 6400 900
+click Shop
+click shop
+see shop: Connected
+click showcase
+click data_types
+see 5 rows ·
+
+# A list: the cell is not a text field, and the values are texts of the window while it is open.
+click happy
+key enter
+see sad
+key up
+key enter
+see 1 change
+
+# A calendar: a day is named by its whole date, as the calendar's own label has it.
+click 2024-02-29
+key enter
+click Choose a Date
+see February 2024
+click February 10, 2024
+key enter
+see 2 changes
+
+# The value panel: what its editor holds is not a text of the window, so prove it with a shot.
+click {"a": 1, "b": [true, null]}
+key enter
+see Apply
+key cmd+a
+type x
+click Apply
+see Not JSON at line 1, column 1
+key cmd+a
+type [1, 2]
+key cmd+enter
+see 3 changes
+```
+
+| Editor | Where |
+| --- | --- |
+| A list of a boolean | `a_boolean` of `showcase.data_types` of `shop` (`t`, `f`), `a_boolean` of `data_types` of `notes` (`1`, `0`), `is_active` of `customers` of `shop` |
+| A list of an enum | `an_enum` of `showcase.data_types` of `shop` and of `blog`, `status` of `orders` of `shop`, `role` of `users` of `blog`, `kind` of `accounts` of `ledger`, `status` of `tickets` of `helpdesk` and of `trips` of `rides` |
+| A value that is not in its list | `a_boolean` of the last row of `data_types` of `notes`, which holds `yes` |
+| A calendar, and a time and a zone to keep | `a_date` and `a_timestamptz` of `showcase.data_types` of `shop`, `a_date` and `a_datetime` of `blog`, `a_date` and `a_timestamptz` of `data_types` of `notes`, which holds `2026-03-04 05:06:07+09:00` |
+| No calendar | `a_time` and `a_timetz` of `showcase.data_types` of `shop`, and the row `extremes` there, whose `a_timestamptz` is `infinity`. The last row of `data_types` of `notes` has `someday`, `noon` and `0000-00-00 00:00:00` |
+| The value panel | `a_json` and `a_jsonb` of `showcase.data_types` of `shop`, `a_json` of `blog` and of `data_types` of `notes` |
+| Text all the same | `a_bool` (`tinyint(1)`) and `a_set` of `showcase.data_types` of `blog`, and `a_text` of `data_types` of `notes`, which holds JSON |
+
 Prove the commit in the database, not on the screen: a query in a new tab, or from outside:
 
 ```sh
@@ -45,6 +101,13 @@ Prove that nothing is written before **Commit** with a query in a new tab while 
 ## Gotchas
 
 - A journey that commits changes the servers until the next `docker compose up -d --wait`. `journeys/editing.steps` fails on a second run, as the address it edits is no longer there. The SQLite file is a copy of the run's own, so it starts the same each time.
+- While a list is open it covers the window: a `click` or `rightclick` on anything but its values fails, as that thing is not what the press goes to. `key escape` closes the list first, which leaves the cell as it was.
+- `see` finds the values of an open list and the days of an open calendar, but not what a text field or the editor of the value panel holds: prove those with a `shot`.
+- The calendar stays open on **Previous month** and **Next month**, and closes on a day, also the one it opened on.
+- A press outside the calendar closes it and leaves the field open, with the keyboard in it.
+- **Set NULL** is in the menu of a cell of every editor.
+- The value panel opens narrower than the rows: a cell far to the right may no longer show once it is open.
+- The first row of `showcase.data_types` shows a timestamp in the zone of the session, so `a_timestamptz` of `shop` reads `2024-02-29 04:45:10+00`.
 - `click <cell>` chooses the cell. `shiftclick <cell>` chooses from the last click to it, `cmdclick <cell>` adds one, and `key shift+down` takes the row below. `key cmd+a` with no cell being edited chooses every cell that is loaded.
 - `key cmd+a` inside a cell being edited chooses its text, which `type` then replaces.
 - `click DEFAULT` goes to the first `DEFAULT` of the window, which is the first column of the newest row. Another cell of a new row is clicked by its place: `where` on a cell above it, then `clickat`.

@@ -28,6 +28,8 @@ type inspector struct {
 	}
 	// formatted says the value shown is JSON laid out to be read, not the text the database gave.
 	formatted bool
+	// left is set as an edit in the panel ends, for the next build of the rows to take the keyboard back.
+	left bool
 }
 
 // inspected returns the cell of the rows shown that the keys are on.
@@ -57,6 +59,11 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 	t := c.Theme()
 	in := &p.inspector
 	at, ok := r.inspected()
+	// The panel stays on the cell it edits, wherever the keys go in the rows meanwhile.
+	var doc *docEdit
+	if r.edits != nil && r.edits.doc != nil {
+		doc, at, ok = r.edits.doc, r.edits.at, true
+	}
 	ui.Column(c).Fill().Background(t.Surface).Children(func() {
 		if !ok {
 			ui.Column(c).Fill().Center().Padding(t.Space(4)).Children(func() {
@@ -80,9 +87,18 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 			ui.Text(c, col.Type).FontSize(tinyText).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0)
 			ui.Spacer(c)
 			iconButton(c, iconCopy, locales.ValueCopy()).Disabled(v.Null).OnClick(func() { c.WriteClipboard(v.Text) })
-			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() { in.open = false })
+			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() {
+				in.open = false
+				if doc != nil {
+					p.cancelDoc(r)
+				}
+			})
 		})
 		hairline(c)
+		if doc != nil {
+			p.docView(c, r, doc)
+			return
+		}
 		if v.Null {
 			ui.Column(c).Fill().Padding(t.Space(3)).Children(func() {
 				ui.Text(c, "NULL").Italic().TextColor(t.TextMuted).Font(monospace).FontSize(smallText)
@@ -96,6 +112,23 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 		ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(0.5), t.Space(3)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, size(v, in.formatted)).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
 		})
+	})
+}
+
+// docView builds the editor of the value panel while it edits a cell, and under it what applies the text or leaves the cell as it was.
+func (p *QueryPane) docView(c *ui.Context, r *result, d *docEdit) {
+	t := c.Theme()
+	if d.text.OnInput == nil {
+		p.docKeys(r, d)
+	}
+	// The key gives each edit an editor of its own, which takes the keyboard as it opens.
+	c.Key(d.text)
+	code(c, d.text, p.font).Fill().AutoFocus()
+	hairline(c)
+	ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, d.err).FontSize(smallText).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
+		ui.Button(c, locales.CommonCancel()).Height(24).OnClick(func() { p.cancelDoc(r) })
+		ui.PrimaryButton(c, locales.ValueApply()).Height(24).Tooltip(locales.ValueApplyTip()).OnClick(func() { p.applyDoc(r) })
 	})
 }
 
