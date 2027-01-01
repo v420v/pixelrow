@@ -127,7 +127,7 @@ PixelRow saves which groups are folded to `groups.json`, in the folder of [`conn
 | **Open Config File** | Opens the config file in your system's default editor |
 | **Reload** | Reads the config file again |
 
-The app reads the config file when it starts, and again only when you click **Reload**.
+The app reads the config file when it starts, and again only when you click **Reload** or press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>R</kbd>.
 If the file has an error, the sidebar shows what is wrong, with the line number for a syntax error. Connections that were already loaded stay as they were.
 
 ## Hide the sidebar
@@ -245,6 +245,7 @@ The app only reads roles: it has nothing that creates one or changes what one ma
 
 The field at the top of the sidebar searches connections, databases, tables, functions, procedures, and roles. It matches any part of a name and ignores case.
 Tables, functions, procedures, and roles are searched only in open connections, since the app does not connect to the others just to search.
+To put the keyboard in the field, press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>F</kbd>. If the sidebar is hidden, the keys show it first.
 While the field holds text, a match in a folded [group](#group-connections) shows under its group, and a group without a match is hidden. The group is folded again when you clear the field.
 
 ## Tell connections apart

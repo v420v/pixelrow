@@ -154,6 +154,7 @@ To write every row to a file, use **Export**: see [Exports, dumps, and SQL files
 ## History
 
 **History** lists the queries run on the connection since the app started, newest first, each with its outcome.
+To open or close it from the keyboard, press <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Y</kbd>. The keys don't work while the keyboard is in the find bar.
 Choosing one puts it in the editor without running it.
 
 The history is shared by the tabs of a connection, and holds the last 200 queries.
@@ -177,7 +178,8 @@ The menu has these items when the pane has other tabs to keep.
 - Each pane has its own tab bar and shows one of its tabs. You can split a pane again to show more.
 - If a tab is the only one in its pane, dropping it near an edge of that pane leaves it where it is.
 - One pane has the focus. PixelRow dims the tab that each other pane shows. Click a pane to give it the focus.
-- A tab you open from the sidebar opens in the pane with the focus. <kbd>⌘</kbd><kbd>Enter</kbd> and <kbd>⌘</kbd><kbd>S</kbd> act on the tab that pane shows.
+- A tab you open from the sidebar opens in the pane with the focus. <kbd>⌘</kbd><kbd>Enter</kbd>, <kbd>⌘</kbd><kbd>S</kbd>, and <kbd>⌘</kbd><kbd>W</kbd> act on the tab that pane shows.
+- <kbd>⌘</kbd><kbd>Shift</kbd><kbd>]</kbd> and <kbd>⌘</kbd><kbd>Shift</kbd><kbd>[</kbd> show the next and the previous tab of that pane. They never move to another pane.
 - PixelRow leaves a gap between two panes. To resize them, drag the gap.
 - PixelRow closes a pane when you close its last tab or drag it away. The pane next to it takes its room.
 - A tab keeps its text, its results, and its database session when it moves to another pane.
@@ -191,6 +193,7 @@ To pin a tab, right-click it and choose **Pin Tab**.
 - A pinned tab shows a pin in place of its close button.
 - Pinned tabs come first in the tab bar. You can drag a pinned tab to another place among the pinned tabs. Dropping a tab on a tab of the other kind doesn't change the order. If that tab is in another pane, the dropped tab still joins that pane.
 - **Close Tabs** leaves pinned tabs open.
+- <kbd>⌘</kbd><kbd>W</kbd> leaves a pinned tab open.
 - To close a pinned tab, right-click it and choose **Close Tab**.
 
 To unpin a tab, click its pin, or right-click the tab and choose **Unpin Tab**.

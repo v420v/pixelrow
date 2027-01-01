@@ -11,8 +11,20 @@ On Windows and Linux, press <kbd>Ctrl</kbd> where this page shows <kbd>⌘</kbd>
 | --- | --- |
 | <kbd>⌘</kbd><kbd>T</kbd> | Opens a new query on the connection selected in the sidebar |
 | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>T</kbd> | [Reopens the tab closed last](../queries/#reopen-a-closed-tab) |
+| <kbd>⌘</kbd><kbd>W</kbd> | Closes the tab in front. A [pinned tab](../queries/#pin-a-tab) stays open |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>]</kbd>, or <kbd>Ctrl</kbd><kbd>Tab</kbd> | Shows the next tab in the pane, and goes from the last tab to the first |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>[</kbd>, or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Tab</kbd> | Shows the previous tab in the pane, and goes from the first tab to the last |
+| <kbd>⌘</kbd><kbd>Option</kbd><kbd>→</kbd> | Moves to the next [space](../spaces/) |
+| <kbd>⌘</kbd><kbd>Option</kbd><kbd>←</kbd> | Moves to the previous space |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>F</kbd> | Puts the keyboard in the sidebar's [search field](../connections/#search), and shows the sidebar if it is hidden |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>R</kbd> | Reads the config file again, as **Reload** does |
 
-When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts for a query and for a table act on the pane with the focus.
+When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts for tabs, for a query, and for a table act on the pane with the focus.
+
+While a text field other than an editor has the keyboard, such as the sidebar's search field, the find bar, or a cell you are editing, the keys for spaces and for **History** go to the field. Click outside the field first.
+
+On macOS, <kbd>⌘</kbd><kbd>Shift</kbd><kbd>W</kbd> closes the window.
+On Windows and Linux, <kbd>Option</kbd> is <kbd>Alt</kbd>.
 
 ## In a query
 
@@ -20,6 +32,7 @@ When tabs show [side by side](../queries/#show-tabs-side-by-side), the shortcuts
 | --- | --- |
 | <kbd>⌘</kbd><kbd>Enter</kbd> | Runs the selection, or the statement at the caret |
 | <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Enter</kbd> | Runs every statement in the editor |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Y</kbd> | Opens or closes [**History**](../queries/#history) |
 | <kbd>⌘</kbd><kbd>F</kbd> | Opens the [find bar](../queries/#find-and-replace) |
 | <kbd>⌘</kbd><kbd>Option</kbd><kbd>F</kbd>, or <kbd>Ctrl</kbd><kbd>H</kbd> on Windows and Linux | Opens the find bar with the replacement field |
 | <kbd>⌘</kbd><kbd>G</kbd>, or <kbd>F3</kbd> on Windows and Linux | Goes to the next match |

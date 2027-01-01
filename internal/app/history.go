@@ -53,8 +53,15 @@ func (p *QueryPane) historyButton(c *ui.Context) {
 	if p.history == nil {
 		return
 	}
-	b := toggleButton(c, iconHistory, locales.HistoryTitle(), p.historyOpen).Tooltip(locales.HistoryTip()).OnClick(func() { p.historyOpen = !p.historyOpen })
+	b := toggleButton(c, iconHistory, locales.HistoryTitle(), p.historyOpen).Tooltip(locales.HistoryTip()).OnClick(p.toggleHistory)
 	ui.Popover(c, b, &p.historyOpen, func() { p.historyView(c) })
+}
+
+func (p *QueryPane) toggleHistory() {
+	// Without a history the pane has no button to open it with either.
+	if p.history != nil {
+		p.historyOpen = !p.historyOpen
+	}
 }
 
 func (p *QueryPane) historyView(c *ui.Context) {

@@ -8,7 +8,10 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - Groups: a row with a folder and the group's name, after the connections of the space that name no group, with its own connections under it. The space **Connections** has the group **Distributed SQL**, of `rides` and `ledger`, after `notes`.
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
 - The menu of a connection: **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…**.
-- The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**.
+- Spaces by key: **Cmd+Option+→** and **Cmd+Option+←** move one space, and stop at the first and the last. They work with the sidebar hidden.
+- The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**. **Cmd+Shift+R** does what **Reload** does.
+- The search field: a click on it, or **Cmd+Shift+F**, which shows a hidden sidebar first.
+- The keys of the spaces and of the history do nothing while the keyboard is in a text field that is not an editor, as the search field or the find bar. A key of the tabs pressed there gives the keyboard to the editor of the tab that comes to the front.
 - The menu of a PostgreSQL or CockroachDB materialized view has **Refresh Materialized View** after **Dump Table…**. A table, a view and the other kinds of database do not have the item.
 - The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
 
@@ -118,7 +121,7 @@ menu Refresh Materialized View
 
 - An item of the tree below the window cannot be clicked: `is at (8, 814), outside the window`. Close an open schema above it, or give the window more room with `size 1280 1100`. A point taken for `clickat` at one size is not the same at another.
 - A tab belongs to the space it was opened in. After a click on another space the window shows `No query open`, and the tab is back with its space.
-- A config file with an error lists no connection. The sidebar reads `The config file could not be read: …`, with what to write instead.
+- A config file with an error when the run starts lists no connection, and one reloaded with an error keeps the connections already listed. The sidebar reads `The config file could not be read: …`, with what to write instead.
 - To drive a key of the config file, write the file beside the script, with the connections it needs, and start the script with `config <path>` and `click Reload`. The same two steps later in a script show what **Reload** does to open tabs.
 - `click Triggers` goes to the first folder of that name in the window, so open one schema with triggers at a time.
 - The statement of a trigger is in the editor of its tab, which `see` does not read: prove it with a `shot`. The tab has the trigger's name alone as its title, so two of one name on two tables are told apart by the statement.
