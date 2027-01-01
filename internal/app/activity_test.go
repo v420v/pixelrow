@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -342,9 +341,12 @@ func TestActivity(t *testing.T) {
 			t.Errorf("the tab shows %q", texts)
 		}
 	})
-	t.Run("shows what the database says when it refuses, and keeps the list", func(t *testing.T) {
+	const denied = "permission denied to terminate process"
+	// refused asks the server to terminate the session that waits, which it refuses, and waits for the tab to say so.
+	refused := func(t *testing.T) {
+		t.Helper()
 		server.mu.Lock()
-		server.refuses = &driver.Error{Message: "permission denied to terminate process"}
+		server.refuses = &driver.Error{Message: denied}
 		server.mu.Unlock()
 		defer func() {
 			server.mu.Lock()
@@ -356,10 +358,13 @@ func TestActivity(t *testing.T) {
 		}
 		click(t, locales.ActivityTerminate())
 		settled(t, act)
-		texts := tester.Texts()
-		if !slices.Contains(texts, locales.QueryError("permission denied to terminate process")) {
-			t.Errorf("the tab does not say why, but %q", texts)
+		if !tester.HasText(locales.QueryError(denied)) {
+			t.Fatalf("the tab does not say why, but %q", tester.Texts())
 		}
+	}
+	t.Run("shows what the database says when it refuses, and keeps the list", func(t *testing.T) {
+		refused(t)
+		texts := tester.Texts()
 		if !slices.Contains(texts, "COMMIT") || !slices.Contains(texts, "ann") || len(act.sessions) != 4 {
 			t.Errorf("the list shows %q", texts)
 		}
@@ -367,8 +372,59 @@ func TestActivity(t *testing.T) {
 	t.Run("takes what the database said away on Reload Activity", func(t *testing.T) {
 		click(t, locales.ActivityReload())
 		settled(t, act)
-		if tester.HasText(locales.QueryError("permission denied to terminate process")) {
+		if tester.HasText(locales.QueryError(denied)) {
 			t.Errorf("the tab shows %q", tester.Texts())
+		}
+	})
+	t.Run("takes what the database said away when Activity is chosen again", func(t *testing.T) {
+		refused(t)
+		open(t, "free")
+		if tester.HasText(locales.QueryError(denied)) {
+			t.Errorf("the tab shows %q", tester.Texts())
+		}
+	})
+	t.Run("keeps the menu of a row on its session when the list is read again under it, in another order", func(t *testing.T) {
+		row := slices.IndexFunc(act.sessions, func(s driver.Session) bool { return s.ID == "11" })
+		if err := tester.RightClick("COMMIT"); err != nil {
+			t.Fatal(err)
+		}
+		// The session that came last now runs the longest statement, and is first.
+		late := func(busy bool, elapsed time.Duration) {
+			server.mu.Lock()
+			defer server.mu.Unlock()
+			i := slices.IndexFunc(server.sessions, func(s driver.Session) bool { return s.ID == "15" })
+			server.sessions[i].Busy, server.sessions[i].Elapsed = busy, elapsed
+		}
+		late(true, time.Hour)
+		defer func() {
+			late(false, 0)
+			act.asking = false
+			act.reload()
+			settled(t, act)
+		}()
+		act.reload()
+		settled(t, act)
+		if act.sessions[row].ID == "11" {
+			t.Fatalf("the row %d still holds the session the menu was opened on", row)
+		}
+		if err := tester.ChooseMenuItem(locales.ActivityTerminate()); err != nil {
+			t.Fatal(err)
+		}
+		tester.Frame()
+		if !act.asking || act.asked.session.ID != "11" || !tester.HasText(locales.ActivityTerminateTitle("11")) {
+			t.Errorf("the dialog asks to terminate session %s, and the menu was of session 11", act.asked.session.ID)
+		}
+	})
+	t.Run("opens no menu on a row while the list is read", func(t *testing.T) {
+		act.loading = true
+		defer func() { act.loading = false }()
+		tester.Frame()
+		if err := tester.RightClick("COMMIT"); err != nil {
+			t.Fatal(err)
+		}
+		defer tester.CloseMenu()
+		if items := tester.Menu(); len(items) != 0 {
+			t.Errorf("the menu has %q", items)
 		}
 	})
 	t.Run("comes back to the tab of a connection that is open already, and reads the list again", func(t *testing.T) {
@@ -456,12 +512,12 @@ func TestOrderOfSessions(t *testing.T) {
 	tests := []struct {
 		name     string
 		sessions []driver.Session
-		want     string
+		want     []string
 	}{
-		{name: "puts the statement that has run longest first", sessions: []driver.Session{busy("a", time.Second), busy("b", time.Hour), busy("c", time.Minute)}, want: "[b c a]"},
-		{name: "puts a session that runs no statement after those that do", sessions: []driver.Session{{ID: "idle"}, busy("a", 0)}, want: "[a idle]"},
-		{name: "keeps the sessions that run none in the order the database gave them", sessions: []driver.Session{{ID: "2"}, {ID: "1"}, {ID: "3"}}, want: "[2 1 3]"},
-		{name: "keeps statements that have run as long in the order the database gave them", sessions: []driver.Session{busy("y", time.Second), busy("x", time.Second)}, want: "[y x]"},
+		{name: "puts the statement that has run longest first", sessions: []driver.Session{busy("a", time.Second), busy("b", time.Hour), busy("c", time.Minute)}, want: []string{"b", "c", "a"}},
+		{name: "puts a session that runs no statement after those that do", sessions: []driver.Session{{ID: "idle"}, busy("a", 0)}, want: []string{"a", "idle"}},
+		{name: "keeps the sessions that run none in the order the database gave them", sessions: []driver.Session{{ID: "2"}, {ID: "1"}, {ID: "3"}}, want: []string{"2", "1", "3"}},
+		{name: "keeps statements that have run as long in the order the database gave them", sessions: []driver.Session{busy("y", time.Second), busy("x", time.Second)}, want: []string{"y", "x"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -469,8 +525,8 @@ func TestOrderOfSessions(t *testing.T) {
 			for _, s := range longestFirst(tt.sessions) {
 				ids = append(ids, s.ID)
 			}
-			if got := fmt.Sprint(ids); got != tt.want {
-				t.Errorf("got %s want %s", got, tt.want)
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("got %q want %q", ids, tt.want)
 			}
 		})
 	}

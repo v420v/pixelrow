@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -56,9 +57,9 @@ func TestSessions(t *testing.T) {
 				want: driver.Session{ID: "4212", User: "app", Database: "shop", State: "idle", Query: "COMMIT"},
 			},
 			{
-				name: "leaves empty what the server keeps from a user without the privilege to see it",
-				row:  row("4213", "NULL", "NULL", "NULL", "NULL", "NULL"),
-				want: driver.Session{ID: "4213"},
+				name: "gives no state for a session the server keeps it of from a user without the privilege, and what the server says in place of its statement",
+				row:  row("4213", "ann", "shop", "NULL", "NULL", "<insufficient privilege>"),
+				want: driver.Session{ID: "4213", User: "ann", Database: "shop", Query: "<insufficient privilege>"},
 			},
 			{
 				name: "gives no time at all to a statement that a clock set back started after now",
@@ -87,9 +88,8 @@ func TestSessions(t *testing.T) {
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				err := tt.stop(context.Background(), "4211")
-				if want := "a read-only connection stops no session: take readonly off to cancel a query or terminate a session"; err == nil || err.Error() != want {
-					t.Errorf("got %v want %q", err, want)
+				if err := tt.stop(context.Background(), "4211"); !errors.Is(err, driver.ErrReadOnly) {
+					t.Errorf("got %v want %v", err, driver.ErrReadOnly)
 				}
 			})
 		}

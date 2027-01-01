@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -81,9 +82,8 @@ func TestSessions(t *testing.T) {
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				err := tt.stop(context.Background(), "351")
-				if want := "a read-only connection stops no session: take readonly off to cancel a query or terminate a session"; err == nil || err.Error() != want {
-					t.Errorf("got %v want %q", err, want)
+				if err := tt.stop(context.Background(), "351"); !errors.Is(err, driver.ErrReadOnly) {
+					t.Errorf("got %v want %v", err, driver.ErrReadOnly)
 				}
 			})
 		}

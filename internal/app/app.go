@@ -992,7 +992,7 @@ func (a *App) openActivity(conn string) {
 	for i, tb := range a.tabs {
 		if tb.conn == conn && tb.table == key {
 			a.show(i)
-			tb.activity.load()
+			tb.activity.reload()
 			return
 		}
 	}

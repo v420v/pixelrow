@@ -1,6 +1,6 @@
 # Activity: the sessions of a server
 
-The **Activity** tab lists the sessions of a connection's server, and stops one from the menu of its row.
+The **Activity** tab lists the sessions on a connection's server, and stops one from the menu of its row.
 
 ## Sub-features
 

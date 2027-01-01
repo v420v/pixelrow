@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -10,12 +9,7 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-// opened holds the backends of the sessions this package has open.
 var opened driver.Opened
-
-// errReadOnly is what a read-only session answers when asked to stop another.
-// The server would do it: a signal to a backend writes nothing, so a transaction that only reads may send one.
-var errReadOnly = errors.New("a read-only connection stops no session: take readonly off to cancel a query or terminate a session")
 
 // watcher is a session of PostgreSQL itself, which lists the sessions of its server and stops them.
 type watcher struct {
@@ -27,7 +21,6 @@ type watcher struct {
 
 var _ driver.Activity = (*watcher)(nil)
 
-// session returns c as what Open gives, a session of the backend id of server.
 // CockroachDB lists and stops its sessions with statements of its own, so a session of it is no driver.Activity.
 func session(c *conn, server, id string, readOnly bool) driver.Conn {
 	if c.cockroach {
@@ -42,15 +35,15 @@ func (w *watcher) Close() error {
 	return w.conn.Close()
 }
 
-// The backends that serve no client, as the one that writes the log, are no sessions and are left out.
-// The server keeps what kind a backend of another user is from a user without the privilege to see it, and says who it serves: such a backend is listed.
+// The backends that serve no client, as the one that writes the log, are left out.
+// From a user without the privilege to see it, the server keeps what kind a backend of another user is: such a backend is listed when it is in a database, which a client is and the launcher of logical replication is not.
 func (w *watcher) Sessions(ctx context.Context) ([]driver.Session, error) {
 	rows, err := w.read(ctx, `
 		SELECT pid, usename, datname, state,
 			CASE WHEN state = 'active' THEN (extract(epoch FROM clock_timestamp() - query_start) * 1000)::bigint END,
 			query
 		FROM pg_stat_activity
-		WHERE backend_type = 'client backend' OR backend_type IS NULL AND usename IS NOT NULL
+		WHERE backend_type = 'client backend' OR backend_type IS NULL AND usename IS NOT NULL AND datname IS NOT NULL
 		ORDER BY pid`)
 	if err != nil {
 		return nil, err
@@ -86,14 +79,14 @@ func (w *watcher) TerminateSession(ctx context.Context, id string) error {
 // signal calls the function of the server named function, which takes a backend and reports whether it was there to signal.
 func (w *watcher) signal(ctx context.Context, function, id string) error {
 	if w.readOnly {
-		return errReadOnly
+		return driver.ErrReadOnly
 	}
 	rows, err := w.read(ctx, "SELECT "+function+"($1::int)", id)
 	if err != nil {
 		return err
 	}
 	if len(rows) != 1 || string(rows[0][0]) != "t" {
-		return fmt.Errorf("session %s is no longer on the server: reload the list to see those that are", id)
+		return fmt.Errorf("session %q is no longer on the server: reload the list to see those that are", id)
 	}
 	return nil
 }

@@ -3,6 +3,7 @@ package driver
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -325,7 +326,10 @@ type Activity interface {
 	TerminateSession(ctx context.Context, id string) error
 }
 
-// Session is one session of a server, as the server tells of it.
+// ErrReadOnly is what the Activity of a read-only session answers when asked to stop another.
+// The servers would do it, as stopping a session writes nothing, so the drivers refuse themselves.
+var ErrReadOnly = errors.New("a read-only connection stops no session: take readonly off to cancel a query or terminate a session")
+
 type Session struct {
 	ID       string
 	User     string
@@ -344,6 +348,7 @@ type Session struct {
 // Opened keeps the ids of the sessions a driver has open, for its Activity to tell them from the sessions of others.
 // Its zero value holds none, and it is safe from any goroutine.
 type Opened struct {
+	// mu guards ids.
 	mu sync.Mutex
 	// ids holds the ids by the address of their server, as two servers give the same ids.
 	ids map[string]map[string]bool

@@ -48,7 +48,6 @@ type activity struct {
 	closed bool
 }
 
-// stopping is what the user asked to do to a session.
 type stopping struct {
 	session driver.Session
 	// terminate closes the session, where the zero value stops its statement alone.
@@ -62,6 +61,12 @@ const settle = 300 * time.Millisecond
 
 // errNoActivity is for a connection whose database changed under an open tab to one that lists no sessions.
 var errNoActivity = errors.New("this database does not list its sessions: close the tab")
+
+// Reading the list again for the user takes away what the last attempt to stop a session ended with.
+func (a *activity) reload() {
+	a.stopErr = nil
+	a.load()
+}
 
 func (a *activity) load() {
 	if a.loading {
@@ -78,6 +83,9 @@ func (a *activity) load() {
 		a.update(func() {
 			a.loading, a.err = false, err
 			if err == nil {
+				for i := range sessions {
+					sessions[i].Query = oneLine(sessions[i].Query)
+				}
 				a.sessions, a.row = longestFirst(sessions), -1
 			}
 			if a.again {
@@ -88,7 +96,18 @@ func (a *activity) load() {
 	}()
 }
 
-// longestFirst sorts sessions by how long their statement has run, with those that run none after them in the order they came in.
+// statementShown is how many bytes of a statement the list keeps at most, which is more than a column as wide as a screen shows.
+const statementShown = 4096
+
+// oneLine is called as the list is read and not as it is built, which is for every row in view at every frame.
+func oneLine(query string) string {
+	if len(query) > statementShown {
+		query = strings.ToValidUTF8(query[:statementShown], "")
+	}
+	return strings.Join(strings.Fields(query), " ")
+}
+
+// The sessions that run no statement come after those that do, in the order they came in.
 func longestFirst(sessions []driver.Session) []driver.Session {
 	slices.SortStableFunc(sessions, func(x, y driver.Session) int {
 		switch {
@@ -104,7 +123,6 @@ func longestFirst(sessions []driver.Session) []driver.Session {
 	return sessions
 }
 
-// ask opens the dialog that confirms stopping s.
 func (a *activity) ask(s driver.Session, terminate bool) {
 	if a.readOnly() || a.busy {
 		return
@@ -112,7 +130,6 @@ func (a *activity) ask(s driver.Session, terminate bool) {
 	a.asked, a.asking = stopping{session: s, terminate: terminate}, true
 }
 
-// confirm does what the dialog asked, and reads the list again.
 func (a *activity) confirm() {
 	// Checked again here: the config file may have made the connection read-only while the dialog was open.
 	if !a.asking || a.readOnly() || a.busy {
@@ -185,7 +202,7 @@ func (a *activity) end(closed bool) {
 	}()
 }
 
-// activityColumns are the columns of the list, whose titles are read as it is built, in the language of the window.
+// The titles are read as the list is built, in the language of the window.
 var activityColumns = []struct {
 	id    string
 	title func() string
@@ -206,10 +223,7 @@ func (a *activity) view(c *ui.Context) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(barHeight).Shrink(0).Padding(0, t.Space(2), 0, t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.ActivityTitle()).FontSize(smallText).FontWeight(600).SingleLine()
-			iconButton(c, iconReload, locales.ActivityReload()).Disabled(a.loading || a.busy).OnClick(func() {
-				a.stopErr = nil
-				a.load()
-			})
+			iconButton(c, iconReload, locales.ActivityReload()).Disabled(a.loading || a.busy).OnClick(a.reload)
 			if a.loading || a.busy {
 				ui.Spinner(c)
 			}
@@ -244,7 +258,13 @@ func (a *activity) listView(c *ui.Context, locked bool) {
 	a.list.RowHeight = rowHeight
 	a.list.Selected = &a.row
 	a.list.Label = func(row int) string { return a.sessions[row].ID }
+	// A row is its session, so that the menu open on a row stays that session's when the list is read again and orders them anew.
+	a.list.Key = func(row int) any { return a.sessions[row].ID }
 	a.list.CellMenu = func(m *ui.Menu, row, _ int) {
+		// No menu while the list is read or a session is stopped: the rows are about to be others.
+		if a.loading || a.busy || row >= len(a.sessions) {
+			return
+		}
 		s := a.sessions[row]
 		// The items stay, dimmed, so that a read-only connection shows what it holds back, and their tooltip says why.
 		cancel := m.Item(locales.ActivityCancelQuery()).Disabled(locked)
@@ -294,13 +314,12 @@ func (a *activity) listView(c *ui.Context, locked bool) {
 				text(clock(s.Elapsed), col)
 			}
 		case 5:
-			// On one line, whatever lines the statement was written on.
-			text(strings.Join(strings.Fields(s.Query), " "), col)
+			text(s.Query, col)
 		}
 	}).Grow(1).FillWidth()
 }
 
-// clock writes how long a statement has run as a clock shows it, such as 0:07, 12:30 or 1:02:03, which reads the same in every language.
+// As a clock shows it, such as 0:07, 12:30 or 1:02:03, which reads the same in every language.
 func clock(d time.Duration) string {
 	s := int(d / time.Second)
 	if s >= 3600 {

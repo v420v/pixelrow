@@ -3,7 +3,6 @@ package mysql
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -11,12 +10,7 @@ import (
 	"github.com/v420v/pixelrow/internal/driver"
 )
 
-// opened holds the threads of the sessions this package has open.
 var opened driver.Opened
-
-// errReadOnly is what a read-only session answers when asked to stop another.
-// The server would do it: KILL writes nothing, so a transaction that only reads may run it.
-var errReadOnly = errors.New("a read-only connection stops no session: take readonly off to cancel a query or terminate a session")
 
 // watcher is a session of MySQL or MariaDB, which lists the sessions of its server and stops them.
 type watcher struct {
@@ -28,7 +22,6 @@ type watcher struct {
 
 var _ driver.Activity = (*watcher)(nil)
 
-// session returns c as what Open gives, a session of server.
 // TiDB lists the sessions of one of its servers alone in PROCESSLIST, and stops those of another with a statement of its own, so a session of it is no driver.Activity.
 func session(c *conn, server string, readOnly bool) driver.Conn {
 	if c.tidb {
@@ -97,7 +90,7 @@ func (w *watcher) TerminateSession(ctx context.Context, id string) error {
 // The id goes as a number, as the server reads the number a text starts with and would stop the thread of it.
 func (w *watcher) stop(ctx context.Context, statement, id string) error {
 	if w.readOnly {
-		return errReadOnly
+		return driver.ErrReadOnly
 	}
 	thread, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {

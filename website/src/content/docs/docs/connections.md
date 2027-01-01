@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, the sessions on its server, and the settings a connection can have.
+description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, its server's sessions, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -229,7 +229,7 @@ The app only reads roles: it has nothing that creates one or changes what one ma
 
 ## Activity
 
-The **Activity** tab lists the sessions of a connection's server, and stops one when you ask.
+The **Activity** tab lists the sessions on a connection's server, and stops one when you ask.
 
 1. Click the connection to connect.
 2. Right-click the connection and choose **Activity**.
@@ -265,6 +265,7 @@ Right-click a session:
 
 PixelRow then reads the list again.
 A tab whose statement you stop shows the database's error.
+MySQL ends a statement that only calls `SLEEP()` without an error, so its tab shows a result instead.
 
 - You can stop the app's own sessions too.
 - If the database refuses, the line under the list shows the database's error, and the list stays. A database refuses when your user may not stop another user's session.
