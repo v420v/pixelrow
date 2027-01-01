@@ -704,7 +704,8 @@ func (c *conn) Exec(ctx context.Context, sql string, args ...driver.Value) (int6
 
 func (c *conn) Query(ctx context.Context, sql string) (driver.Results, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	return &results{ctx: ctx, cancel: cancel, sql: sql, mrr: c.pg.Exec(ctx, sql)}, nil
+	bytes := c.pg.ParameterStatus("client_encoding") == "SQL_ASCII"
+	return &results{ctx: ctx, cancel: cancel, sql: sql, bytes: bytes, mrr: c.pg.Exec(ctx, sql)}, nil
 }
 
 type results struct {
@@ -712,8 +713,10 @@ type results struct {
 	cancel context.CancelFunc
 	// sql is the text that was sent, in which an error is placed.
 	sql string
-	mrr *pgconn.MultiResultReader
-	rr  *pgconn.ResultReader
+	// bytes is set when the server counts the position of an error in bytes of sql, not in characters.
+	bytes bool
+	mrr   *pgconn.MultiResultReader
+	rr    *pgconn.ResultReader
 
 	cols   []driver.Column
 	row    []driver.Value
@@ -772,7 +775,7 @@ func (r *results) finish() {
 	r.rr = nil
 	r.tag = tag
 	if err != nil && r.err == nil {
-		r.err = placed(wrapErr(r.ctx, err), r.sql)
+		r.err = placed(wrapErr(r.ctx, err), r.sql, r.bytes)
 	}
 }
 
@@ -793,7 +796,7 @@ func (r *results) Close() error {
 	}
 	err := r.mrr.Close()
 	if err != nil && r.err == nil && !abandoned {
-		r.err = placed(wrapErr(r.ctx, err), r.sql)
+		r.err = placed(wrapErr(r.ctx, err), r.sql, r.bytes)
 	}
 	r.rr = nil
 	r.cancel()
@@ -819,32 +822,71 @@ func wrapErr(ctx context.Context, err error) error {
 	return err
 }
 
-// placed gives an error of a run of sql the position CockroachDB left out of it.
+// placed gives an error of a run of sql a position that counts the characters of sql, whatever the server sent.
+// A server whose client encoding is SQL_ASCII, which bytes says, counts bytes.
 // CockroachDB sends no position, and writes the place of a syntax error in the detail instead:
-// the statement up to the line of the error, and a caret under the byte of that line the error is at.
-// Where the detail is not written so, or its statement is not found in sql, the error stays without a place.
-func placed(err error, sql string) error {
+// the statement from its first word to the end of the line of the error, and a caret under the byte of that line the error is at.
+// Where the detail is not written so, or no statement of sql starts as it does, the error stays without a place.
+func placed(err error, sql string, bytes bool) error {
 	e, ok := errors.AsType[*driver.Error](err)
-	if !ok || e.Position != 0 {
+	if !ok {
 		return err
+	}
+	if e.Position != 0 {
+		if at := e.Position - 1; bytes && at <= len(sql) {
+			e.Position = utf8.RuneCountInString(sql[:at]) + 1
+		}
+		return e
 	}
 	text, ok := strings.CutPrefix(e.Detail, "source SQL:\n")
 	end := strings.LastIndexByte(text, '\n')
-	if !ok || end < 0 {
+	if !ok || end <= 0 {
 		return err
 	}
 	shown, caret := text[:end], text[end+1:]
 	col := strings.IndexByte(caret, '^')
-	at := strings.Index(sql, shown)
-	if col < 0 || strings.Trim(caret, " ^") != "" || at < 0 || shown == "" {
+	if col < 0 || strings.Trim(caret, " ^") != "" {
 		return err
 	}
-	at += strings.LastIndexByte(shown, '\n') + 1 + col
-	if at > len(sql) {
-		return err
+	for _, span := range dialect.Statements(sql) {
+		at := span.Start + lead(sql[span.Start:span.End])
+		rest, ok := strings.CutPrefix(sql[at:span.End], shown)
+		// What is shown ends with a line, so a statement that goes on in that line is another one.
+		if line, _, _ := strings.Cut(rest, "\n"); !ok || strings.Trim(line, " \t\r;") != "" {
+			continue
+		}
+		at += strings.LastIndexByte(shown, '\n') + 1 + col
+		if at > len(sql) {
+			return err
+		}
+		e.Position = utf8.RuneCountInString(sql[:at]) + 1
+		return e
 	}
-	e.Position = utf8.RuneCountInString(sql[:at]) + 1
-	return e
+	return err
+}
+
+// lead returns how many bytes of spaces and comments a statement starts with.
+func lead(text string) int {
+	at := 0
+	for {
+		rest := strings.TrimLeft(text[at:], " \t\r\n")
+		at = len(text) - len(rest)
+		var end int
+		switch {
+		case strings.HasPrefix(rest, "--"):
+			end = strings.IndexByte(rest, '\n')
+		case strings.HasPrefix(rest, "/*"):
+			if end = strings.Index(rest, "*/"); end >= 0 {
+				end++
+			}
+		default:
+			return at
+		}
+		if end < 0 {
+			return len(text)
+		}
+		at += end + 1
+	}
 }
 
 var typeMap = pgtype.NewMap()

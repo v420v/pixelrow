@@ -509,9 +509,36 @@ func TestErrorPlaces(t *testing.T) {
 		name string
 		sql  string
 		err  error
+		// bytes is set for a server that counts the position in bytes.
+		bytes bool
 		// want is the position of the error, counted in characters of sql from 1, and 0 for none.
 		want int
 	}{
+		{
+			name:  "counts characters where a server of the encoding SQL_ASCII counted bytes",
+			sql:   "SELECT '日本語' FORM t",
+			err:   &driver.Error{Position: 25},
+			bytes: true,
+			want:  19,
+		},
+		{
+			name: "places the error in the statement that failed, not in one before it that starts the same",
+			sql:  "SELECT * FROM t;\nSELECT * FROM",
+			err:  &driver.Error{Detail: source("SELECT * FROM", "             ^")},
+			want: 31,
+		},
+		{
+			name: "finds the statement after the comments above it",
+			sql:  "-- SELECT * FORM customers\n/* and again */ SELECT * FORM customers",
+			err:  &driver.Error{Detail: source("SELECT * FORM customers", "         ^")},
+			want: 53,
+		},
+		{
+			name: "finds the second statement of one line",
+			sql:  "SELECT 1; SELECT * FORM t",
+			err:  &driver.Error{Detail: source("SELECT * FORM t", "         ^")},
+			want: 20,
+		},
 		{
 			name: "keeps the position PostgreSQL sends",
 			sql:  "SELECT * FORM t",
@@ -566,7 +593,7 @@ func TestErrorPlaces(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e, ok := errors.AsType[*driver.Error](placed(tt.err, tt.sql))
+			e, ok := errors.AsType[*driver.Error](placed(tt.err, tt.sql, tt.bytes))
 			if !ok || e.Position != tt.want {
 				t.Errorf("got position %d want %d", e.Position, tt.want)
 			}
@@ -574,7 +601,7 @@ func TestErrorPlaces(t *testing.T) {
 	}
 	t.Run("leaves an error that no database sent as it is", func(t *testing.T) {
 		err := errors.New("connection refused")
-		if got := placed(err, "SELECT 1"); got != err {
+		if got := placed(err, "SELECT 1", false); got != err {
 			t.Errorf("got %v", got)
 		}
 	})
