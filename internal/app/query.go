@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -119,6 +120,7 @@ type result struct {
 	// total counts the rows read of a result, including those that were not kept.
 	total   int
 	command string
+	// elapsed is what reading the result took: that of one of several of a run starts where the one before it ended.
 	elapsed time.Duration
 	err     error
 
@@ -539,7 +541,11 @@ func (p *QueryPane) statusView(c *ui.Context) {
 		case r == nil:
 			ui.Text(c, locales.QueryReady()).TextColor(t.TextMuted)
 		case r.err != nil:
-			ui.Text(c, errorText(r.err)).TextColor(t.Danger).Selectable()
+			ui.Text(c, errorText(r.err)).TextColor(t.Danger).Selectable().Shrink(1).MinWidth(0)
+			// The one result of a run has no other to be told from by its time.
+			if len(p.results) > 1 {
+				ui.Text(c, formatElapsed(r.elapsed)).TextColor(t.TextMuted).Shrink(0)
+			}
 		default:
 			if r.loading {
 				ui.Spinner(c)
@@ -632,7 +638,7 @@ func (p *QueryPane) start(sql string, from int) {
 	keep := p.rowLimit()
 	w := work{conn: p.Connection, began: p.notifier.clock(), id: p.note, done: queryDone, failed: locales.NotifyQueryFailed}
 	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
-		p.record(sql, at, r)
+		p.record(sql, at, r, ran(p.results))
 		p.markError(r.err, sql, from, version)
 		// A pane that is closing belongs to a tab that is gone, which a click on a notification could not show.
 		if !p.closing {
@@ -803,17 +809,21 @@ func (p *QueryPane) cancelRun() {
 }
 
 // execute returns the result of each statement of sql, and at least one.
-// The error of a run that failed is in the last, and the time of the whole run in each.
+// The error of a run that failed is in the last.
 func (p *QueryPane) execute(ctx context.Context, sql string, keep int) []*result {
-	start := time.Now()
 	rs, err := p.read(ctx, sql, keep)
-	r := rs[len(rs)-1]
-	r.err = err
-	for _, r := range rs {
-		r.elapsed = time.Since(start)
-	}
+	rs[len(rs)-1].err = err
 	p.dropDeadConn(err)
 	return rs
+}
+
+// ran is the time of the run that gave rs, which the times of its results add up to.
+func ran(rs []*result) time.Duration {
+	var d time.Duration
+	for _, r := range rs {
+		d += r.elapsed
+	}
+	return d
 }
 
 // dropDeadConn closes the connection if err came from losing it, so that the next run connects again.
@@ -898,13 +908,23 @@ func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool
 	return r, nil
 }
 
+// read times each result as it reads it, from the end of the one before it, or from the start of the run for the first.
+// The text goes to the server in one piece, so that is when a statement's result arrived, not how long the server took over it.
 func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, error) {
+	mark := time.Now()
+	lap := func() time.Duration {
+		was := mark
+		mark = time.Now()
+		return mark.Sub(was)
+	}
 	r := &result{sql: sql, row: -1}
 	if err := p.connect(ctx); err != nil {
+		r.elapsed = lap()
 		return []*result{r}, err
 	}
 	res, err := p.conn.Query(ctx, sql)
 	if err != nil {
+		r.elapsed = lap()
 		return []*result{r}, err
 	}
 	// Rows scanned out of a database at a cost each are not read on to be counted: reading stops at what a result keeps.
@@ -925,6 +945,7 @@ func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, 
 		}
 		r.command = res.Command()
 		r.plan = planOf(p.drv, r)
+		r.elapsed = lap()
 		rs = append(rs, r)
 	}
 	err = res.Close()
@@ -932,6 +953,8 @@ func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, 
 	if err != nil || len(rs) == 0 {
 		rs = append(rs, r)
 	}
+	// What ending the run took goes to its last result, so that the times add up to that of the run.
+	rs[len(rs)-1].elapsed += lap()
 	return rs, err
 }
 
@@ -977,25 +1000,25 @@ func (p *QueryPane) alive() bool {
 }
 
 func (r *result) summary() string {
-	var s string
+	return r.outcome() + " · " + formatElapsed(r.elapsed)
+}
+
+// outcome is what came of the statement, without the time it took.
+func (r *result) outcome() string {
 	switch {
 	case len(r.columns) == 0:
-		s = r.command
-		if s == "" {
-			s = locales.ResultDone()
-		}
+		return cmp.Or(r.command, locales.ResultDone())
 	case r.planned():
-		s = locales.PlanSteps(r.plan.steps)
+		return locales.PlanSteps(r.plan.steps)
 	case r.total > len(r.rows):
-		s = locales.ResultShowingFirst(len(r.rows), r.total)
+		return locales.ResultShowingFirst(len(r.rows), r.total)
 	case r.more:
-		s = locales.ResultRowsOrMore(len(r.rows))
+		return locales.ResultRowsOrMore(len(r.rows))
 	case r.stopped:
-		s = locales.ResultStopped(len(r.rows))
+		return locales.ResultStopped(len(r.rows))
 	default:
-		s = locales.ResultRows(len(r.rows))
+		return locales.ResultRows(len(r.rows))
 	}
-	return s + " · " + formatElapsed(r.elapsed)
 }
 
 func errorText(err error) string {

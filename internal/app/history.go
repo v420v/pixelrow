@@ -35,11 +35,12 @@ func (h *history) add(e historyEntry) {
 }
 
 // record keeps the query sql, run by hand at at, with what came of it.
-func (p *QueryPane) record(sql string, at time.Time, r *result) {
+// r is the result the run ended at, and took the time of the whole run, which is more than that of r where it ran several statements.
+func (p *QueryPane) record(sql string, at time.Time, r *result, took time.Duration) {
 	if p.history == nil {
 		return
 	}
-	e := historyEntry{sql: strings.TrimSpace(sql), at: at, outcome: r.summary()}
+	e := historyEntry{sql: strings.TrimSpace(sql), at: at, outcome: r.outcome() + " · " + formatElapsed(took)}
 	if r.err != nil {
 		// An error of several lines says what went wrong in its first.
 		e.outcome, _, _ = strings.Cut(errorText(r.err), "\n")
