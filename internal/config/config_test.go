@@ -158,6 +158,31 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: "editor has an invalid size NaN: write one from 8 to 40",
 			},
 			{
+				name: "refuses fewer rows of a result than are of use",
+				text: "[results]\nmax_rows = 99\n",
+				want: "results has an invalid max_rows 99: write one from 100 to 100000",
+			},
+			{
+				name: "refuses more rows of a result than the app keeps in memory",
+				text: "[results]\nmax_rows = 100001\n",
+				want: "results has an invalid max_rows 100001: write one from 100 to 100000",
+			},
+			{
+				name: "refuses a page of a table of too few rows",
+				text: "[results]\npage_rows = 49\n",
+				want: "results has an invalid page_rows 49: write one from 50 to 10000",
+			},
+			{
+				name: "refuses a page of a table of too many rows",
+				text: "[results]\npage_rows = 10001\n",
+				want: "results has an invalid page_rows 10001: write one from 50 to 10000",
+			},
+			{
+				name: "refuses a key the results do not have",
+				text: "[results]\nrows = 500\n",
+				want: `unknown key "results.rows"`,
+			},
+			{
 				name: "refuses a key the editor does not have",
 				text: "[editor]\nfamily = \"Menlo\"\n",
 				want: `unknown key "editor.family"`,
@@ -606,6 +631,48 @@ func TestReadingTheConfigFile(t *testing.T) {
 				got, err := Load(write(t, tt.text))
 				if err != nil || got.Editor != tt.want {
 					t.Errorf("got %+v, %v, want %+v", got.Editor, err, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("for its results", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// want has a zero field for what the app decides itself.
+			want Results
+		}{
+			{
+				name: "leaves both numbers of rows to the app when the file names none",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name: "takes the rows of a result and of a page the file names",
+				text: "[results]\nmax_rows = 5000\npage_rows = 500\n",
+				want: Results{MaxRows: 5000, PageRows: 500},
+			},
+			{
+				name: "takes one number and leaves the other to the app",
+				text: "[results]\npage_rows = 200\n",
+				want: Results{PageRows: 200},
+			},
+			{
+				name: "takes the fewest rows it allows",
+				text: "[results]\nmax_rows = 100\npage_rows = 50\n",
+				want: Results{MaxRows: 100, PageRows: 50},
+			},
+			{
+				name: "takes the most rows it allows",
+				text: "[results]\nmax_rows = 100000\npage_rows = 10000\n",
+				want: Results{MaxRows: 100000, PageRows: 10000},
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.Results != tt.want {
+					t.Errorf("got %+v, %v, want %+v", got.Results, err, tt.want)
 				}
 			})
 		}

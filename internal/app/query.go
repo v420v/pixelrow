@@ -13,14 +13,16 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
 )
 
 const (
 	// maxRows is how many rows are kept of the result of a query, which is read to its end unless its rows are scanned at a cost.
+	// The config file can name another.
 	maxRows = 1000
-	// tablePage is how many rows of a table are asked for at a time.
+	// tablePage is how many rows of a table are asked for at a time, unless the config file names another.
 	tablePage = 100
 	// loadAhead is how many rows before the last one read the table shows when the next page is asked for.
 	loadAhead = 20
@@ -73,8 +75,11 @@ type QueryPane struct {
 
 	editor *editor.State
 	// font is the font of the pane's editors, read as each is built, or nil for the toolkit's own.
-	font  *ui.Font
-	split float32
+	font *ui.Font
+	// limits are how many rows the pane reads, read as each run starts, so that a result already shown keeps what it has.
+	// nil, or a zero field, is maxRows and tablePage.
+	limits *config.Results
+	split  float32
 	// inspector shows the whole value of a cell of the result.
 	inspector inspector
 
@@ -101,7 +106,7 @@ type result struct {
 	cols    []driver.Column
 	columns []ui.TableColumn
 	rows    [][]driver.Value
-	// total counts the rows read of a result, including those past maxRows that were not kept.
+	// total counts the rows read of a result, including those that were not kept.
 	total   int
 	command string
 	elapsed time.Duration
@@ -380,7 +385,7 @@ func (p *QueryPane) queryButton(c *ui.Context) {
 	b := toggleButton(c, iconCode, locales.TableQuery(), tr.queryOpen).Tooltip(locales.TableQueryTip()).Disabled(!shown).OnClick(func() {
 		if tr.queryOpen = !tr.queryOpen; tr.queryOpen {
 			all := *p.result.query
-			all.Limit, all.Offset = max(len(p.result.rows), tablePage), 0
+			all.Limit, all.Offset = max(len(p.result.rows), p.pageRows()), 0
 			sql, paged := p.drv.Select(all)
 			if !paged {
 				sql = p.result.sql
@@ -583,7 +588,9 @@ func (p *QueryPane) start(sql string) {
 	}
 
 	at := time.Now()
-	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql) }, func(r *result) { p.record(sql, at, r) })
+	// Taken here, as the limits belong to the UI thread.
+	keep := p.rowLimit()
+	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) { p.record(sql, at, r) })
 }
 
 // Reload reads the rows of the pane's table again from the first, under the condition its field holds and in the order it has.
@@ -593,7 +600,7 @@ func (p *QueryPane) Reload() {
 		return
 	}
 	p.table.where = condition(p.editor.Buffer.String())
-	p.loadTable(tablePage, false)
+	p.loadTable(p.pageRows(), false)
 }
 
 // loadTable reads the first limit rows of the pane's table, in place of those shown, whose columns keep their widths.
@@ -606,10 +613,10 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 	t := p.table
 	q := driver.Query{Schema: t.schema, Table: t.table, Where: t.where, Order: t.order, Limit: limit}
 	// Taken here, as the pane's fields belong to the UI thread.
-	editable := !p.ReadOnly
+	editable, keep := !p.ReadOnly, p.rowLimit()
 	p.begin(func(ctx context.Context) []*result {
 		start := time.Now()
-		r, err := p.readTable(ctx, q, editable)
+		r, err := p.readTable(ctx, q, editable, keep)
 		r.err, r.elapsed = err, time.Since(start)
 		p.dropDeadConn(err)
 		return []*result{r}
@@ -643,6 +650,20 @@ func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *
 	}()
 }
 
+func (p *QueryPane) rowLimit() int {
+	if p.limits != nil && p.limits.MaxRows > 0 {
+		return p.limits.MaxRows
+	}
+	return maxRows
+}
+
+func (p *QueryPane) pageRows() int {
+	if p.limits != nil && p.limits.PageRows > 0 {
+		return p.limits.PageRows
+	}
+	return tablePage
+}
+
 func (p *QueryPane) busy() bool {
 	return p.running || p.result != nil && p.result.loading
 }
@@ -668,7 +689,7 @@ func (p *QueryPane) loadMore() {
 // nextPage reads the rows of the table that come after those of r, and puts them at its end.
 func (p *QueryPane) nextPage(r *result) {
 	q := *r.query
-	q.Limit, q.Offset = tablePage, len(r.rows)
+	q.Limit, q.Offset = p.pageRows(), len(r.rows)
 	sql, _ := p.drv.Select(q)
 	ctx, cancel := context.WithCancel(context.Background())
 	r.loading, p.cancel = true, cancel
@@ -684,7 +705,7 @@ func (p *QueryPane) nextPage(r *result) {
 		p.update(func() {
 			r.loading = false
 			r.rows = append(r.rows, rows...)
-			r.more = err == nil && len(rows) == tablePage
+			r.more = err == nil && len(rows) == q.Limit
 			// A page that failed says why in place of the count of the rows read so far, which stay, and no other is asked for.
 			if err != nil {
 				r.pageErr, r.stopped = err, true
@@ -730,9 +751,9 @@ func (p *QueryPane) cancelRun() {
 
 // execute returns the result of each statement of sql, and at least one.
 // The error of a run that failed is in the last, and the time of the whole run in each.
-func (p *QueryPane) execute(ctx context.Context, sql string) []*result {
+func (p *QueryPane) execute(ctx context.Context, sql string, keep int) []*result {
 	start := time.Now()
-	rs, err := p.read(ctx, sql)
+	rs, err := p.read(ctx, sql, keep)
 	r := rs[len(rs)-1]
 	r.err = err
 	for _, r := range rs {
@@ -782,7 +803,7 @@ func (p *QueryPane) page(ctx context.Context, sql string, limit int) (cols []dri
 }
 
 // readTable reads the rows q asks for of the pane's table. It runs off the UI thread, holding the session.
-func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool) (*result, error) {
+func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool, keep int) (*result, error) {
 	r := &result{row: -1}
 	if err := p.connect(ctx); err != nil {
 		return r, err
@@ -802,7 +823,7 @@ func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool
 	// A database that takes no page is not read past what a result keeps.
 	limit := 0
 	if !paged {
-		limit = maxRows
+		limit = keep
 	}
 	cols, rows, stopped, err := p.page(ctx, r.sql, limit)
 	if err != nil {
@@ -820,7 +841,7 @@ func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool
 	return r, nil
 }
 
-func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
+func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, error) {
 	r := &result{sql: sql, row: -1}
 	if err := p.connect(ctx); err != nil {
 		return []*result{r}, err
@@ -836,11 +857,11 @@ func (p *QueryPane) read(ctx context.Context, sql string) ([]*result, error) {
 		r := &result{sql: sql, row: -1}
 		r.setColumns(res.Columns())
 		for res.Next() {
-			if r.total == maxRows && scan != nil && scan.Scanning() {
+			if r.total == keep && scan != nil && scan.Scanning() {
 				r.stopped = true
 				break
 			}
-			if r.total < maxRows {
+			if r.total < keep {
 				r.rows = append(r.rows, res.Row())
 			}
 			r.total++

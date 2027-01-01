@@ -258,6 +258,21 @@ type Editor struct {
 // The sizes an [editor] table can give, in DIPs: below, the text cannot be read, and above, a line no longer fits a pane.
 const minEditorSize, maxEditorSize = 8, 40
 
+// Results is the [results] table: how many rows the app reads.
+type Results struct {
+	// MaxRows is how many rows of the result of a query the app keeps, or 0 for the app's own.
+	MaxRows int
+	// PageRows is how many rows of a table the app loads at a time, or 0 for the app's own.
+	PageRows int
+}
+
+// What a [results] table can give: below, a result shows too little to be of use, and above, it takes the memory the limits are there to spare.
+// A page is no smaller than a window shows of a table, which would otherwise ask for one page after another to fill itself.
+const (
+	minMaxRows, maxMaxRows   = 100, 100000
+	minPageRows, maxPageRows = 50, 10000
+)
+
 type File struct {
 	// Connections are in the order the file lists them.
 	Connections []Connection
@@ -273,6 +288,7 @@ type File struct {
 	// ForgetTabs is set when the app is to keep no tabs from one run to the next, by restore_tabs = false.
 	ForgetTabs bool
 	Editor     Editor
+	Results    Results
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -314,6 +330,10 @@ func Load(path string) (File, error) {
 			Font string   `toml:"font"`
 			Size *float64 `toml:"size"`
 		} `toml:"editor"`
+		Results struct {
+			MaxRows  *int `toml:"max_rows"`
+			PageRows *int `toml:"page_rows"`
+		} `toml:"results"`
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
@@ -346,6 +366,18 @@ func Load(path string) (File, error) {
 			return File{}, fmt.Errorf("editor has an invalid size %v: write one from %d to %d", *size, minEditorSize, maxEditorSize)
 		}
 		out.Editor.Size = *size
+	}
+	if n := file.Results.MaxRows; n != nil {
+		if *n < minMaxRows || *n > maxMaxRows {
+			return File{}, fmt.Errorf("results has an invalid max_rows %d: write one from %d to %d", *n, minMaxRows, maxMaxRows)
+		}
+		out.Results.MaxRows = *n
+	}
+	if n := file.Results.PageRows; n != nil {
+		if *n < minPageRows || *n > maxPageRows {
+			return File{}, fmt.Errorf("results has an invalid page_rows %d: write one from %d to %d", *n, minPageRows, maxPageRows)
+		}
+		out.Results.PageRows = *n
 	}
 	for name, space := range file.Spaces {
 		colors := space.Colors

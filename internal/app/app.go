@@ -958,6 +958,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.font = &a.connections.font
+	pane.limits = &a.connections.limits
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
 	if a.histories == nil {
 		a.histories = map[string]*history{}

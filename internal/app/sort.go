@@ -46,7 +46,7 @@ func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 		p.sorted.order = slices.Clone(r.sort)
 		// Edits not yet committed would be lost to the rows read again, so the rows read are sorted then.
 		if r.edits.count() == 0 {
-			p.loadTable(tablePage, false)
+			p.loadTable(p.pageRows(), false)
 			return
 		}
 	}

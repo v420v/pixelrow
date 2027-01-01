@@ -37,7 +37,7 @@ A name that needs quoting, such as a keyword or a name with uppercase letters or
 The status line shows how many rows were read and how long the query took, or what the statement did, such as `UPDATE 3`.
 
 - Running several statements gives one tab per result: **Result 1**, **Result 2**, and so on.
-- The app keeps the first 1,000 rows of a result, and tells you if the query returned more: **Showing first 1,000 of 52,340 rows**.
+- The app keeps the first 1,000 rows of a result, and tells you if the query returned more: **Showing first 1,000 of 52,340 rows**. To keep more or fewer, set [`max_rows`](../config-file/#results) in the config file.
 - A database error is shown as the database reported it, with its detail and hint when it provides them.
 
 Click a header to sort the rows by that column, and click again to sort descending. `NULL` comes after every value, or before every value when descending.
@@ -77,7 +77,7 @@ PixelRow shows every other plan as rows:
 - The table that `EXPLAIN` returns in MySQL and MariaDB.
 - The plans that `EXPLAIN (OPT)` and `EXPLAIN (VEC)` return in CockroachDB.
 - The instructions that `EXPLAIN` returns in SQLite.
-- A plan of more than 1,000 rows.
+- A plan of more rows than a result keeps, which is 1,000 unless you set `max_rows`.
 
 ## Row numbers
 
