@@ -506,4 +506,26 @@ BEGIN
 END
 $$;
 
+-- Triggers: one on a partitioned table, which the server copies to every partition, two of one name on two tables, and one whose name needs quoting.
+-- They only tell whoever listens that rows changed, and are made once the rows are in, so they change none.
+CREATE FUNCTION showcase.announce() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM pg_notify('changes', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME || ' ' || TG_OP);
+    RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER events_announce AFTER INSERT ON audit.events
+FOR EACH ROW EXECUTE FUNCTION showcase.announce();
+
+CREATE TRIGGER announce AFTER INSERT OR UPDATE OR DELETE ON showcase.serials
+FOR EACH STATEMENT EXECUTE FUNCTION showcase.announce();
+
+CREATE TRIGGER announce AFTER INSERT OR UPDATE OR DELETE ON showcase.empty_table
+FOR EACH STATEMENT EXECUTE FUNCTION showcase.announce();
+
+CREATE TRIGGER "Announce Mixed Case" AFTER UPDATE OF "select" ON showcase."Mixed Case Table"
+FOR EACH ROW WHEN (OLD."select" IS DISTINCT FROM NEW."select") EXECUTE FUNCTION showcase.announce();
+
 ANALYZE;

@@ -178,6 +178,7 @@ func New(o Options) *App {
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine
 	a.connections.onSequence = a.openSequence
+	a.connections.onTrigger = a.openTrigger
 	a.connections.onRole = a.openRole
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
@@ -953,6 +954,10 @@ func (a *App) openRoutine(conn, schema string, r driver.Routine, read func(done 
 
 func (a *App) openSequence(conn, schema, name string, read func(done func(ddl string, err error))) {
 	a.openText(conn, "\x00sequence\x00"+schema+"\x00"+name, name, read)
+}
+
+func (a *App) openTrigger(conn, schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
+	a.openText(conn, "\x00trigger\x00"+schema+"\x00"+triggerKey(t), t.Name, read)
 }
 
 func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {

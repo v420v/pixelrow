@@ -429,3 +429,30 @@ func TestSequences(t *testing.T) {
 		})
 	}
 }
+
+func TestTheStatementOfWhatIsShown(t *testing.T) {
+	tests := []struct {
+		name    string
+		columns []string
+		want    string
+	}{
+		{
+			name:    "reads the statement of a function from the column named for it",
+			columns: []string{"Function", "sql_mode", "Create Function", "character_set_client"},
+			want:    "Create Function",
+		},
+		{
+			name:    "reads the statement of a trigger from the column of what was written",
+			columns: []string{"Trigger", "sql_mode", "SQL Original Statement", "character_set_client", "Created"},
+			want:    "SQL Original Statement",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			at := slices.IndexFunc(tt.columns, statementColumn)
+			if at < 0 || tt.columns[at] != tt.want {
+				t.Errorf("got the column at %d of %q want %q", at, tt.columns, tt.want)
+			}
+		})
+	}
+}

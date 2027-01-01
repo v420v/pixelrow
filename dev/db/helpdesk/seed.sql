@@ -230,3 +230,14 @@ SELECT a.id AS agent_id, a.name, a.team, COUNT(t.id) AS tickets, SUM(t.status IN
 FROM agents AS a
 LEFT JOIN tickets AS t ON t.assignee_id = a.id
 GROUP BY a.id;
+
+-- A trigger, made once the rows are in, so it changes none.
+DELIMITER //
+CREATE TRIGGER satisfaction_ratings_solved BEFORE INSERT ON satisfaction_ratings
+FOR EACH ROW
+BEGIN
+    IF (SELECT solved_at FROM tickets WHERE id = NEW.ticket_id) IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'a ticket is rated once it is solved';
+    END IF;
+END//
+DELIMITER ;

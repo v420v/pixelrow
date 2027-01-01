@@ -1176,6 +1176,58 @@ func (msgs Messages) SidebarSequence() string {
 	return Catalog.Format(msgs.locale, "sidebarSequence", nil)
 }
 
+// SidebarTriggers says "Triggers"
+// in the language the app shows.
+//
+// The folder of the triggers of a schema, after its sequences. A trigger is
+// what a database runs by itself when the rows of a table change.
+func SidebarTriggers() string { return In(i18n.Locale()).SidebarTriggers() }
+
+// SidebarTriggers says "Triggers"
+// in the language of msgs.
+//
+// The folder of the triggers of a schema, after its sequences. A trigger is
+// what a database runs by itself when the rows of a table change.
+func (msgs Messages) SidebarTriggers() string {
+	return Catalog.Format(msgs.locale, "sidebarTriggers", nil)
+}
+
+// SidebarTriggerTable says "Trigger on {table}"
+// in the language the app shows.
+//
+// The tooltip of a trigger in the tree. {table} is the name of the table
+// the trigger is on.
+func SidebarTriggerTable(table string) string { return In(i18n.Locale()).SidebarTriggerTable(table) }
+
+// SidebarTriggerTable says "Trigger on {table}"
+// in the language of msgs.
+//
+// The tooltip of a trigger in the tree. {table} is the name of the table
+// the trigger is on.
+func (msgs Messages) SidebarTriggerTable(table string) string {
+	return Catalog.Format(msgs.locale, "sidebarTriggerTable", map[string]any{"table": table})
+}
+
+// SidebarTriggerOn says "{name} on {table}"
+// in the language the app shows.
+//
+// How the tree names a trigger when another trigger of its schema has the
+// same name. {name} is the name of the trigger, and {table} that of the
+// table it is on.
+func SidebarTriggerOn(name string, table string) string {
+	return In(i18n.Locale()).SidebarTriggerOn(name, table)
+}
+
+// SidebarTriggerOn says "{name} on {table}"
+// in the language of msgs.
+//
+// How the tree names a trigger when another trigger of its schema has the
+// same name. {name} is the name of the trigger, and {table} that of the
+// table it is on.
+func (msgs Messages) SidebarTriggerOn(name string, table string) string {
+	return Catalog.Format(msgs.locale, "sidebarTriggerOn", map[string]any{"name": name, "table": table})
+}
+
 // SidebarFunction says "Function"
 // in the language the app shows.
 //
