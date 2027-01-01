@@ -42,6 +42,7 @@ func (sessionConn) Tables(context.Context, string) ([]driver.Table, error) {
 }
 func (sessionConn) Routines(context.Context, string) ([]driver.Routine, error) { return nil, nil }
 func (sessionConn) Sequences(context.Context, string) ([]string, error)        { return nil, nil }
+func (sessionConn) Triggers(context.Context, string) ([]driver.Trigger, error) { return nil, nil }
 func (sessionConn) Roles(context.Context) ([]driver.Role, error)               { return nil, nil }
 
 func (c sessionConn) Sessions(context.Context) ([]driver.Session, error) {
