@@ -60,8 +60,10 @@ type connForm struct {
 	color                                                      ui.Color
 	sshOpen                                                    bool
 	sshHost, sshUser, sshPort, sshKey                          string
-	optionsOpen                                                bool
-	options                                                    []option
+	// passwordFile is the file to look the password up in, or "" for the one of the kind.
+	passwordFile string
+	optionsOpen  bool
+	options      []option
 	// secrets holds the secrets as typed, in the fields secretsOf points at, where "" keeps what is saved.
 	secrets config.Connection
 	// saved tells by key whether a secret is saved, which an empty field keeps, and cleared whether the user asked to remove it.
@@ -117,7 +119,8 @@ func (e *connEditor) formOf(prev config.Connection) *connForm {
 		host: prev.Host, port: portText(prev.Port), user: prev.User, database: prev.Database, path: prev.Path, space: prev.Space, group: prev.Group,
 		readOnly: prev.ReadOnly, sshOpen: prev.SSH.Host != "",
 		sshHost: prev.SSH.Host, sshUser: prev.SSH.User, sshPort: portText(prev.SSH.Port), sshKey: prev.SSH.Key,
-		optionsOpen: len(prev.Options) > 0, saved: map[string]bool{},
+		passwordFile: prev.PasswordFile,
+		optionsOpen:  len(prev.Options) > 0, saved: map[string]bool{},
 	}
 	if prev.Color != "" {
 		f.colored, f.color = true, ui.Hex(prev.Color)
@@ -174,6 +177,12 @@ func (f *connForm) file() bool {
 	return drv != nil && drv.DefaultPort() == 0
 }
 
+// passwordFiles reports whether the kind chosen has a file that keeps passwords, which the form can name.
+func (f *connForm) passwordFiles() bool {
+	_, ok := f.drivers[f.kind].(driver.PasswordFiler)
+	return ok
+}
+
 // connection is the connection the form describes, without its secrets, checked as connections.toml is.
 func (f *connForm) connection() (config.Connection, error) {
 	conf := config.Connection{Name: strings.TrimSpace(f.name), Kind: f.kind, Space: f.space, Group: f.group, ReadOnly: f.readOnly}
@@ -195,6 +204,9 @@ func (f *connForm) connection() (config.Connection, error) {
 	}
 	var err error
 	conf.Host, conf.User, conf.Database = strings.TrimSpace(f.host), strings.TrimSpace(f.user), strings.TrimSpace(f.database)
+	if f.passwordFiles() {
+		conf.PasswordFile = strings.TrimSpace(f.passwordFile)
+	}
 	if conf.Port, err = parsePort(f.port); err != nil {
 		return config.Connection{}, err
 	}
@@ -381,7 +393,10 @@ func (e *connEditor) test() {
 			if err != nil {
 				return err
 			}
-			conf := secretsFor(conf, from, typed, cleared)
+			conf, file, err := s.filePassword(secretsFor(conf, from, typed, cleared), conf.Database)
+			if err != nil {
+				return err
+			}
 			drv := s.drivers[conf.Kind]
 			if drv == nil {
 				return fmt.Errorf("unknown kind %q of connection %q", conf.Kind, conf.Name)
@@ -397,7 +412,7 @@ func (e *connEditor) test() {
 			}
 			session, err := drv.Open(ctx, driverConfig(conf, host, port))
 			if err != nil {
-				return err
+				return fromFile(err, file)
 			}
 			defer session.Close()
 			return session.Ping(ctx)
@@ -468,6 +483,11 @@ func (e *connEditor) fields(c *ui.Context) {
 		e.hostPort(c, &f.host, &f.port, placeholder)
 		labeled(c, locales.ConnFormUser(), func() ui.Element { return input(c, &f.user) })
 		f.secretField(c, locales.ConnFormPassword(), "password", &f.secrets.Password)
+		if f.passwordFiles() {
+			labeled(c, locales.ConnFormPasswordFile(), func() ui.Element {
+				return e.fileInput(c, &f.passwordFile).Placeholder(locales.ConnFormPasswordFileDefault())
+			})
+		}
 		labeled(c, locales.ConnFormDatabase(), func() ui.Element { return input(c, &f.database) })
 	}
 	spaces := []string{}

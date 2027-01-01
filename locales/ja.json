@@ -27,6 +27,8 @@
   "connFormPort": "ポート",
   "connFormUser": "ユーザー",
   "connFormPassword": "パスワード",
+  "connFormPasswordFile": "パスワードファイル",
+  "connFormPasswordFileDefault": "空欄なら ~/.pgpass または ~/.my.cnf",
   "connFormDatabase": "データベース",
   "connFormPath": "ファイル",
   "connFormSpace": "スペース",

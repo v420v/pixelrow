@@ -25,7 +25,10 @@ type Connection struct {
 	Port     int    `toml:"port,omitzero"`
 	User     string `toml:"user,omitempty"`
 	Password string `toml:"password,omitempty"`
-	Database string `toml:"database,omitempty"`
+	// PasswordFile is the file the password is looked up in while Password is empty, or "" for the one the kind reads by itself, such as ~/.pgpass.
+	// It is absolute once loaded.
+	PasswordFile string `toml:"password_file,omitempty"`
+	Database     string `toml:"database,omitempty"`
 	// Path is the file of a database that is one, as SQLite's is, in place of Host. It is absolute once loaded.
 	Path string `toml:"path,omitempty"`
 	// SSH is the SSH server to reach Host through. Its zero value connects directly.
@@ -159,6 +162,11 @@ const template = `# Connections of PixelRow.
 # user = "postgres"
 # A password written here makes the app read this file only while it is readable by you alone (chmod 600).
 # database = "postgres"
+
+# A connection without a password takes it from ~/.pgpass (PostgreSQL, CockroachDB) or from [client] of ~/.my.cnf (MySQL, MariaDB, TiDB).
+# password_file names another file of the same kind. Either is used only while it is readable by you alone (chmod 600).
+# [connections.local]
+# password_file = "~/work/.pgpass"
 
 # A database that only an SSH server reaches: host is the database as that server sees it.
 # The server's host key must already be known: connect to it once with ssh in a terminal.
@@ -487,6 +495,12 @@ func Check(conn Connection, dir string) (Connection, error) {
 		}
 	case strings.TrimSpace(conn.Host) == "":
 		return Connection{}, fmt.Errorf("connection %q has no host, nor path for a database that is a file", conn.Name)
+	}
+	if conn.PasswordFile != "" {
+		conn.PasswordFile, err = absolute(conn.PasswordFile, dir)
+		if err != nil {
+			return Connection{}, err
+		}
 	}
 	if conn.Port < 0 || conn.Port > 65535 {
 		return Connection{}, fmt.Errorf("connection %q has an invalid port %d", conn.Name, conn.Port)
