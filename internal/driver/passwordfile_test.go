@@ -18,17 +18,18 @@ func TestPasswordFiles(t *testing.T) {
 		folder bool
 		named  bool
 		want   string
-		// wantErr is a part of the error, or "" for none.
-		wantErr string
+		// wantRefused is a part of why a password of the file must not be used, and wantErr of why it cannot be read, each "" for none.
+		wantRefused, wantErr string
 	}{
 		{name: "reads a file only its owner can read and write", mode: 0o600, want: "secret"},
 		{name: "reads a file its owner can only read", mode: 0o400, want: "secret"},
-		{name: "refuses a file the group can read, and says to run chmod 600", mode: 0o640, wantErr: "run chmod 600 '"},
-		{name: "refuses a file others can read", mode: 0o604, wantErr: "has permissions 0604"},
-		{name: "refuses a file others can only write", mode: 0o602, wantErr: "has permissions 0602"},
+		{name: "refuses the passwords of a file the group can read, and says to run chmod 600", mode: 0o640, want: "secret", wantRefused: "run chmod 600 '"},
+		{name: "refuses the passwords of a file others can read", mode: 0o604, want: "secret", wantRefused: "has permissions 0604"},
+		{name: "refuses the passwords of a file others can only write", mode: 0o602, want: "secret", wantRefused: "has permissions 0602"},
 		{name: "takes a file that is not there as one without passwords"},
+		{name: "takes a folder as a file without passwords", folder: true},
 		{name: "fails on a missing file that the connection names itself", named: true, wantErr: "there is no password file at "},
-		{name: "fails on a folder", folder: true, wantErr: "is a folder"},
+		{name: "fails on a folder that the connection names itself", folder: true, named: true, wantErr: "is not a file"},
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,15 +51,15 @@ func TestPasswordFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got, err := ReadPasswordFile(path, c.named)
-			if c.wantErr != "" {
-				if err == nil || !strings.Contains(err.Error(), c.wantErr) || !strings.Contains(err.Error(), path) {
-					t.Fatalf("got error %v, want one with %q and the path %s", err, c.wantErr, path)
+			got, refused, err := ReadPasswordFile(path, c.named)
+			has := func(err error, part string) bool {
+				if part == "" {
+					return err == nil
 				}
-				return
+				return err != nil && strings.Contains(err.Error(), part) && strings.Contains(err.Error(), path)
 			}
-			if err != nil || string(got) != c.want {
-				t.Errorf("got %q, %v, want %q", got, err, c.want)
+			if string(got) != c.want || !has(refused, c.wantRefused) || !has(err, c.wantErr) {
+				t.Errorf("got %q, refused for %v, %v, want %q, refused for %q, an error with %q", got, refused, err, c.want, c.wantRefused, c.wantErr)
 			}
 		})
 	}

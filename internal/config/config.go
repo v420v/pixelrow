@@ -161,12 +161,10 @@ const template = `# Connections of PixelRow.
 # port = 5432
 # user = "postgres"
 # A password written here makes the app read this file only while it is readable by you alone (chmod 600).
-# database = "postgres"
-
 # A connection without a password takes it from ~/.pgpass (PostgreSQL, CockroachDB) or from [client] of ~/.my.cnf (MySQL, MariaDB, TiDB).
 # password_file names another file of the same kind. Either is used only while it is readable by you alone (chmod 600).
-# [connections.local]
 # password_file = "~/work/.pgpass"
+# database = "postgres"
 
 # A database that only an SSH server reaches: host is the database as that server sees it.
 # The server's host key must already be known: connect to it once with ssh in a terminal.

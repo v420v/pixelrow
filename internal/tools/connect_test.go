@@ -84,8 +84,13 @@ func TestConnecting(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				got, env := pgConnect(tt.target)
-				if got != tt.want {
-					t.Errorf("got  %s\nwant %s", got, tt.want)
+				want := tt.want
+				// The cases are about the rest of the argument: what a target without a password adds has cases of its own below.
+				if tt.target.Password == "" {
+					want += " passfile='" + noPassfile + "'"
+				}
+				if got != want {
+					t.Errorf("got  %s\nwant %s", got, want)
 				}
 				wantEnv := tt.wantEnv
 				if wantEnv == nil {
@@ -327,6 +332,37 @@ func TestFindingAProgram(t *testing.T) {
 			}
 			if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Errorf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestPasswordFilesOfThePrograms(t *testing.T) {
+	cases := []struct {
+		name   string
+		target Target
+		want   string
+	}{
+		{
+			name:   "keeps psql and pg_dump from looking a password up themselves when the app found none",
+			target: Target{Host: "db", User: "me"},
+			want:   "--dbname=host='db' user='me' passfile='" + noPassfile + "'",
+		},
+		{
+			name:   "leaves out the passfile of the options then, which the app has read already",
+			target: Target{Host: "db", User: "me", Options: map[string]string{"passfile": "/home/me/pgpass"}},
+			want:   "--dbname=host='db' user='me' passfile='" + noPassfile + "'",
+		},
+		{
+			name:   "names no password file beside a password",
+			target: Target{Host: "db", User: "me", Password: "pw"},
+			want:   "--dbname=host='db' user='me'",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got, _ := pgConnect(c.target); got != c.want {
+				t.Errorf("got  %s\nwant %s", got, c.want)
 			}
 		})
 	}

@@ -26,7 +26,7 @@ func (d Driver) FilePassword(cfg driver.Config, file string) (password, path str
 		}
 		path = filepath.Join(home, ".my.cnf")
 	}
-	data, err := driver.ReadPasswordFile(path, file != "")
+	data, refused, err := driver.ReadPasswordFile(path, file != "")
 	if err != nil {
 		return "", "", err
 	}
@@ -40,13 +40,15 @@ func (d Driver) FilePassword(cfg driver.Config, file string) (password, path str
 	if host := client["host"]; host != "" && host != cfg.Host {
 		return "", "", nil
 	}
+	if refused != nil {
+		return "", "", refused
+	}
 	return client["password"], path, nil
 }
 
-// optionEscapes are the escapes an option file has in a value.
 var optionEscapes = strings.NewReplacer(`\\`, `\`, `\s`, " ", `\t`, "\t", `\n`, "\n", `\r`, "\r", `\b`, "\b", `\"`, `"`, `\'`, "'")
 
-// clientOptions returns the options under [client] of an option file, the last of each where it is written twice.
+// An option written twice has the value of the last.
 func clientOptions(text string) map[string]string {
 	options := map[string]string{}
 	group := ""
@@ -56,7 +58,9 @@ func clientOptions(text string) map[string]string {
 			continue
 		}
 		if line[0] == '[' {
-			group = strings.ToLower(strings.TrimSpace(strings.Trim(line, "[]")))
+			// The name ends at the first ], and what follows it on the line is not read.
+			name, _, _ := strings.Cut(line[1:], "]")
+			group = strings.ToLower(strings.TrimSpace(name))
 			continue
 		}
 		key, value, found := strings.Cut(line, "=")

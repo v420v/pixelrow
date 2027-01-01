@@ -45,6 +45,11 @@ var libpqParams = []string{
 	"sslcert", "sslcertmode", "sslkey", "sslmode", "sslnegotiation", "sslrootcert", "sslsni", "target_session_attrs",
 }
 
+// noPassfile is a path no file can have, as it lies under what is no folder.
+// The app has looked in the password file by then, by the connection's own host and port, and found nothing.
+// Without it, a program given no password looks one up itself, by the port of a tunnel or in another file than the connection names, and a dump disagrees with the tab.
+var noPassfile = os.DevNull + "/none"
+
 // pgConnect returns the argument and the environment that make psql, pg_dump and pg_restore connect to t.
 func pgConnect(t Target) (arg string, env []string) {
 	var b strings.Builder
@@ -71,6 +76,7 @@ func pgConnect(t Target) (arg string, env []string) {
 	for _, key := range slices.Sorted(maps.Keys(t.Options)) {
 		value := t.Options[key]
 		switch {
+		case key == "passfile" && t.Password == "":
 		case slices.Contains(libpqParams, key):
 			param(key, value)
 		case key == "servicefile":
@@ -83,6 +89,9 @@ func pgConnect(t Target) (arg string, env []string) {
 	}
 	if settings != "" {
 		param("options", strings.TrimSpace(settings))
+	}
+	if t.Password == "" {
+		param("passfile", noPassfile)
 	}
 	return "--dbname=" + strings.TrimSpace(b.String()), env
 }

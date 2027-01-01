@@ -82,6 +82,28 @@ func TestThePasswordFile(t *testing.T) {
 		})
 	}
 
+	t.Run("connects without a password when a file others can read keeps none for the connection", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("HOME", dir)
+		t.Setenv("PGPASSFILE", "")
+		path := filepath.Join(dir, ".pgpass")
+		if err := os.WriteFile(path, []byte("other:*:*:*:secret\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, _, err := (Driver{}).FilePassword(shop, ""); err != nil || got != "" {
+			t.Errorf("got %q, %v, want no password and no error", got, err)
+		}
+	})
+	t.Run("takes a PGPASSFILE that is no file, as /dev/null, as a file without passwords", func(t *testing.T) {
+		t.Setenv("HOME", t.TempDir())
+		t.Setenv("PGPASSFILE", os.DevNull)
+		if got, _, err := (Driver{}).FilePassword(shop, ""); err != nil || got != "" {
+			t.Errorf("got %q, %v, want no password and no error", got, err)
+		}
+	})
 	t.Run("refuses a file that others can read", func(t *testing.T) {
 		dir := t.TempDir()
 		t.Setenv("HOME", dir)

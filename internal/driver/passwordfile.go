@@ -20,31 +20,38 @@ type PasswordFiler interface {
 }
 
 // ReadPasswordFile reads the file of a PasswordFiler.
-// A file that is not there reads as an empty one, unless named is set, which it is for a file the connection names itself.
-// A file the group or others have any access to is refused. Windows has no such modes: every file there reports the same one.
-func ReadPasswordFile(path string, named bool) ([]byte, error) {
-	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if named {
-			return nil, fmt.Errorf("there is no password file at %s: create it, or change password_file", path)
-		}
-		return nil, nil
+// A file that is not there, or is no plain file, reads as an empty one, unless named is set, which it is for a file the connection names itself.
+// refused is why a password of the file must not be used, or nil: the group or others have some access to it.
+// The caller returns it once the file turns out to hold a password for the connection, so that a file that holds none keeps nothing from connecting.
+// Windows has no such modes: every file there reports the same one.
+func ReadPasswordFile(path string, named bool) (data []byte, refused, err error) {
+	// Looked at before it is opened, as opening what is no plain file, such as a pipe, can wait for ever.
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist) && named:
+		return nil, nil, fmt.Errorf("there is no password file at %q: create it, or change password_file", path)
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, nil, nil
+	case err != nil:
+		return nil, nil, err
+	case !info.Mode().IsRegular() && named:
+		return nil, nil, fmt.Errorf("password file %q is not a file: name a file in password_file", path)
+	case !info.Mode().IsRegular():
+		return nil, nil, nil
 	}
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer f.Close()
 	// The mode is taken from the open file, so that it is the mode of what gets read.
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if info.IsDir() {
-		return nil, fmt.Errorf("password file %s is a folder: name a file", path)
+	if info, err = f.Stat(); err != nil {
+		return nil, nil, err
 	}
 	if mode := info.Mode().Perm(); mode&0o077 != 0 && runtime.GOOS != "windows" {
 		quoted := "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
-		return nil, fmt.Errorf("password file %s has permissions %04o, which let others use it: run chmod 600 %s", path, mode, quoted)
+		refused = fmt.Errorf("password file %q has permissions %04o, which let others use it: run chmod 600 %s", path, mode, quoted)
 	}
-	return io.ReadAll(f)
+	data, err = io.ReadAll(f)
+	return data, refused, err
 }

@@ -245,7 +245,11 @@ func open(config, out string) (*session, error) {
 		}
 	}
 	// A connection without a password reads the password file of the home folder, which must never be the user's own.
-	if err := os.Setenv("HOME", dir); err != nil {
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Setenv("HOME", home); err != nil {
 		return nil, err
 	}
 	if err := os.Unsetenv("PGPASSFILE"); err != nil {
@@ -472,12 +476,12 @@ func (s *session) do(st step) (note string, err error) {
 		}
 	case "home":
 		name, from, ok := strings.Cut(st.arg, " ")
-		if !ok || !filepath.IsLocal(name) {
+		if !ok || !filepath.IsLocal(name) || filepath.Base(name) != name {
 			return "", fmt.Errorf("%q is not a name in the home folder and a file to copy there: write home .pgpass <path>", st.arg)
 		}
 		var text []byte
 		if text, err = os.ReadFile(strings.TrimSpace(from)); err == nil {
-			err = os.WriteFile(filepath.Join(s.dir, name), text, 0o600)
+			err = os.WriteFile(filepath.Join(s.dir, "home", name), text, 0o600)
 		}
 	case "keep":
 		if !slices.Contains([]string{"notes.db", "connections.toml", "groups.json"}, st.arg) {

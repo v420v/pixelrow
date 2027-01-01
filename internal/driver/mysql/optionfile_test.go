@@ -21,6 +21,7 @@ func TestTheOptionFile(t *testing.T) {
 	}{
 		{name: "gives the password under [client]", home: "[client]\npassword=secret\n", want: "secret", from: "home"},
 		{name: "reads the key and the value without the spaces around them", home: "[client]\n  password = secret  \n", want: "secret", from: "home"},
+		{name: "reads the group of a line that goes on after its name", home: "[client] # this laptop\npassword=secret\n", want: "secret", from: "home"},
 		{name: "gives no password of another group", home: "[mysqldump]\npassword=secret\n"},
 		{name: "gives no password written before any group", home: "password=secret\n[client]\n"},
 		{name: "ends the group at the next one", home: "[client]\nuser=app\n[mysql]\npassword=secret\n"},
@@ -66,6 +67,20 @@ func TestTheOptionFile(t *testing.T) {
 		})
 	}
 
+	t.Run("connects without a password when a file others can read keeps none for the connection", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("HOME", dir)
+		path := filepath.Join(dir, ".my.cnf")
+		if err := os.WriteFile(path, []byte("[mysql]\nprompt=me\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, _, err := (Driver{}).FilePassword(blog, ""); err != nil || got != "" {
+			t.Errorf("got %q, %v, want no password and no error", got, err)
+		}
+	})
 	t.Run("refuses a file that others can read", func(t *testing.T) {
 		if runtime.GOOS == "windows" {
 			t.Skip("Windows has no such modes")

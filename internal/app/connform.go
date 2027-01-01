@@ -177,7 +177,6 @@ func (f *connForm) file() bool {
 	return drv != nil && drv.DefaultPort() == 0
 }
 
-// passwordFiles reports whether the kind chosen has a file that keeps passwords, which the form can name.
 func (f *connForm) passwordFiles() bool {
 	_, ok := f.drivers[f.kind].(driver.PasswordFiler)
 	return ok

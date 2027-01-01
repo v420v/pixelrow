@@ -24,7 +24,7 @@ func (d Driver) FilePassword(cfg driver.Config, file string) (password, path str
 			return "", "", err
 		}
 	}
-	data, err := driver.ReadPasswordFile(path, file != "")
+	data, refused, err := driver.ReadPasswordFile(path, file != "")
 	if err != nil {
 		return "", "", err
 	}
@@ -37,6 +37,9 @@ func (d Driver) FilePassword(cfg driver.Config, file string) (password, path str
 	password = lines.FindPassword(cfg.Host, port, cmp.Or(cfg.Database, cfg.User), cfg.User)
 	if password == "" {
 		return "", "", nil
+	}
+	if refused != nil {
+		return "", "", refused
 	}
 	return password, path, nil
 }

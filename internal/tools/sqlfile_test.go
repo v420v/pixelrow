@@ -222,7 +222,7 @@ func TestRunningAFile(t *testing.T) {
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				args, _ := cockroachClient(RunOptions{Target: Target{Host: "db", Port: tt.port, User: "root"}})
+				args, _ := cockroachClient(RunOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Password: "pw"}})
 				if args[0] != tt.want {
 					t.Errorf("got %s, want %s", args[0], tt.want)
 				}

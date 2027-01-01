@@ -346,7 +346,7 @@ func TestDumping(t *testing.T) {
 		}
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
-				o := DumpOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Database: "ledger", Options: tt.options}, Schema: "public", Drop: tt.drop, Custom: tt.custom}
+				o := DumpOptions{Target: Target{Host: "db", Port: tt.port, User: "root", Password: "pw", Database: "ledger", Options: tt.options}, Schema: "public", Drop: tt.drop, Custom: tt.custom}
 				before := len(o.Options)
 				args, _ := cockroachDump(o)
 				if !slices.Equal(args, tt.want) {

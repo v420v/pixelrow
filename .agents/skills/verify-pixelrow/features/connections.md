@@ -136,9 +136,10 @@ see shop: Connected
 - `home <name> <path>` puts the file in the home folder of the run with permissions `0600`. The app reads it when the connection opens, so the step comes before the click on the connection, not before the launch.
 - For a file the connection names, write `password_file = "~/named"` in the config file and `home named <path>`.
 - The proof that the file gave the password is `see <name>: Connected` on a connection whose config has none, and for a wrong password the error under the connection, which ends with the path of the file.
-- A dump and **Run SQL File…** on that connection prove that the programs got the same password: see `dumps.md` and `files.md` for how they are driven.
+- A dump and **Run SQL File…** on that connection prove that the programs got the same password. A dump is driven as `dumps.md` says, and a SQL file with `choose <file>`, `rightclick <connection>`, `menu Run SQL File…`, `click Run`, then `see Ran <file> on <connection>`.
+- The kind of the form is no menu: `click postgres`, then `key down` and `key enter` choose the next one.
 - The servers of `rides` and `ledger` ask nobody for a password, so they prove nothing of a password file.
-- A run cannot make a file that others can read: `home` always writes `0600`. That rule is stated by the tests of `internal/driver`.
+- `home` always writes `0600`. For the error of a file that others can read, name a file by its whole path in `password_file`, and run `chmod 644` on it before the run. The error shows that path in the picture, so put the file where the path names no one, as under `/tmp`.
 - `blog` (MySQL) and `helpdesk` (MariaDB) take `home .my.cnf <path>`, with `[client]` and `password=…` in the file.
 
 ## Gotchas

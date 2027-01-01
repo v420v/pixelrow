@@ -122,17 +122,19 @@ Leave the field empty to read `~/.pgpass` or `~/.my.cnf`.
 - The file has the format of the connection's kind: the lines of `.pgpass`, or the `[client]` group of `.my.cnf`.
 - A path that starts with `~/` is relative to your home folder. Any other relative path is relative to the folder that contains the config file.
 - If the file you name isn't there, connecting fails with an error.
+- PixelRow saves the path in full, so the form shows `~/work/.pgpass` as a path from the root once saved.
 - `password_file` on a SQLite or Redis connection is an error.
 
 ### Permissions
 
-PixelRow uses a password file only if no one but you has access to it:
+PixelRow takes a password from a file only if no one but you has access to the file:
 
 ```sh
 chmod 600 ~/.pgpass
 ```
 
-If the group or others have any access to the file, connecting fails, and the error tells you which command to run.
+If the group or others have any access to a file that holds the connection's password, connecting fails, and the error tells you which command to run.
+A file that holds no password for the connection doesn't stop it from connecting.
 Windows has no such check.
 
 ### `.pgpass`
@@ -151,7 +153,7 @@ PixelRow reads one file, the first that is set of these:
 3. The `PGPASSFILE` environment variable.
 4. `~/.pgpass`, or `%APPDATA%\postgresql\pgpass.conf` on Windows.
 
-If that file has no line for the connection, PixelRow doesn't read the next one.
+If that file has no line for the connection, PixelRow doesn't read the next one, and `psql` and `pg_dump` don't either when PixelRow runs them.
 
 ### `.my.cnf`
 
