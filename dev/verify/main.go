@@ -37,10 +37,13 @@ const usage = `verify [flags] <script>
 A script holds one step on a line. A line that starts with # is a comment, and is kept in the report.
 
   click <text>         click what shows that text, or has it as its label, as a button with an icon alone has its tooltip
+  cmdclick <text>      click it with Cmd held, which adds a row or a cell to those chosen
+  shiftclick <text>    click it with Shift held, which chooses from the last click to it
   rightclick <text>    open the menu of what shows that text
   clickat <x> <y>      click that point of the window, for what shares its text with something before it
   rightclickat <x> <y> open the menu of what is at that point
   where <text>         say in the report where the first thing that shows that text is
+  scroll <dy> <text>   scroll what shows that text by dy points, down for more than 0
   menu <item> [> sub]  choose an item of the menu that is open
   items <name>         write the items of the menu that is open to <name>.txt: a picture does not show a menu
   closemenu            close the menu that is open
@@ -55,15 +58,20 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   clipboard <name>     write what was copied to <name>.txt, which is empty when nothing was
   forget               empty the clipboard, so that the next clipboard shows what one action copied
   texts <name>         write every text of the window to <name>.txt
-  saveas <name>        make the next dialog that asks where to save answer with that file of the evidence
+  saveas <name>        make the next dialog that asks where to save answer with that file of the evidence;
+                       the report says the name the app suggested
   choose <path>        make the next dialog that asks for a file to open answer with that file
+  config <path>        replace the config file of the run with that file, for Reload to read
+  keep <file>          copy a file of the run into the evidence: notes.db, the SQLite database as the run left it,
+                       or connections.toml, the connections made in the run, with their passwords
   dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
-A click goes to the first thing that shows the text. Where that is not the one meant, as a schema named as its connection is, use a point:
+A click names the whole of a text, and see a part of one. A click goes to the first thing that shows the text. Where that is not the one meant, as a schema named as its connection is, use a point:
 a picture has two pixels for each point of the window.
 
 A step that fails ends the run with status 1, and with a picture and the texts of the window as it was, in failed.png and failed.txt.
+Each run starts from the config file and the SQLite database of dev/pixelrow, and changes its own copies of them.
 A name is of a file of the evidence, without a folder, and each is written once in a run.
 The files an earlier run wrote to the folder of -out are removed first, and no others.
 
@@ -98,6 +106,13 @@ func main() {
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
 	}
+	// What is in the folder before the run is not the run's, whatever its name.
+	var before []string
+	if entries, err := os.ReadDir(*out); err == nil {
+		for _, entry := range entries {
+			before = append(before, entry.Name())
+		}
+	}
 	s, err := open(config, *out)
 	if err != nil {
 		log.Fatal(err)
@@ -105,6 +120,16 @@ func main() {
 	failed := s.run(steps)
 	s.app.Close()
 	os.RemoveAll(s.dir)
+	// The app may add to the name it was given, as .gz to a dump it compresses: such a file is the run's too.
+	if entries, err := os.ReadDir(*out); err == nil {
+		for _, entry := range entries {
+			for _, saved := range s.saved {
+				if strings.HasPrefix(entry.Name(), saved+".") && !slices.Contains(s.written, entry.Name()) && !slices.Contains(before, entry.Name()) {
+					s.written = append(s.written, entry.Name())
+				}
+			}
+		}
+	}
 	s.written = append(s.written, "report.md")
 	if err := os.WriteFile(filepath.Join(*out, "report.md"), []byte(s.report.String()), 0o644); err != nil {
 		log.Fatal(err)
@@ -183,7 +208,11 @@ type session struct {
 	chosen string
 	// written are the files of the evidence so far, by name.
 	written []string
-	report  strings.Builder
+	// saved are the names given to the dialogs that ask where to save.
+	saved []string
+	// w and h are the size of the window, in points.
+	w, h   float32
+	report strings.Builder
 }
 
 func open(config, out string) (*session, error) {
@@ -193,7 +222,7 @@ func open(config, out string) (*session, error) {
 	}
 	text, err := os.ReadFile(config)
 	if err != nil {
-		return nil, fmt.Errorf("%w. Run this from the root of the repository, or name the file with -config", err)
+		return nil, fmt.Errorf("%w. Run this from the root of the repository", err)
 	}
 	// The app reads a config file only with these permissions, which a file of the repository would not keep.
 	path := filepath.Join(dir, "config.toml")
@@ -201,8 +230,11 @@ func open(config, out string) (*session, error) {
 		return nil, err
 	}
 	// The file names the SQLite database of compose.yaml by a path from its own folder.
-	if db, err := filepath.Abs(filepath.Join(filepath.Dir(config), "notes.db")); err == nil {
-		os.Symlink(db, filepath.Join(dir, "notes.db"))
+	// It is copied, so that what a run writes to it is gone with the run, as compose does for the servers.
+	if db, err := os.ReadFile(filepath.Join(filepath.Dir(config), "notes.db")); err == nil {
+		if err := os.WriteFile(filepath.Join(dir, "notes.db"), db, 0o600); err != nil {
+			return nil, err
+		}
 	}
 	s := &session{updates: make(chan func(), 256), dir: dir, out: out}
 	s.app = app.New(app.Options{
@@ -219,9 +251,14 @@ func open(config, out string) (*session, error) {
 		// With no keychain given, the connections made in a run keep their passwords in this file, which goes with the run.
 		DataPath: filepath.Join(dir, "connections.toml"),
 		Update:   func(fn func()) { s.updates <- fn },
-		SaveFile: func(string) (string, error) {
+		SaveFile: func(name string) (string, error) {
 			path := s.saveAs
 			s.saveAs = ""
+			answer := "canceled"
+			if path != "" {
+				answer = "answered with `" + filepath.Base(path) + "`"
+			}
+			fmt.Fprintf(&s.report, "- the app asked where to save `%s`: %s\n", name, answer)
 			return path, nil
 		},
 		ChooseFile: func() (string, error) {
@@ -235,7 +272,8 @@ func open(config, out string) (*session, error) {
 			return nil
 		},
 	})
-	s.tt = ui.NewTesterWith(s.app.View, 1280, 800, ui.TesterOptions{})
+	s.w, s.h = 1280, 800
+	s.tt = ui.NewTesterWith(s.app.View, int(s.w), int(s.h), ui.TesterOptions{})
 	s.tt.SetScale(scale)
 	s.tt.Frame()
 	return s, nil
@@ -266,7 +304,7 @@ func (s *session) run(steps []step) (failed bool) {
 			s.texts("failed.txt")
 			s.written = append(s.written, "failed.png", "failed.txt")
 			fmt.Fprintf(&s.report, "\n![The window when the step failed](failed.png)\n")
-			fmt.Fprintf(os.Stderr, "line %d: %s %s: %v\nThe window shows: %q\n", st.line, st.verb, st.arg, err, s.tt.Texts())
+			fmt.Fprintf(os.Stderr, "line %d: %s %s: %v\nWhat the window showed is in failed.png and failed.txt of %s\n", st.line, st.verb, st.arg, err, s.out)
 			return true
 		}
 		fmt.Fprintf(&s.report, "- `%s %s`%s\n", st.verb, st.arg, note)
@@ -287,6 +325,28 @@ func (s *session) do(st step) (note string, err error) {
 		err = s.tt.Click(st.arg)
 	case "rightclick":
 		err = s.tt.RightClick(st.arg)
+	case "cmdclick":
+		err = s.tt.ClickWith(ui.Cmd, st.arg)
+	case "shiftclick":
+		err = s.tt.ClickWith(ui.Shift, st.arg)
+	case "scroll":
+		amount, text, _ := strings.Cut(st.arg, " ")
+		var dy float64
+		if dy, err = strconv.ParseFloat(amount, 32); err != nil {
+			err = fmt.Errorf("%q is no number of points to scroll by: write scroll 300 <text>", amount)
+			break
+		}
+		r, ok := s.tt.Find(strings.TrimSpace(text))
+		if !ok {
+			err = fmt.Errorf("nothing shows %q", strings.TrimSpace(text))
+			break
+		}
+		x, y := r.X+r.W/2, r.Y+r.H/2
+		if x < 0 || y < 0 || x >= s.w || y >= s.h {
+			err = fmt.Errorf("%q is at (%.0f, %.0f), outside the window, so nothing there would scroll", strings.TrimSpace(text), x, y)
+			break
+		}
+		s.tt.Scroll(x, y, 0, float32(dy))
 	case "clickat", "rightclickat":
 		var x, y float32
 		if _, err = fmt.Sscan(st.arg, &x, &y); err != nil {
@@ -367,8 +427,25 @@ func (s *session) do(st step) (note string, err error) {
 			note = fmt.Sprintf(" → [%s](%s)", file, file)
 		}
 	case "saveas":
+		s.saved = append(s.saved, file)
 		if s.saveAs, err = filepath.Abs(filepath.Join(s.out, file)); err == nil {
 			note = fmt.Sprintf(" → [%s](%s)", file, file)
+		}
+	case "config":
+		var text []byte
+		if text, err = os.ReadFile(st.arg); err == nil {
+			err = os.WriteFile(filepath.Join(s.dir, "config.toml"), text, 0o600)
+		}
+	case "keep":
+		if !slices.Contains([]string{"notes.db", "connections.toml"}, st.arg) {
+			return "", fmt.Errorf("%q is no file of the run to keep: write notes.db or connections.toml", st.arg)
+		}
+		var data []byte
+		if data, err = os.ReadFile(filepath.Join(s.dir, st.arg)); err == nil {
+			// connections.toml holds the passwords typed in the run, as a run has no keychain.
+			if err = os.WriteFile(filepath.Join(s.out, file), data, 0o600); err == nil {
+				note = fmt.Sprintf(" → [%s](%s)", file, file)
+			}
 		}
 	case "choose":
 		if _, err = os.Stat(st.arg); err == nil {
@@ -380,6 +457,7 @@ func (s *session) do(st step) (note string, err error) {
 		var w, h int
 		if _, err = fmt.Sscan(st.arg, &w, &h); err == nil {
 			s.tt.SetSize(w, h)
+			s.w, s.h = float32(w), float32(h)
 		}
 	default:
 		return "", fmt.Errorf("no step is named %q: run with -h for those there are", st.verb)
@@ -394,7 +472,7 @@ func (s *session) do(st step) (note string, err error) {
 }
 
 // extensions are what the steps that write a file of the evidence put after its name.
-var extensions = map[string]string{"shot": ".png", "clipboard": ".txt", "texts": ".txt", "items": ".txt", "saveas": ""}
+var extensions = map[string]string{"shot": ".png", "clipboard": ".txt", "texts": ".txt", "items": ".txt", "saveas": "", "keep": ""}
 
 // name returns the file of the evidence a step writes, and refuses one outside the folder or written before in the run,
 // so that no step replaces the evidence of another, the report, or a file of the repository.
@@ -436,7 +514,7 @@ func (s *session) until(cond func() bool) error {
 		case <-tick.C:
 			s.tt.Advance(50 * time.Millisecond)
 		case <-deadline:
-			return fmt.Errorf("waited %s for it. Are the databases up? Run: docker compose up -d --wait", patience)
+			return fmt.Errorf("waited %s for it, and the window never showed it", patience)
 		}
 	}
 	return nil

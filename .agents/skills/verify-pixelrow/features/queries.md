@@ -27,6 +27,10 @@ see 1 row ·
 
 ## Gotchas
 
+- A count of a thousand or more has a separator: `see 2,500 rows ·`.
+- A result keeps 1,000 rows, and says `Showing first 1,000 of 5,000 rows` past that. `SELECT * FROM orders` on `shop` returns 5,000.
+- `key escape` before `key cmd+enter` closes the completions, which would otherwise be in the picture.
+
 - The editor has the focus in a new tab, so `type` goes to it. After a click elsewhere it does not.
 - `type` with `\n` writes several lines. The completions may open while typing: `key escape` closes them.
 - A statement that writes on a read-only connection is refused, which is the result to prove there.

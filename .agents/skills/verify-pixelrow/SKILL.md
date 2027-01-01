@@ -17,7 +17,8 @@ Verify a change you did not write where you can. The one who wrote it tends to d
 docker compose up -d --wait
 ```
 
-This drops what the servers hold and fills them again from `dev/db`, so every run starts from the same data.
+This drops what the servers hold and fills them again from `dev/db`, so every run after it starts from the same data.
+What a run commits to a server stays until the next `up`. The SQLite database is copied for each run, so it starts the same every time.
 It is ready when the command returns: `--wait` waits for the seeds too.
 There is no app to start: each run of `dev/verify` starts its own and ends it.
 
@@ -28,7 +29,7 @@ docker compose ps --format '{{.Service}} {{.Status}}'
 go build ./... && go run ./dev/verify -out build/evidence/doctor .agents/skills/verify-pixelrow/journeys/table.steps
 ```
 
-Every server is `Up`, the seeds have exited, and the run ends with `wrote build/evidence/doctor/report.md` and exit status 0.
+Every service listed is `Up`, and the run ends with `wrote build/evidence/doctor/report.md` and exit status 0. Read the status of the run itself, not of a pipe after it.
 If the run fails on a step that waits, the databases are not up.
 The compose project is named `pixelrow` in every checkout, so a second checkout shares these containers: `up` there fills them again, and `down` there stops them for both. Look at `docker compose ps` before `up`, to know whether they were yours to stop.
 
@@ -46,7 +47,9 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 
 | Step | What it does |
 | --- | --- |
-| `click <text>`, `rightclick <text>` | Clicks what shows that text or has it as its label, such as **Export** |
+| `click <text>`, `rightclick <text>` | Clicks what shows that text or has it as its label, such as **Export**. The text is the whole of it |
+| `shiftclick <text>`, `cmdclick <text>` | Clicks with the key held, to choose several rows or cells |
+| `scroll <dy> <text>` | Scrolls what shows that text by that many points |
 | `menu <item>` | Chooses an item of the open menu, spelled as the English catalog spells it, `…` included |
 | `type <text>`, `key cmd+enter` | Types into what has the focus, and presses keys |
 | `see <part>`, `gone <part>`, `wait <text>` | Waits up to 20 seconds for the window to show it, and fails if it does not |
@@ -54,10 +57,16 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 | `items <name>` | Writes the items of the open menu. A `shot` does not show a menu |
 | `refused <step>` | Passes only if the app refuses a `click`, `rightclick` or `menu`: an item that is disabled, or a menu that a disabled button did not open |
 | `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
-| `saveas <name>` | Makes the next save dialog answer with that file of the evidence |
+| `saveas <name>` | Makes the next save dialog answer with that file of the evidence. The report says the name the app suggested |
+| `config <path>` | Replaces the config file of the run with that file, for **Reload** to read |
+| `keep notes.db`, `keep connections.toml` | Copies the run's SQLite database, or the connections made in the run, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
 | `choose <path>` | Makes the next dialog that opens a file answer with that file |
 
 - Name things by their text. A button with an icon alone is named by its tooltip, as `locales/en.json` has it.
+- `click` takes the whole text of a thing, and `see` a part of one.
+- What a text field holds is not a text of the window: `see` does not find it, and `texts` lists the labels alone. Prove it with a `shot`. `click <label>` puts the focus in the field of that label, and `key cmd+a` before `type` replaces what it holds.
+- `items` lists an item whether or not it is disabled. `refused menu <item>` is what shows that it is.
+- `refused` leaves the menu open: `closemenu` before the next `rightclick`.
 - End every action with a `see` of what it should cause. A `shot` right after a `click` may be of the window before the database answered.
 - `see` a text that only the new state has. With a second tab or an open tree, `see tables ·` is true already from the one before: write the whole of it, as `see 9 tables · 0 relations`.
 - The window has the texts of the tab in front alone, so a click on a button of a tab goes to that tab.
@@ -80,8 +89,10 @@ What counts as proof:
 - **The user's path.** Reach the feature as a user does, through the tree, a menu or a key. A test that calls the function is not this.
 - **The action and its result.** A `shot` before and one after, or a `see` of the text that only the result shows.
 - **The side effect, not only the screen.** After an export, read the file. After an edit is committed, ask the database, with a query in the app or with `docker compose exec`. After a copy, read the `clipboard` file.
+- **A round trip for what is to be read back.** Statements the app wrote are proved by running them: into an empty copy of the table, with only the table's name changed, then comparing the rows both ways. The `mysql` client turns CR LF into LF unless run with `--binary-mode`.
 - **What must not happen.** For a read-only connection, or a disabled item, show that the action is refused: `refused` for a click or a menu that must not go through, and `forget` then `clipboard` for a copy that must not happen. In an open menu, `refused` fails on an item that is not there, so a misspelled one is not read as a refusal. Where a disabled button opened no menu, any item is refused, so say in a `#` line which button it was, and add a `shot` that shows it dimmed. Never end a script with a step meant to fail, as its status would read as a failure.
 - **Both states where looks changed.** Run once with `dark` as the first step.
+- **Small evidence.** Export or dump a small table where any table shows the point, and a large one once.
 
 Look at every picture yourself with the Read tool before reporting. A run that passed says the texts were there, not that the screen looks right.
 
