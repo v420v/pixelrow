@@ -10,8 +10,11 @@ The page of the website that describes the feature is the longer text: `website/
 | Queries | [queries.md](queries.md) | `journeys/query.steps` |
 | Export and files | [files.md](files.md) | `journeys/export.steps` |
 | ER diagrams | [diagrams.md](diagrams.md) | `journeys/diagram.steps` |
+| Editing rows | [editing.md](editing.md) | `journeys/editing.steps` |
+| Dumps | [dumps.md](dumps.md) | `journeys/dump.steps` |
+| Redis keys | [redis.md](redis.md) | `journeys/redis.steps` |
 
-Not mapped yet: editing rows, the connection dialog, importing from other clients, dumps and SQL files, SSH tunnels, Redis keys, read-only connections, spaces and their colors.
+Not mapped yet: the connection dialog, importing from other clients, SQL files, SSH tunnels, read-only connections, spaces and their colors, the keys of the config file.
 Add the file when a change touches one.
 
 ## The data
@@ -27,4 +30,20 @@ Add the file when a change touches one.
 | `helpdesk` | Content | MariaDB | |
 | `rides` | Connections | TiDB | |
 | `ledger` | Connections | CockroachDB | |
-| `notes` | Connections | SQLite | |
+| `notes` | Connections | SQLite | schema `main`, which opens by itself |
+
+Tables for the awkward cases:
+
+| Case | Where |
+| --- | --- |
+| Every type, with a binary column in the middle | `showcase.data_types` of `shop` (`a_bytea`) and of `blog` |
+| Names that need quoting | `showcase."Mixed Case Table"` of `shop`, with the columns `select`, `with space` and `日本語の列` |
+| No primary key | `showcase.no_primary_key` of `shop` |
+| Many rows | `showcase.many_rows`: 250,000 in `shop`, 200,000 in `blog`. `orders` of `shop` has 5,000, and `customers` 500 |
+| A generated column | `order_items.line_total` of `shop`, `posts.word_count` of `blog`, `notes.word_count` of `notes` |
+| A key of two columns without a default | `order_items` of `shop` |
+| A column without a type, holding a blob in its first row | `settings.value` of `notes` |
+| A read-only connection, with an option | `warehouse` |
+| Foreign keys to another schema | `fact` of `warehouse` |
+
+A value the seed does not have, as a text with `|`, is added from outside before the run, and is gone at the next `docker compose up -d --wait`.

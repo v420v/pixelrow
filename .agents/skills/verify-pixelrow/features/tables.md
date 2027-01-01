@@ -24,6 +24,10 @@ shot table
 
 ## Gotchas
 
+- The next page loads once a row within 20 of the last is in view: `scroll 4000 <a cell's text>`, then `see 200+ rows ·`. `key pagedown` after a click on a cell moves about 25 rows.
+- With a second tab open, `see 100+ rows ·` is true already from the one before. `see Close <connection> <table>`, the label of the new tab's close button, waits for the tab itself.
+- `click` names the whole of a text, so the line under the rows is not clicked by `100+ rows ·`.
+
 - The rows are there once the line shows `rows ·`. Before that a `shot` is of an empty tab.
 - A table of 100 rows or fewer shows its count without the `+`.
 - The time in the line changes from run to run, so `see` the part before it.

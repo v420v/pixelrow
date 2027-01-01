@@ -28,4 +28,6 @@ The file is in the evidence folder. Read it: the first line is the names of the 
 
 - Without `saveas` before it, the dialog is canceled and nothing is written.
 - An export reads every row of the table, not only the page in view, so the count is the table's.
-- The dumps and **Run SQL File…** run the databases' own programs, and are not mapped yet.
+- The report says the name the app suggested to the save dialog, as `shop-customers.csv`, which is how to show the extension of a format.
+- An export of a table of many rows is tens of megabytes in the evidence. One format of one such table shows that every row is written.
+- The dumps are in [dumps.md](dumps.md). **Run SQL File…** is not mapped yet.

@@ -33,4 +33,4 @@ shot all-columns
 
 - The diagram is painted, so the names of its tables and columns are not texts of the window: `see posts` waits for nothing the diagram draws. The proof of what it draws is the picture, so look at it.
 - The summary is a text, and is there once the diagram is read: wait for it before the first `shot`.
-- The schema `blog` is clicked by its place: see [connections.md](connections.md).
+- The schema `blog` is clicked by its place: see [connections.md](connections.md). Every other schema is clicked by its name, as `rightclick showcase`.

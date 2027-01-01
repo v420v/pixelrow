@@ -1,0 +1,8 @@
+# The keys of a Redis database are listed as rows.
+click Shop
+click cache
+see cache: Connected
+see session:*
+click *
+see First 1,000 rows, reading stopped
+shot keys

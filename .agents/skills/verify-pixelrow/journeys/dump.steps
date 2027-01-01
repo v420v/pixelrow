@@ -1,0 +1,12 @@
+# A table is dumped to a SQL file by the database's own program.
+click Content
+click blog
+see blog: Connected
+rightclick tags
+menu Dump Table…
+see Dump blog.tags
+shot dialog
+saveas tags.sql
+click Dump…
+see Dumped blog.tags to tags.sql
+shot dumped
