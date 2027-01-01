@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -424,15 +425,11 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 		SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull, pg_get_expr(d.adbin, d.adrelid),
 			`+primary+`,
 			a.attidentity, a.attgenerated, CASE WHEN $3::text IN ('r', 'p') THEN pg_get_serial_sequence($2, a.attname) END,
-			a.atttypid
+			a.atttypid, (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)::text FROM pg_enum e WHERE e.enumtypid = a.atttypid)
 		FROM pg_attribute a
 		LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
 		WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped AND `+c.shown("a", primary)+`
 		ORDER BY a.attnum`, oid, name, relkind)
-	if err != nil {
-		return nil, err
-	}
-	labels, err := c.enumLabels(ctx, oid)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +444,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			PrimaryKey: string(r[4]) == "t",
 			// An identity column takes a value unless it is GENERATED ALWAYS, which attidentity writes as a.
 			Generated: string(r[6]) != "" || string(r[5]) == "a",
-			Values:    valuesOf(uint32(typ), labels[string(r[0])]),
+			Values:    valuesOf(uint32(typ), r[9]),
+			TimeOnly:  timeOnly(uint32(typ)),
 		}
 		info.Columns = append(info.Columns, col)
 
@@ -905,29 +903,23 @@ func typeName(oid uint32) string {
 	return "oid " + strconv.FormatUint(uint64(oid), 10)
 }
 
-// enumLabels returns the labels of each column of the table oid whose type is an enum, by the name of the column, in the order of the type.
-func (c *conn) enumLabels(ctx context.Context, oid string) (map[string][]string, error) {
-	rows, err := c.read(ctx, `
-		SELECT a.attname, e.enumlabel
-		FROM pg_attribute a JOIN pg_enum e ON e.enumtypid = a.atttypid
-		WHERE a.attrelid = $1::oid AND a.attnum > 0 AND NOT a.attisdropped
-		ORDER BY a.attnum, e.enumsortorder`, oid)
-	if err != nil {
-		return nil, err
-	}
-	labels := map[string][]string{}
-	for _, r := range rows {
-		labels[string(r[0])] = append(labels[string(r[0])], string(r[1]))
-	}
-	return labels, nil
-}
-
-// valuesOf returns the values a column of the type oid takes: labels for an enum, which alone has any, and for a boolean the two letters the server writes one as, which it reads back too.
-func valuesOf(oid uint32, labels []string) []string {
+// valuesOf returns the values a column of the type oid takes.
+// labels are those of an enum, as the JSON array the server made of them, and nil for any other type.
+// A boolean takes the two letters the server writes one as, which it reads back too.
+func valuesOf(oid uint32, labels []byte) []string {
 	if oid == pgtype.BoolOID {
 		return []string{"t", "f"}
 	}
-	return labels
+	var values []string
+	// Labels that cannot be read leave the column one that takes any value, which is how it was edited before.
+	if json.Unmarshal(labels, &values) != nil {
+		return nil
+	}
+	return values
+}
+
+func timeOnly(oid uint32) bool {
+	return oid == pgtype.TimeOID || oid == pgtype.TimetzOID
 }
 
 func kindOf(oid uint32) driver.ColumnKind {

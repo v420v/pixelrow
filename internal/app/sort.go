@@ -31,7 +31,8 @@ type sortKey struct {
 func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 	keys, ok := r.sortKeys()
 	// A page on its way would arrive out of order, and a commit ends by reading the rows again.
-	if !ok || p.busy() {
+	// A text in the value panel that is not JSON stays there, and the rows as they are.
+	if !ok || p.busy() || !r.closeEdit() {
 		r.sort = slices.Clone(r.sortWas)
 		return
 	}
@@ -45,7 +46,7 @@ func (p *QueryPane) sortBy(c *ui.Context, r *result) {
 		r.query.Order = p.table.order
 		p.sorted.order = slices.Clone(r.sort)
 		// Edits not yet committed would be lost to the rows read again, so the rows read are sorted then.
-		if r.edits.count() == 0 {
+		if !p.unsaved() {
 			p.loadTable(p.pageRows(), false)
 			return
 		}

@@ -229,6 +229,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			PrimaryKey: s.ColumnInt(4) > 0,
 			Generated:  s.ColumnInt(5) > 1,
 			Values:     valuesOf(s.ColumnText(1)),
+			TimeOnly:   timeOnly(s.ColumnText(1)),
 		})
 	})
 	if err != nil {
@@ -592,6 +593,12 @@ func valuesOf(decl string) []string {
 		return []string{"1", "0"}
 	}
 	return nil
+}
+
+// timeOnly reports whether decl declares a time of day: a type named for a time that names neither a date nor a timestamp.
+func timeOnly(decl string) bool {
+	name := strings.ToUpper(decl)
+	return kindOf(decl) == driver.KindTime && !strings.Contains(name, "DATE") && !strings.Contains(name, "TIMESTAMP")
 }
 
 func kindOfValue(t sqlite3.Datatype) driver.ColumnKind {

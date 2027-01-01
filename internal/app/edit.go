@@ -57,8 +57,8 @@ type edits struct {
 	// They choose the editor of a cell: a list of the values, the value panel for JSON, and a text input for the rest.
 	values [][]string
 	kinds  []driver.ColumnKind
-	// timeAlone marks the columns of a time of day, which take no date: an empty cell of one gets no calendar.
-	timeAlone []bool
+	// timeOnly marks the columns of a time of day, which take no date: an empty cell of one gets no calendar.
+	timeOnly []bool
 
 	// editing is set while the cell at, of the rows shown, is edited from draft.
 	editing bool
@@ -93,9 +93,7 @@ func newEdits(t *tableRef, info *driver.TableInfo, cols []driver.Column) *edits 
 		e.columns = append(e.columns, col.Name)
 		e.values = append(e.values, col.Values)
 		e.kinds = append(e.kinds, cols[i].Kind)
-		// Every database the app reads names such a type time, with or without a precision or a zone after it.
-		typ := strings.ToLower(col.Type)
-		e.timeAlone = append(e.timeAlone, strings.HasPrefix(typ, "time") && !strings.HasPrefix(typ, "timestamp"))
+		e.timeOnly = append(e.timeOnly, col.TimeOnly)
 		// binary values show as hex, which MySQL would store as text. Parse them per driver to edit them.
 		// A generated column takes no value at all.
 		e.locked[i] = cols[i].Kind == driver.KindBinary || col.Generated
@@ -227,21 +225,37 @@ func (r *result) beginEdit(at cell) {
 	if !r.editable(at) {
 		return
 	}
-	r.endEdit(true)
+	if !r.closeEdit() {
+		return
+	}
 	// A new cell left to its default starts empty, as NULL does.
-	draft := r.valueAt(at).Text
-	e.editing, e.at, e.focused, e.draft = true, at, false, draft
+	v := r.valueAt(at)
+	e.editing, e.at, e.focused, e.draft = true, at, false, v.Text
 	e.list, e.calendar, e.doc = listEdit{}, calendarEdit{}, nil
 	switch e.editor(at.col) {
 	case editList:
-		e.list = listEdit{open: true, from: draft}
+		from := listValue{text: v.Text, set: !v.Null}
+		e.list = listEdit{open: true, from: from, value: from}
 	case editDoc:
-		e.doc = newDocEdit(r.valueAt(at))
+		e.doc = newDocEdit(v)
 	}
 }
 
-// endEdit closes the editor of the cell being edited, keeping what it holds or not.
-// A list keeps only a value that was chosen, and the value panel a text that was typed in and is JSON.
+// closeEdit ends the edit of a cell, keeping what its editor holds, for what is about to change the rows or edit another cell.
+// It reports false, and leaves the edit as it is, for a text typed into the value panel that is not JSON, which the panel then says.
+func (r *result) closeEdit() bool {
+	e := r.edits
+	if e == nil || !e.editing {
+		return true
+	}
+	if e.doc != nil && !e.doc.check() {
+		return false
+	}
+	r.endEdit(true)
+	return true
+}
+
+// A list keeps only a value that was chosen, and the value panel a text that was typed in, which closeEdit has checked.
 func (r *result) endEdit(keep bool) {
 	e := r.edits
 	if e == nil || !e.editing {
@@ -254,19 +268,24 @@ func (r *result) endEdit(keep bool) {
 	case !keep:
 		return
 	case doc != nil:
-		if !doc.typed() || !doc.valid() {
+		if !doc.typed() {
 			return
 		}
 		e.draft = doc.text.Buffer.String()
-	case e.editor(e.at.col) == editList && e.draft == e.list.from:
-		return
+	case e.editor(e.at.col) == editList:
+		if e.list.value == e.list.from {
+			return
+		}
+		e.draft = e.list.value.text
 	}
 	r.setCell(e.at, driver.Value{Text: e.draft})
 }
 
 func (r *result) addRow() {
 	e := r.edits
-	r.endEdit(true)
+	if !r.closeEdit() {
+		return
+	}
 	e.inserted = append([][]*driver.Value{make([]*driver.Value, len(e.columns))}, e.inserted...)
 	// The rows chosen are held by their place, which the new row moved.
 	r.chosen.Clear()
@@ -279,7 +298,9 @@ func (r *result) addRow() {
 // A binary value in a column that can be is left out alone, as its text would be stored in place of its bytes.
 func (r *result) duplicateRows(clicked int) {
 	e := r.edits
-	r.endEdit(true)
+	if !r.closeEdit() {
+		return
+	}
 	rows := []int{clicked}
 	if r.chosen.Has(clicked) {
 		rows = slices.Sorted(r.chosen.All())
@@ -325,7 +346,9 @@ func (r *result) duplicateRows(clicked int) {
 // A new row is dropped instead.
 func (r *result) deleteRows(clicked int) {
 	e := r.edits
-	r.endEdit(true)
+	if !r.closeEdit() {
+		return
+	}
 	rows := []int{clicked}
 	if r.chosen.Has(clicked) {
 		rows = slices.Sorted(r.chosen.All())
@@ -474,7 +497,12 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 			p.beginEdit(r, at)
 		}
 		if m.Item(locales.EditSetNull()).Disabled(!r.settable(at)).Chosen() {
-			r.endEdit(false)
+			// NULL takes the place of what the cell's own editor holds, and another cell's editor keeps what it holds.
+			if e := r.edits; e.editing && e.at == at {
+				r.endEdit(false)
+			} else if !r.closeEdit() {
+				return
+			}
 			r.setCell(at, driver.Value{Null: true})
 		}
 		m.Separator()

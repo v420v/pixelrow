@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -54,10 +55,10 @@ func (typesConn) Describe(context.Context, string, string) (*driver.TableInfo, e
 	return &driver.TableInfo{Columns: []driver.ColumnInfo{
 		{Name: "id", PrimaryKey: true},
 		{Name: "done", Values: []string{"true", "false"}},
-		{Name: "mood", Values: []string{"sad", "ok", "happy", "hopeful"}},
+		{Name: "mood", Values: []string{"sad", "ok", "happy", "hopeful", ""}},
 		{Name: "note"},
 		{Name: "at", Type: "timestamp with time zone"},
-		{Name: "opens", Type: "time without time zone"},
+		{Name: "opens", Type: "time without time zone", TimeOnly: true},
 		{Name: "ends", Type: "timestamp with time zone"},
 		{Name: "doc"},
 		{Name: "flag", Values: []string{"1", "0"}},
@@ -147,6 +148,28 @@ func (w *cells) click(label string) {
 	}
 }
 
+// menu chooses item in the menu of the cell that shows text.
+func (w *cells) menu(text, item string) {
+	w.t.Helper()
+	if err := w.tester.RightClick(text); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := w.tester.ChooseMenuItem(item); err != nil {
+		w.t.Fatal(err)
+	}
+	w.tester.Frame()
+}
+
+// center returns the middle of what shows text, or is named it.
+func center(t *testing.T, tester *ui.Tester, text string) [2]float32 {
+	t.Helper()
+	at, ok := tester.Find(text)
+	if !ok {
+		t.Fatalf("nothing shows %s", text)
+	}
+	return [2]float32{at.X + at.W/2, at.Y + at.H/2}
+}
+
 // pending returns the edit of the column col of the row that waits for a commit, and false when it has none.
 func (w *cells) pending(col int) (driver.Value, bool) {
 	v, ok := w.p.result.edits.cells[cell{0, col}]
@@ -218,7 +241,7 @@ func TestCellEditors(t *testing.T) {
 		t.Run("offers the labels of an enum in the order of its type", func(t *testing.T) {
 			w := newCells(t)
 			w.edit("ok")
-			want := []string{"sad", "ok", "happy", "hopeful"}
+			want := []string{"sad", "ok", "happy", "hopeful", ""}
 			if got := w.listed(want...); !slices.Equal(got, want) {
 				t.Errorf("the list offers %v, want %v", got, want)
 			}
@@ -236,6 +259,22 @@ func TestCellEditors(t *testing.T) {
 			w.tester.Type("ho")
 			w.tester.Key(0, ui.KeyEnter)
 			w.wantPending(colMood, "hopeful")
+		})
+		t.Run("starts a new word with the letter typed after a pause, which goes to the value that starts with it", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("ok")
+			w.tester.Type("h")
+			w.tester.Key(0, ui.KeyEnter)
+			w.wantPending(colMood, "happy")
+			// Without the pause the two letters are the start of hopeful.
+			w.edit("happy")
+			w.tester.Type("h")
+			w.tester.Advance(2 * typePause)
+			w.tester.Type("o")
+			w.tester.Key(0, ui.KeyEnter)
+			if got := w.p.result.valueAt(cell{0, colMood}); got != text("ok") {
+				t.Errorf("the cell is %+v, want ok", got)
+			}
 		})
 		t.Run("leaves the cell as it was for Escape", func(t *testing.T) {
 			w := newCells(t)
@@ -258,6 +297,20 @@ func TestCellEditors(t *testing.T) {
 			}
 			w.click("0")
 			w.wantPending(colFlag, "0")
+		})
+		t.Run("gives a cell of NULL the empty label of an enum, which is a value as any other", func(t *testing.T) {
+			w := newCells(t)
+			r := w.p.result
+			// The click gives the rows a cell the keys are on, without which they take the first key themselves.
+			w.click("ok")
+			r.setCell(cell{0, colMood}, null)
+			w.p.beginEdit(r, cell{0, colMood})
+			w.tester.Frame()
+			w.tester.Key(0, ui.KeyEnd)
+			w.tester.Key(0, ui.KeyEnter)
+			if got, _ := w.pending(colMood); got != text("") || r.edits.editing {
+				t.Errorf("the cell is %+v, still editing %v, want the empty text", got, r.edits.editing)
+			}
 		})
 		t.Run("leaves NULL as it is when its list is closed", func(t *testing.T) {
 			w := newCells(t)
@@ -319,13 +372,75 @@ func TestCellEditors(t *testing.T) {
 			w.tester.Key(0, ui.KeyEnter)
 			w.wantPending(colAt, "2026-03-05 05:06:07+09")
 		})
-		t.Run("closes the calendar on the day it opened on, which stays", func(t *testing.T) {
+		t.Run("leaves the calendar open for a press on the day the cell has, which stays", func(t *testing.T) {
 			w := newCells(t)
 			w.edit("2026-03-04 05:06:07+09")
 			w.click(locales.EditCalendar())
 			w.click("March 4, 2026")
-			if e := w.p.result.edits; e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
+			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
 				t.Errorf("the calendar is open %v on %q", e.calendar.open, e.draft)
+			}
+		})
+		t.Run("chooses no day for a press on one day that is let go on another", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("2026-03-04 05:06:07+09")
+			w.click(locales.EditCalendar())
+			from, to := center(t, w.tester, "March 10, 2026"), center(t, w.tester, "March 17, 2026")
+			w.tester.Press(from[0], from[1])
+			w.tester.Release(to[0], to[1])
+			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
+				t.Errorf("the calendar is open %v on %q", e.calendar.open, e.draft)
+			}
+		})
+		t.Run("shows another month for a press on Next month that is let go over the days, and chooses none", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("2026-03-04 05:06:07+09")
+			w.click(locales.EditCalendar())
+			from, to := center(t, w.tester, "Next month"), center(t, w.tester, "March 17, 2026")
+			w.tester.Press(from[0], from[1])
+			w.tester.Release(to[0], to[1])
+			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
+				t.Errorf("the calendar is open %v on %q", e.calendar.open, e.draft)
+			}
+		})
+		t.Run("shows another month for Page Down and Page Up, and chooses no day", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("2026-03-04 05:06:07+09")
+			w.click(locales.EditCalendar())
+			for _, step := range []struct {
+				key  ui.Key
+				want string
+			}{{ui.KeyPageDown, "April 2026"}, {ui.KeyPageUp, "March 2026"}} {
+				w.tester.Key(0, step.key)
+				if _, shows := w.tester.Find(step.want); !shows {
+					t.Fatalf("the calendar shows %v, want %s", w.tester.Texts(), step.want)
+				}
+			}
+			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
+				t.Errorf("the calendar is open %v on %q", e.calendar.open, e.draft)
+			}
+		})
+		t.Run("keeps the keys on its days, so that Space after Tab chooses the day they are on and no other", func(t *testing.T) {
+			w := newCells(t)
+			w.edit("2026-03-04 05:06:07+09")
+			w.click(locales.EditCalendar())
+			for range 3 {
+				w.tester.Key(ui.Shift, ui.KeyTab)
+				w.tester.Frame()
+				for _, month := range []string{"Previous month", "Next month"} {
+					if b, ok := w.tester.AccessByRole(ui.RoleButton, month); !ok || b.Focused {
+						t.Fatalf("%s is there %v and has the keyboard %v, whose Space the days would take", month, ok, b.Focused)
+					}
+				}
+			}
+			w.tester.Key(0, ui.KeySpace)
+			if e := w.p.result.edits; !e.calendar.open || e.draft != "2026-03-04 05:06:07+09" {
+				t.Fatalf("the calendar is open %v on %q, want it open on the day the cell has", e.calendar.open, e.draft)
+			}
+			w.tester.Key(0, ui.KeyRight)
+			w.tester.Key(0, ui.KeySpace)
+			if e := w.p.result.edits; e.calendar.open || e.draft != "2026-03-05 05:06:07+09" {
+				t.Errorf("the calendar is open %v on %q, want it closed on the next day", e.calendar.open, e.draft)
 			}
 		})
 		t.Run("shows another month without choosing a day", func(t *testing.T) {
@@ -395,16 +510,26 @@ func TestCellEditors(t *testing.T) {
 				t.Error("the cell has no button for a calendar, or the input lost the keyboard")
 			}
 		})
-		t.Run("opens the calendar of a cell set to NULL on today, and gives it the date alone", func(t *testing.T) {
+		t.Run("gives a cell set to NULL today, alone, as its calendar opens, and another day once one is chosen", func(t *testing.T) {
 			w := newCells(t)
 			r := w.p.result
 			r.setCell(cell{0, colAt}, null)
 			w.p.beginEdit(r, cell{0, colAt})
 			w.tester.Frame()
 			w.click(locales.EditCalendar())
+			today := w.tester.Now()
+			if want := today.Format("2006-01-02"); r.edits.draft != want || !r.edits.calendar.open {
+				t.Fatalf("the input holds %q with the calendar open %v, want %q and the calendar", r.edits.draft, r.edits.calendar.open, want)
+			}
+			// A press on today chooses nothing new, so the calendar stays for another day.
+			w.click(today.Format("January 2, 2006"))
+			if !r.edits.calendar.open {
+				t.Fatal("a press on today closed the calendar")
+			}
+			w.tester.Key(0, ui.KeyRight)
 			w.tester.Key(0, ui.KeyEnter)
-			if want := w.tester.Now().Format("2006-01-02"); r.edits.draft != want {
-				t.Errorf("the input holds %q, want %q", r.edits.draft, want)
+			if want := today.AddDate(0, 0, 1).Format("2006-01-02"); r.edits.draft != want || r.edits.calendar.open {
+				t.Errorf("the input holds %q with the calendar open %v, want %q and no calendar", r.edits.draft, r.edits.calendar.open, want)
 			}
 		})
 		t.Run("has no calendar for an empty cell of a time alone", func(t *testing.T) {
@@ -549,6 +674,135 @@ func TestCellEditors(t *testing.T) {
 				t.Error("the rows can be read again, which would lose the text")
 			}
 		})
+		t.Run("keeps the text typed in it when another cell is set to NULL", func(t *testing.T) {
+			w, e := open(t)
+			w.tester.Key(ui.Cmd, ui.KeyA)
+			w.tester.Type("[7]")
+			w.menu("infinity", locales.EditSetNull())
+			if got, _ := w.pending(colDoc); got != text("[7]") || e.doc != nil {
+				t.Errorf("the document is %+v, the panel still edits %v, want [7]", got, e.doc != nil)
+			}
+			if got, _ := w.pending(colEnds); got != null {
+				t.Errorf("the other cell is %+v, want NULL", got)
+			}
+		})
+		t.Run("keeps a text that is not JSON, and says where it stops being JSON, in place of", func(t *testing.T) {
+			tests := []struct {
+				name string
+				// do is what the user does while the panel holds the text.
+				do func(w *cells)
+			}{
+				{name: "editing another cell", do: func(w *cells) { w.click("infinity"); w.tester.Key(0, ui.KeyEnter) }},
+				{name: "setting another cell to NULL", do: func(w *cells) { w.menu("infinity", locales.EditSetNull()) }},
+				{name: "adding a row", do: func(w *cells) { w.click(locales.EditAddRow()) }},
+				{name: "duplicating a row", do: func(w *cells) { w.menu("infinity", locales.EditDuplicateRow()) }},
+				{name: "deleting a row", do: func(w *cells) { w.menu("infinity", locales.EditDeleteRow()) }},
+				{name: "sorting the rows by a header", do: func(w *cells) { w.click("note") }},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w, e := open(t)
+					w.tester.Type("x")
+					tt.do(w)
+					w.tester.Frame()
+					r := w.p.result
+					if e.doc == nil || e.at != (cell{0, colDoc}) || e.doc.text.Buffer.String() != "x{\n  \"a\": 1\n}" {
+						t.Fatalf("the panel edits the document %v at %v, want it to keep the text", e.doc != nil, e.at)
+					}
+					if want := locales.ValueNotJSON(1, 1); e.doc.err != want || !w.tester.HasText(want) {
+						t.Errorf("the panel says %q, want %q", e.doc.err, want)
+					}
+					if e.count() != 0 || len(r.sort) != 0 || w.p.running {
+						t.Errorf("the edits are %v with %d new rows, the order %v, reading %v, want nothing done", e.cells, len(e.inserted), r.sort, w.p.running)
+					}
+					if !e.doc.text.Focused() {
+						t.Error("the editor of the panel does not have the keyboard")
+					}
+				})
+			}
+		})
+		t.Run("applies its text before the rows are sorted by a header, which sorts those read and reads none again", func(t *testing.T) {
+			w, e := open(t)
+			w.tester.Key(ui.Cmd, ui.KeyA)
+			w.tester.Type("[]")
+			w.click("note")
+			w.tester.Frame()
+			w.wantPending(colDoc, "[]")
+			if r := w.p.result; w.p.running || len(r.sort) != 1 || e.doc != nil {
+				t.Errorf("reading %v, the order %v, the panel still edits %v, want the rows read sorted by note", w.p.running, r.sort, e.doc != nil)
+			}
+		})
+		t.Run("ends as the rows are read again, which a text typed into it would not outlast", func(t *testing.T) {
+			w, e := open(t)
+			w.p.Reload()
+			if e.doc != nil || e.editing {
+				t.Error("the panel still edits the cell while the rows are being read")
+			}
+			w.wait()
+		})
+		t.Run("takes no typing while the rows are being read", func(t *testing.T) {
+			w, _ := open(t)
+			w.p.Reload()
+			// The rows shown are still those read before, and Enter still opens the panel on one of their cells.
+			w.tester.Frame()
+			w.tester.Key(0, ui.KeyEnter)
+			w.tester.Type("x")
+			if e := w.p.result.edits; e.doc != nil && e.doc.typed() {
+				t.Errorf("the panel holds %q while the rows are being read", e.doc.text.Buffer.String())
+			}
+			w.wait()
+		})
+		t.Run("has the keyboard again after Apply refuses its text, for the text to be put right or dropped with Escape", func(t *testing.T) {
+			w, e := open(t)
+			w.tester.Type("x")
+			w.click(locales.ValueApply())
+			w.tester.Frame()
+			if e.doc == nil || !e.doc.text.Focused() {
+				t.Fatalf("the panel edits the cell %v, want it to, with the keyboard", e.doc != nil)
+			}
+			w.tester.Type("y")
+			if got := e.doc.text.Buffer.String(); !strings.HasPrefix(got, "yx{") {
+				t.Errorf("typing gave %q, want the letter where the text stops being JSON", got)
+			}
+			w.tester.Key(0, ui.KeyEscape)
+			w.wantUnchanged()
+		})
+		t.Run("closes with the panel for the button that shows and hides it, which drops the text", func(t *testing.T) {
+			w, e := open(t)
+			w.tester.Type("x")
+			toggle, ok := w.tester.AccessByRole(ui.RoleButton, locales.ResultValue())
+			if !ok {
+				t.Fatal("the window has no button for the value panel")
+			}
+			w.tester.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
+			w.tester.Frame()
+			if w.p.inspector.open || e.doc != nil {
+				t.Errorf("the panel is open %v and edits the cell %v, want neither", w.p.inspector.open, e.doc != nil)
+			}
+			w.wantUnchanged()
+		})
+		t.Run("keeps its message to two lines and its buttons whole in a narrow window", func(t *testing.T) {
+			for _, width := range []int{380, 720, 900} {
+				w, _ := open(t)
+				w.tester.SetSize(width, 500)
+				w.tester.Type("x")
+				w.tester.Key(ui.Cmd, ui.KeyEnter)
+				w.tester.Frame()
+				said, ok := w.tester.Find(locales.ValueNotJSON(1, 1))
+				apply, _ := w.tester.Find(locales.ValueApply())
+				cancel, _ := w.tester.Find(locales.CommonCancel())
+				if !ok || said.H > 40 || said.W < 60 {
+					t.Errorf("at %d wide the message is %v, want it on a line or two", width, said)
+				}
+				if apply.W == 0 || apply.X+apply.W > float32(width) || cancel.W == 0 || cancel.X+cancel.W > apply.X && cancel.Y+cancel.H > apply.Y {
+					t.Errorf("at %d wide Cancel is %v and Apply %v, want both whole, one beside or above the other", width, cancel, apply)
+				}
+				// The editor has what is above the message, which is most of the panel.
+				if said.Y < 300 || apply.Y < said.Y+said.H {
+					t.Errorf("at %d wide the message is %v and Apply %v, want them at the foot of the panel, the message first", width, said, apply)
+				}
+			}
+		})
 		t.Run("leaves the cell as it was for Cancel", func(t *testing.T) {
 			w, _ := open(t)
 			w.tester.Type("[]")
@@ -632,13 +886,7 @@ func TestCellEditors(t *testing.T) {
 			w := newCells(t)
 			w.edit(`{"a":1}`)
 			w.tester.Type("x")
-			if err := w.tester.RightClick(`{"a":1}`); err != nil {
-				t.Fatal(err)
-			}
-			if err := w.tester.ChooseMenuItem(locales.EditSetNull()); err != nil {
-				t.Fatal(err)
-			}
-			w.tester.Frame()
+			w.menu(`{"a":1}`, locales.EditSetNull())
 			if got, _ := w.pending(colDoc); got != null || w.p.result.edits.doc != nil {
 				t.Errorf("the edit is %v, the panel still edits %v, want NULL", got, w.p.result.edits.doc != nil)
 			}
@@ -677,7 +925,8 @@ func TestCellEditors(t *testing.T) {
 		t.Run("gives a date the day chosen in the calendar, alone", func(t *testing.T) {
 			w, e := begin(t, colAt)
 			w.click(locales.EditCalendar())
-			w.tester.Key(0, ui.KeyEnter)
+			// The calendar gave the cell today as it opened.
+			w.tester.Key(0, ui.KeyEscape)
 			w.tester.Key(0, ui.KeyEnter)
 			want := insert("at", w.tester.Now().Format("2006-01-02"))
 			if got := e.statements(testDriver{}, w.p.result.rows); !reflect.DeepEqual(got, want) {

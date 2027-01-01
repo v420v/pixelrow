@@ -48,6 +48,27 @@ Double-click a cell, or press <kbd>Enter</kbd> on it, to edit it. <kbd>Enter</kb
 Right-click a cell for **Edit**, **Set NULL**, **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
 Right-click a row's number for **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
 
+Nothing is written until you commit. The bar below the rows shows the number of pending changes:
+
+- **Commit**, or <kbd>⌘</kbd><kbd>S</kbd>, writes them to the table in a single transaction: either all of them are applied, or none.
+- **Discard** throws them away.
+
+A new row uses the default for every column you leave untouched, shown as `DEFAULT`.
+
+**Duplicate Row** adds a new row with the values of the row you clicked, or one for each selected row.
+PixelRow leaves the primary key at `DEFAULT`, so a key the database generates gets a new value. It also leaves the columns that can't be edited at `DEFAULT`.
+A binary value is left at `DEFAULT` too, wherever it is: in SQLite, any column can hold one.
+If the key has no default, fill it in before you commit.
+
+Some data cannot be edited:
+
+- Tables without a primary key, because the app uses the key to find the row to change.
+- Binary columns.
+- Columns the database computes, such as a generated column.
+- Any table on a [read-only connection](../read-only/).
+
+### Editors
+
 The editor depends on the column:
 
 | Column | Editor |
@@ -58,6 +79,13 @@ The editor depends on the column:
 | Anything else | A text field |
 
 A new row's cells get the same editors.
+
+These columns get a text field:
+
+- A MySQL `SET` column, which takes several values at once.
+- A MySQL `tinyint(1)` column, which is a number.
+- A MariaDB `JSON` column, which MariaDB stores as text.
+- A text column that holds JSON.
 
 #### Choose from a list
 
@@ -78,7 +106,13 @@ A date or timestamp cell is a text field, so you can type any value the database
 
 To change the day alone, click **Choose a Date** at the end of the field and choose a day in the calendar.
 PixelRow replaces the date at the start of the text and keeps the rest: `2026-03-04 05:06:07+09` becomes `2026-03-17 05:06:07+09`.
-In an empty cell, the calendar opens on today and the cell gets the date alone.
+Choosing a day closes the calendar.
+
+In the calendar, the arrow keys move by days, and <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by months. <kbd>Enter</kbd> or <kbd>Space</kbd> chooses the day the keys are on.
+Clicking the day the field already has changes nothing. To close the calendar without choosing, press <kbd>Esc</kbd> or click outside it.
+
+In an empty cell, opening the calendar puts today's date in the field.
+To keep today, close the calendar. To take another day, choose it.
 
 The button shows when the field is empty, or when its text starts with a date written as `YYYY-MM-DD`.
 A `time` column, and a value such as `infinity` or `0000-00-00`, has no calendar.
@@ -88,35 +122,14 @@ A `time` column, and a value such as `infinity` or `0000-00-00`, has no calendar
 Editing a JSON cell opens the [value panel](../queries/#read-a-whole-value) with the value formatted across multiple lines.
 
 - **Apply**, or <kbd>⌘</kbd><kbd>Enter</kbd>, makes the text the cell's pending value, as you typed it.
-- **Cancel**, or <kbd>Esc</kbd>, leaves the cell as it was.
+- **Cancel**, or <kbd>Esc</kbd>, leaves the cell as it was. So does closing the panel.
 
 If the text isn't JSON, PixelRow doesn't apply it. The panel stays open and shows the line and column where the text stops being JSON.
-**Commit** writes nothing while the panel holds text that isn't JSON.
 
-#### What stays text
+Editing another cell, changing a row or sorting the rows applies the panel's text first.
+While the text isn't JSON, PixelRow does none of these, and **Commit** writes nothing: fix the text, or click **Cancel**.
 
-- A MySQL `SET` column, which takes several values at once.
-- A MySQL `tinyint(1)` column, which is a number.
-- A text column that holds JSON.
-
-Nothing is written until you commit. The bar below the rows shows the number of pending changes:
-
-- **Commit**, or <kbd>⌘</kbd><kbd>S</kbd>, writes them to the table in a single transaction: either all of them are applied, or none.
-- **Discard** throws them away.
-
-A new row uses the default for every column you leave untouched, shown as `DEFAULT`.
-
-**Duplicate Row** adds a new row with the values of the row you clicked, or one for each selected row.
-PixelRow leaves the primary key at `DEFAULT`, so a key the database generates gets a new value. It also leaves the columns that can't be edited at `DEFAULT`.
-A binary value is left at `DEFAULT` too, wherever it is: in SQLite, any column can hold one.
-If the key has no default, fill it in before you commit.
-
-Some data cannot be edited:
-
-- Tables without a primary key, because the app uses the key to find the row to change.
-- Binary columns.
-- Columns the database computes, such as a generated column.
-- Any table on a [read-only connection](../read-only/).
+You can't type in the panel while the rows load.
 
 ### Follow a foreign key
 

@@ -546,6 +546,31 @@ func TestColumnValues(t *testing.T) {
 	}
 }
 
+func TestTimesOfDay(t *testing.T) {
+	tests := []struct {
+		name string
+		// decl is the type as the column declares it.
+		decl string
+		want bool
+	}{
+		{name: "TIME holds no date", decl: "TIME", want: true},
+		{name: "time in small letters, with a precision, holds no date", decl: "time(3)", want: true},
+		{name: "DATE holds a date", decl: "DATE"},
+		{name: "DATETIME holds a date", decl: "DATETIME"},
+		{name: "TIMESTAMP holds a date", decl: "TIMESTAMP"},
+		{name: "TIMESTAMP WITH TIME ZONE holds a date", decl: "TIMESTAMP WITH TIME ZONE"},
+		{name: "TEXT is no time", decl: "TEXT"},
+		{name: "a column with no type is no time", decl: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := timeOnly(tt.decl); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestBinaryValues(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "notes.db")
 	if err := os.WriteFile(path, nil, 0o600); err != nil {

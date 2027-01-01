@@ -14,7 +14,6 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// cellEditor is what a cell is edited in.
 type cellEditor int
 
 const (
@@ -36,12 +35,21 @@ func (e *edits) editor(col int) cellEditor {
 	return editText
 }
 
-// listEdit is the list of values a cell is edited in.
+// listValue is a value of a list, and with set false what a cell has that is none of them: NULL, or the default a new cell is left to.
+// An empty label is then a choice as any other.
+type listValue struct {
+	text string
+	set  bool
+}
+
+// String is what assistive technology reads as the value of the list.
+func (v listValue) String() string { return v.text }
+
 type listEdit struct {
 	// open is set while the list shows. The toolkit clears it as a value is chosen, and for Escape or a press outside the list.
 	open bool
-	// from is the text the cell had, which tells a value that was chosen from a list that was closed.
-	from string
+	// from is what the cell had, and value what the list has chosen since, which is from until a value is chosen.
+	from, value listValue
 	// typed are the letters typed to go to a value, which start anew after typePause, and seek is set until the list has gone there.
 	typed   string
 	typedAt time.Time
@@ -51,7 +59,7 @@ type listEdit struct {
 // typePause is how long after a letter typed in a list the next one starts a new word, as in the toolkit's own lists.
 const typePause = time.Second
 
-// listCell builds the cell being edited as the list of its column's values, and reports false once the list has closed, which ends the edit.
+// It reports false once the list has closed, which ends the edit.
 func (p *QueryPane) listCell(c *ui.Context, r *result) bool {
 	t := c.Theme()
 	e := r.edits
@@ -62,10 +70,10 @@ func (p *QueryPane) listCell(c *ui.Context, r *result) bool {
 		return false
 	}
 	values := e.values[e.at.col]
-	sel := ui.SelectBaseOpen(c, &e.draft, &l.open)
+	sel := ui.SelectBaseOpen(c, &l.value, &l.open)
 	sel.Trigger.Label(e.columns[e.at.col]).AutoFocus().Grow(1).MinWidth(0).Height(rowHeight).Gap(t.Space(1)).AlignItems(ui.Center)
 	sel.Trigger.Children(func() {
-		ui.Text(c, e.draft).Font(monospace).FontSize(smallText).SingleLine().Grow(1).MinWidth(0)
+		ui.Text(c, l.value.text).Font(monospace).FontSize(smallText).SingleLine().Grow(1).MinWidth(0)
 		ui.Icon(c, iconChevron).Size(12, 12).Shrink(0).TextColor(t.TextMuted)
 	})
 	// The trigger keeps the keyboard while the list shows, so the letters typed come to it.
@@ -73,33 +81,32 @@ func (p *QueryPane) listCell(c *ui.Context, r *result) bool {
 		if ev.Kind != ui.InputText || ev.Text == "" || ev.Text == " " && l.typed == "" {
 			return false
 		}
-		now := time.Now()
-		if now.Sub(l.typedAt) >= typePause {
+		if ev.Time.Sub(l.typedAt) >= typePause {
 			l.typed = ""
 		}
 		l.typed += ev.Text
-		l.typedAt, l.seek = now, true
+		l.typedAt, l.seek = ev.Time, true
 		return true
 	})
 	if l.seek {
 		l.seek = false
 		if v, ok := startingWith(values, l.typed); ok {
-			sel.Highlight(v)
+			sel.Highlight(listValue{text: v, set: true})
 		}
 	}
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1)).Radius(t.Radius+2).Background(t.Background).Border(1, t.Border)
 		panel.Shadow(0, 6, 20, 0, listShadow)
-		// A type of many labels scrolls, and the list goes to the one the keys are on.
 		ui.Scroll(c).MaxHeight(listHeight).Children(func() {
 			for _, v := range values {
-				item := sel.Item(v).Padding(t.Space(1), t.Space(2.5)).Radius(t.Radius)
+				value := listValue{text: v, set: true}
+				item := sel.Item(value).Padding(t.Space(1), t.Space(2.5)).Radius(t.Radius)
 				color := t.Text
 				switch {
 				case item.Highlighted():
 					item.Background(t.Accent)
 					color = t.AccentText
-				case v == e.draft:
+				case value == l.value:
 					item.Background(t.Surface)
 				}
 				item.Children(func() {
@@ -135,13 +142,9 @@ func lastRune(s string) string {
 	return s[len(s)-size:]
 }
 
-// calendarEdit is the calendar of a cell that holds a date.
 type calendarEdit struct {
 	open bool
-	// day is the day the calendar shows as chosen.
-	day time.Time
-	// pressed is set by a press on the days, or by Enter, until the next build reads the day it chose.
-	pressed bool
+	day  time.Time
 	// back is set as the calendar closes, for the next build to give the keyboard back to the input.
 	back bool
 }
@@ -170,7 +173,6 @@ func withDay(text string, day time.Time) string {
 	return day.Format(dateLayout) + text[dateLen:]
 }
 
-// textCell builds the cell being edited as a text input, with a button for a calendar after it where the text starts with a date.
 func (p *QueryPane) textCell(c *ui.Context, r *result) {
 	e := r.edits
 	var in ui.Element
@@ -205,16 +207,12 @@ func (p *QueryPane) textCell(c *ui.Context, r *result) {
 	}
 }
 
-// calendarButton builds the button that opens a calendar on the day the text being edited starts with, or on today for an empty text, and the calendar.
-// It builds nothing for any other text, which no day can be put into.
+// It builds nothing for a text that starts with no date, which no day can be put into, but for an empty one.
 func (p *QueryPane) calendarButton(c *ui.Context, e *edits) {
-	t := c.Theme()
 	cal := &e.calendar
 	day, dated := dayOf(e.draft)
-	if e.draft == "" && !e.timeAlone[e.at.col] {
-		day, dated = c.Now(), true
-	}
-	if !dated {
+	today := c.Now()
+	if !dated && (e.draft != "" || e.timeOnly[e.at.col]) {
 		cal.open = false
 		return
 	}
@@ -228,40 +226,38 @@ func (p *QueryPane) calendarButton(c *ui.Context, e *edits) {
 			shut()
 			return
 		}
-		cal.open, cal.day, cal.pressed = true, day, false
+		// The calendar reports no choice of the day it shows, so an empty text takes today as it opens.
+		if !dated {
+			day = today
+			e.draft = withDay("", day)
+		}
+		cal.open, cal.day = true, day
 	})
 	pop := ui.Popover(c, b, &cal.open, func() {
 		grid := ui.Calendar(c, &cal.day).Browse().AutoFocus()
-		// The calendar reports no change for the day it already shows, so a press on its days, which are its last six rows, or Enter is what chooses one.
-		// The buttons above them only show another month. Before the calendar is laid out it has no height to tell them by.
-		days := 6*t.Space(7) + 5*t.Space(0.5)
-		height := grid.Bounds().H
-		grid.ObserveInput(func(ev ui.InputEvent) {
-			switch ev.Kind {
-			case ui.InputPointerUp:
-				cal.pressed = !ev.Canceled && ev.Button == 0 && height > 0 && ev.Y >= height-days
-			case ui.InputKeyDown:
-				cal.pressed = ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace)
-			}
-		})
-		if grid.Changed() || cal.pressed {
+		// The calendar takes Space and Enter for the day its keys are on before a button of its months gets them, so the keys stay on its days.
+		// Page Up and Page Down show another month.
+		if !grid.Focused() {
+			grid.Focus()
+		}
+		if grid.Changed() {
 			e.draft = withDay(e.draft, cal.day)
 			shut()
 		}
-		cal.pressed = false
 	})
 	if pop.Dismissed() {
 		shut()
 	}
 }
 
-// docEdit is the text of a JSON value while the value panel edits it.
 type docEdit struct {
 	text *editor.State
 	// version is that of the text as the cell gave it, which a text that was typed in has left.
 	version uint64
 	// err says where the text stops being JSON, once it was refused, and is "" before.
 	err string
+	// focus is set as a text is refused, for the next build to put the keyboard in the editor, wherever the refusal came from.
+	focus bool
 }
 
 // newDocEdit lays v out as the panel shows it, which is what the user edits and what is written back.
@@ -281,9 +277,19 @@ func newDocEdit(v driver.Value) *docEdit {
 
 func (d *docEdit) typed() bool { return d.text.Buffer.Version() != d.version }
 
-func (d *docEdit) valid() bool {
-	_, ok := notJSON(d.text.Buffer.String())
-	return !ok
+// check reports whether the text can end the edit: it was not typed in, or it is JSON.
+// A text that cannot gets the caret where it stops being JSON, and err says where.
+func (d *docEdit) check() bool {
+	text := d.text.Buffer.String()
+	at, bad := notJSON(text)
+	if !bad || !d.typed() {
+		return true
+	}
+	line, column := position(text, at)
+	d.err = locales.ValueNotJSON(line, column)
+	d.text.Select(at, at)
+	d.focus = true
+	return false
 }
 
 // notJSON returns the byte at which text stops being JSON, and false for a text that is JSON.
@@ -308,33 +314,36 @@ func position(text string, at int) (line, column int) {
 	return strings.Count(before, "\n") + 1, utf8.RuneCountInString(before[start:]) + 1
 }
 
-// beginEdit opens the editor of the cell at, which for JSON is the value panel.
 func (p *QueryPane) beginEdit(r *result, at cell) {
 	r.beginEdit(at)
-	if r.edits.doc != nil {
+	if d := r.edits.doc; d != nil {
 		p.inspector.open = true
+		if d.text.OnInput == nil {
+			p.docKeys(r, d)
+		}
 	}
 }
 
 // applyDoc makes the text of the value panel the pending edit of the cell it edits, and reports whether the edit ended.
-// A text that is not JSON stays in the panel, which says where it stops being JSON and puts the caret there.
 func (p *QueryPane) applyDoc(r *result) bool {
-	d := r.edits.doc
-	text := d.text.Buffer.String()
-	if at, bad := notJSON(text); bad && d.typed() {
-		line, column := position(text, at)
-		d.err = locales.ValueNotJSON(line, column)
-		d.text.Select(at, at)
+	if !r.closeEdit() {
 		return false
 	}
 	p.inspector.left = true
-	r.endEdit(true)
 	return true
 }
 
 func (p *QueryPane) cancelDoc(r *result) {
 	p.inspector.left = true
 	r.endEdit(false)
+}
+
+// The text of an edit the panel holds is dropped.
+func (p *QueryPane) closeValue(r *result) {
+	p.inspector.open = false
+	if r.edits != nil && r.edits.doc != nil {
+		p.cancelDoc(r)
+	}
 }
 
 // enter is Cmd+Enter in the tab of a table: it applies the text of the value panel while that edits a cell, and reads the rows again otherwise.
@@ -346,7 +355,7 @@ func (p *QueryPane) enter() {
 	p.Reload()
 }
 
-// docKeys has the editor of the value panel apply its text for Cmd+Enter and drop it for Escape, once Escape has nothing of the editor's left to close.
+// Escape drops the text only once it has nothing of the editor's left to close, as its find bar.
 func (p *QueryPane) docKeys(r *result, d *docEdit) {
 	d.text.OnInput = func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputKeyDown || r.edits.doc != d {

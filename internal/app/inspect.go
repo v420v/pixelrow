@@ -87,12 +87,7 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 			ui.Text(c, col.Type).FontSize(tinyText).TextColor(t.TextMuted).SingleLine().Shrink(2).MinWidth(0)
 			ui.Spacer(c)
 			iconButton(c, iconCopy, locales.ValueCopy()).Disabled(v.Null).OnClick(func() { c.WriteClipboard(v.Text) })
-			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() {
-				in.open = false
-				if doc != nil {
-					p.cancelDoc(r)
-				}
-			})
+			iconButton(c, iconClose, locales.ValueClose()).OnClick(func() { p.closeValue(r) })
 		})
 		hairline(c)
 		if doc != nil {
@@ -115,20 +110,27 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 	})
 }
 
-// docView builds the editor of the value panel while it edits a cell, and under it what applies the text or leaves the cell as it was.
 func (p *QueryPane) docView(c *ui.Context, r *result, d *docEdit) {
 	t := c.Theme()
-	if d.text.OnInput == nil {
-		p.docKeys(r, d)
-	}
+	// Rows being read take the place of those the cell is of, and of the text with them.
+	d.text.ReadOnly = p.running
 	// The key gives each edit an editor of its own, which takes the keyboard as it opens.
 	c.Key(d.text)
-	code(c, d.text, p.font).Fill().AutoFocus()
+	text := code(c, d.text, p.font).Fill().AutoFocus()
+	if d.focus {
+		d.focus = false
+		text.Focus()
+	}
 	hairline(c)
-	ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(3)).Gap(t.Space(2)).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, d.err).FontSize(smallText).TextColor(t.Danger).Selectable().Grow(1).MinWidth(0)
-		ui.Button(c, locales.CommonCancel()).Height(24).OnClick(func() { p.cancelDoc(r) })
-		ui.PrimaryButton(c, locales.ValueApply()).Height(24).Tooltip(locales.ValueApplyTip()).OnClick(func() { p.applyDoc(r) })
+	// The message has lines of its own, and the buttons go one under the other in a panel too narrow for both, so that neither is cut.
+	ui.Column(c).FillWidth().Shrink(0).Padding(t.Space(1), t.Space(2), t.Space(1), t.Space(3)).Gap(t.Space(1)).Children(func() {
+		if d.err != "" {
+			ui.Text(c, d.err).FontSize(smallText).TextColor(t.Danger).Selectable().FillWidth().MaxLines(2).Tooltip(d.err)
+		}
+		ui.Row(c).FillWidth().Gap(t.Space(2)).Justify(ui.End).Wrap().Children(func() {
+			ui.Button(c, locales.CommonCancel()).Height(24).Shrink(0).OnClick(func() { p.cancelDoc(r) })
+			ui.PrimaryButton(c, locales.ValueApply()).Height(24).Shrink(0).Tooltip(locales.ValueApplyTip()).OnClick(func() { p.applyDoc(r) })
+		})
 	})
 }
 

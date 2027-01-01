@@ -68,13 +68,15 @@ key enter
 see Apply
 key cmd+a
 type x
-click Apply
+key cmd+enter
 see Not JSON at line 1, column 1
 key cmd+a
 type [1, 2]
 key cmd+enter
 see 3 changes
 ```
+
+A window that wide gives pictures too wide to read. For pictures, keep the window as it is and go to the column with the keys, which scroll the rows with them: `click ordinary values`, then `key right` 8 times for `a_boolean`, 5 more for `a_date`, 4 more for `a_timestamptz`, 3 more for `a_json`, 6 more for `an_enum`.
 
 | Editor | Where |
 | --- | --- |
@@ -84,7 +86,7 @@ see 3 changes
 | A calendar, and a time and a zone to keep | `a_date` and `a_timestamptz` of `showcase.data_types` of `shop`, `a_date` and `a_datetime` of `blog`, `a_date` and `a_timestamptz` of `data_types` of `notes`, which holds `2026-03-04 05:06:07+09:00` |
 | No calendar | `a_time` and `a_timetz` of `showcase.data_types` of `shop`, and the row `extremes` there, whose `a_timestamptz` is `infinity`. The last row of `data_types` of `notes` has `someday`, `noon` and `0000-00-00 00:00:00` |
 | The value panel | `a_json` and `a_jsonb` of `showcase.data_types` of `shop`, `a_json` of `blog` and of `data_types` of `notes` |
-| Text all the same | `a_bool` (`tinyint(1)`) and `a_set` of `showcase.data_types` of `blog`, and `a_text` of `data_types` of `notes`, which holds JSON |
+| Text all the same | `a_bool` (`tinyint(1)`) and `a_set` of `showcase.data_types` of `blog`, `custom_fields` of `tickets` of `helpdesk`, a `JSON` that MariaDB keeps as `longtext`, and `a_text` of `data_types` of `notes`, which holds JSON |
 
 Prove the commit in the database, not on the screen: a query in a new tab, or from outside:
 
@@ -103,9 +105,19 @@ Prove that nothing is written before **Commit** with a query in a new tab while 
 - A journey that commits changes the servers until the next `docker compose up -d --wait`. `journeys/editing.steps` fails on a second run, as the address it edits is no longer there. The SQLite file is a copy of the run's own, so it starts the same each time.
 - While a list is open it covers the window: a `click` or `rightclick` on anything but its values fails, as that thing is not what the press goes to. `key escape` closes the list first, which leaves the cell as it was.
 - `see` finds the values of an open list and the days of an open calendar, but not what a text field or the editor of the value panel holds: prove those with a `shot`.
-- The calendar stays open on **Previous month** and **Next month**, and closes on a day, also the one it opened on.
+- The calendar stays open on **Previous month** and **Next month**, and on a click on the day the field already has. It closes on another day, which it writes.
+- On an empty or `NULL` cell, `click Choose a Date` writes today into the field at once and leaves the calendar open: `key escape` keeps today, and a click on another day takes that one.
+- The keys of the calendar stay on its days: `key pagedown` and `key pageup` show another month, and `key tab` does not take them to **Previous month** or **Next month**, which are for the pointer.
 - A press outside the calendar closes it and leaves the field open, with the keyboard in it.
 - **Set NULL** is in the menu of a cell of every editor.
+- After a refusal of text that is not JSON, by `click Apply` as by `key cmd+enter`, the keyboard is in the editor of the panel, with the caret where the text stops being JSON: `type` goes on there, and `key escape` or `click Cancel` leaves.
+- While the panel holds typed text that is not JSON, `key enter` on another cell, **Set NULL** on another cell, **Add Row**, **Duplicate Row**, **Delete Row**, **Restore Row** and a click on a header do nothing but show `Not JSON at`. With typed text that is JSON they apply it first, so `see 1 change` follows. **Set NULL** on the cell the panel edits drops the text.
+- A click on **Value** in the bar under the rows closes the panel and drops its text, as **Close Value** does.
+- Nothing can be typed in the panel while the rows are being read, and a read that starts ends an edit in which nothing was typed. **Reload** is disabled once something was.
+- **Apply** on text that was not typed in ends the edit without a change and without a check, also on a value that is not JSON, as `{not json` of `notes`. Type into it first to see `Not JSON at`.
+- In a list, `key down` on the last value and `key up` on the first stay there, and `key enter` then takes the value the cell has, which is no change.
+- A tab of `notes` shows the path of the run's copy of the database, under the temporary folder of this machine. Run with `TMPDIR=/tmp` for pictures that are posted.
+- Two `click` steps are not a double click: open an editor with `key enter`, or with `rightclick` and `menu Edit`.
 - The value panel opens narrower than the rows: a cell far to the right may no longer show once it is open.
 - The first row of `showcase.data_types` shows a timestamp in the zone of the session, so `a_timestamptz` of `shop` reads `2024-02-29 04:45:10+00`.
 - `click <cell>` chooses the cell. `shiftclick <cell>` chooses from the last click to it, `cmdclick <cell>` adds one, and `key shift+down` takes the row below. `key cmd+a` with no cell being edited chooses every cell that is loaded.

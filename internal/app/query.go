@@ -555,7 +555,13 @@ func (p *QueryPane) statusView(c *ui.Context) {
 			}
 			// The value panel is of a cell of the rows, which a tree has none of.
 			if len(r.columns) > 0 && !r.planned() {
-				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() { p.inspector.open = !p.inspector.open })
+				toggleButton(c, iconPanel, locales.ResultValue(), p.inspector.open).Tooltip(locales.ResultValueTip()).OnClick(func() {
+					if p.inspector.open {
+						p.closeValue(r)
+					} else {
+						p.inspector.open = true
+					}
+				})
 			}
 			if len(r.columns) > 0 && p.saveFile != nil {
 				p.exportButton(c)
@@ -661,6 +667,11 @@ func (p *QueryPane) loadTable(limit int, stay bool) {
 func (p *QueryPane) begin(run func(ctx context.Context) []*result, done func(r *result)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.running, p.cancel = true, cancel
+	// The rows the value panel edits a cell of are about to be replaced, and a text typed into it would go with them.
+	// None was typed yet, as one holds a read back.
+	if r := p.result; r != nil && r.edits != nil && r.edits.doc != nil {
+		p.cancelDoc(r)
+	}
 	// The query it shows is of rows about to be replaced.
 	if p.table != nil {
 		p.table.queryOpen = false
