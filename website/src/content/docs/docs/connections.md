@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit, duplicate, import, group and delete connections, password files, the sidebar, the tree of a connection, and the settings a connection can have.
+description: Add, edit, duplicate, import, group and delete connections, password files, the sidebar, the tree of a connection, its server's sessions, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -239,7 +239,7 @@ Right-click an item in the tree for more:
 
 | Right-click | Menu items |
 | --- | --- |
-| A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
+| A connection | **New Query**, **Run SQL File…**, **Activity**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 | A PostgreSQL or CockroachDB materialized view | **Open**, **Dump Table…**, **Refresh Materialized View** |
@@ -249,6 +249,7 @@ Right-click an item in the tree for more:
 | A role | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
+**Activity** is different: the menu has it only for an open connection to a database that lists its sessions.
 
 **Refresh** reloads the connection's schemas and tables, for when something else has changed them.
 
@@ -328,6 +329,51 @@ The app only reads roles: it has nothing that creates one or changes what one ma
 - A MySQL, MariaDB, or TiDB user that may not read the server's list of users sees only itself.
 - MariaDB writes the hash of a user's password into its grants. The app leaves it out.
 - If the roles cannot be read, the folder says why, and the schemas are listed as usual.
+
+## Activity
+
+The **Activity** tab lists the sessions on a connection's server, and stops one when you ask.
+
+1. Click the connection to connect.
+2. Right-click the connection and choose **Activity**.
+
+PostgreSQL, MySQL, and MariaDB have **Activity**. CockroachDB, TiDB, SQLite, and Redis don't.
+
+| Column | What it shows |
+| --- | --- |
+| **ID** | The number the server gives the session. **PixelRow** beside it marks a session that this app opened, such as the tab's own |
+| **User** | The database user of the session |
+| **Database** | The database the session is in |
+| **State** | What the session does, in the database's own words, such as `active`, `idle` or `Sleep` |
+| **Time** | How long the current statement has run, as `1:05`. Empty for a session that runs no statement |
+| **Statement** | The statement's text. PostgreSQL keeps the last statement of a session that waits |
+
+- The list is sorted by **Time**, longest first. Sessions that run no statement come last.
+- PixelRow reads the list when the tab opens. To read it again, click **Reload Activity**, or choose **Activity** in the connection's menu again.
+- The list doesn't refresh by itself.
+- The server decides which sessions your user sees, and what it shows of them.
+- PixelRow doesn't keep the tab for the next launch, and **Reopen Closed Tab** doesn't bring it back.
+
+### Stop a session
+
+Right-click a session:
+
+| Menu item | What it does |
+| --- | --- |
+| **Cancel Query** | Stops the statement the session runs. The session stays connected |
+| **Terminate Session** | Closes the session |
+
+1. Choose **Cancel Query** or **Terminate Session**. A dialog names the session's ID and its user.
+2. Click the button with the same name to confirm, or **Cancel** to leave the session as it is.
+
+PixelRow then reads the list again.
+A tab whose statement you stop shows the database's error.
+MySQL ends a statement that only calls `SLEEP()` without an error, so its tab shows a result instead.
+
+- You can stop the app's own sessions too.
+- If the database refuses, the line under the list shows the database's error, and the list stays. A database refuses when your user may not stop another user's session.
+- A server can take a moment to stop a session. If the session still shows, click **Reload Activity**.
+- On a [read-only connection](../read-only/), both items are disabled.
 
 ## Search
 
