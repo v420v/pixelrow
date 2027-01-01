@@ -30,7 +30,7 @@ func (a *App) keep() {
 	// held holds the ids of the areas that have a tab, which alone are kept: a layout stays in the file no longer than its tabs do.
 	held := map[int]bool{}
 	for _, tb := range a.tabs {
-		if tb.activity == nil {
+		if tb.monitor() == nil {
 			held[tb.area] = true
 		}
 	}
@@ -56,8 +56,8 @@ func (a *App) keep() {
 		}
 	}
 	for i, tb := range a.tabs {
-		// The sessions of a server are of the moment they were read at, and the next run would open the tab as a query without a word in it.
-		if tb.activity != nil {
+		// What a server does is of the moment it was read at, and the next run would open the tab as a query without a word in it.
+		if tb.monitor() != nil {
 			// The tab in front is counted among those kept.
 			if i < a.active {
 				kept.Front--
@@ -219,8 +219,8 @@ type closedTab struct {
 
 func (a *App) remember(i int) {
 	tb := a.tabs[i]
-	// A list of sessions would come back as a query without a word in it, as it would for the next run.
-	if tb.activity != nil {
+	// A list of what a server does would come back as a query without a word in it, as it would for the next run.
+	if tb.monitor() != nil {
 		return
 	}
 	k := closedTab{Tab: tb.kept(), area: tb.area}

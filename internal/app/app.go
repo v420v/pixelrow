@@ -102,6 +102,8 @@ type tab struct {
 	diagram *erDiagram
 	// activity is set for the tab of the sessions of a server, which shows nothing else.
 	activity *activity
+	// locks is set for the tab of the lock waits of a server, which shows nothing else.
+	locks *locks
 	// view is 0 for the rows, 1 for the structure and 2 for the relations.
 	view int
 	// asleep is set for a tab kept from the last run, or closed and opened again, that reads from its database to show anything, until the user connects it.
@@ -199,6 +201,7 @@ func New(o Options) *App {
 	a.connections.onTrigger = a.openTrigger
 	a.connections.onRole = a.openRole
 	a.connections.onActivity = a.openActivity
+	a.connections.onLocks = a.openLocks
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
@@ -652,7 +655,7 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 	tb.pane.aside = r.id != a.focus
 	// The editor of a query takes the keyboard, to be typed in. A tab without one takes it from the editor that has it, which would otherwise go on being typed in.
 	refocus := a.refocus && r.id == a.focus
-	typed := !tb.asleep && tb.diagram == nil && tb.activity == nil && tb.view == 0 && tb.pane.table == nil
+	typed := !tb.asleep && tb.diagram == nil && tb.monitor() == nil && tb.view == 0 && tb.pane.table == nil
 	tb.pane.grab = refocus && typed
 	var body ui.Element
 	// What a held tab shows is beside the pointer, and not in its area.
@@ -723,6 +726,8 @@ func (a *App) tabBody(c *ui.Context, tb *tab, body ui.Element, round, focus, sha
 				tb.diagram.view(c)
 			case tb.activity != nil:
 				tb.activity.view(c)
+			case tb.locks != nil:
+				tb.locks.view(c)
 			case tb.structure != nil && tb.view == 1:
 				tb.structure.view(c)
 			case tb.relations != nil && tb.view == 2:
@@ -1014,16 +1019,49 @@ func (a *App) openActivity(conn string) {
 		}
 	}
 	tb := a.addTab(conn, key, locales.ActivityTitle())
-	tb.activity = &activity{
+	tb.activity = &activity{monitor: a.newMonitor(conn), row: -1}
+	tb.activity.after = tb.activity.load
+	tb.activity.load()
+}
+
+// A click on Locks with the tab open already reads the list again, as one on Activity does.
+func (a *App) openLocks(conn string) {
+	// No table has a name with this byte, so the key cannot be that of a table's tab.
+	const key = "\x00locks"
+	for i, tb := range a.tabs {
+		if tb.conn == conn && tb.table == key {
+			a.show(i)
+			tb.locks.reload()
+			return
+		}
+	}
+	tb := a.addTab(conn, key, locales.LocksTitle())
+	tb.locks = &locks{monitor: a.newMonitor(conn), row: -1}
+	tb.locks.after = tb.locks.load
+	tb.locks.load()
+}
+
+// The tab sets after, which reads its own list.
+func (a *App) newMonitor(conn string) *monitor {
+	return &monitor{
 		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
 		update: a.update,
-		row:    -1,
 		readOnly: func() bool {
 			conf, _ := a.connections.conf(conn)
 			return conf.ReadOnly
 		},
 	}
-	tb.activity.load()
+}
+
+// monitor is the tab's when it lists what the server of its connection does at the moment, as Activity and Locks do, or nil.
+func (tb *tab) monitor() *monitor {
+	switch {
+	case tb.activity != nil:
+		return tb.activity.monitor
+	case tb.locks != nil:
+		return tb.locks.monitor
+	}
+	return nil
 }
 
 // read reads the text of the query off the UI thread, and hands it to done on it.
@@ -1320,8 +1358,8 @@ func (a *App) closeTab(i int) {
 	closed, shown := a.tabs[i], a.tabs[a.active]
 	a.remember(i)
 	closed.pane.Close()
-	if closed.activity != nil {
-		closed.activity.close()
+	if m := closed.monitor(); m != nil {
+		m.close()
 	}
 	a.tabs = slices.Delete(a.tabs, i, i+1)
 	if shown != closed {
@@ -1414,8 +1452,8 @@ func (a *App) disconnected(conn string) {
 	for _, tb := range a.tabs {
 		if tb.conn == conn {
 			tb.pane.Close()
-			if tb.activity != nil {
-				tb.activity.drop()
+			if m := tb.monitor(); m != nil {
+				m.drop()
 			}
 		}
 	}

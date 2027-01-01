@@ -47,6 +47,8 @@ type connections struct {
 	onRole func(conn string, r driver.Role, read func(done func(grants string, err error)))
 	// onActivity is called to open the sessions of the server of a connection.
 	onActivity func(conn string)
+	// onLocks is called to open the lock waits of the server of a connection.
+	onLocks func(conn string)
 	// onRefresh is called when the user asks to read a connection's tables again.
 	onRefresh func(conn string)
 	// onRunFile is called to run a SQL file on a connection, in database when it is not "".
@@ -696,9 +698,12 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 		if m.Item(locales.SidebarRunFile()).Disabled(n.conf.ReadOnly || tools.Clients[n.conf.Kind] == nil).Chosen() {
 			s.onRunFile(name, "")
 		}
-		// Whether a database lists its sessions is known of a session of it, so the item is of a connection that is open.
+		// Whether a database lists its sessions or its lock waits is known of a session of it, so the items are of a connection that is open.
 		if n.browser != nil && n.browser.activity && m.Item(locales.SidebarActivity()).Chosen() {
 			s.onActivity(name)
+		}
+		if n.browser != nil && n.browser.locks && m.Item(locales.SidebarLocks()).Chosen() {
+			s.onLocks(name)
 		}
 		m.Separator()
 		if m.Item(locales.SidebarRefresh()).Disabled(n.browser == nil).Chosen() {

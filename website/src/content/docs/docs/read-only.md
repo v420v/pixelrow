@@ -20,7 +20,7 @@ Each of its tabs shows **Read-only** in the toolbar, and the connection's toolti
 - **Queries that write.** The session itself is read-only, so an `INSERT`, `UPDATE`, `DELETE`, or schema change is rejected by the database, in every tab.
 - **Edits.** Table rows cannot be edited.
 - **SQL files.** **Run SQL File…** is disabled.
-- **Stopping sessions.** The [**Activity**](../connections/#activity) tab lists the server's sessions, but you can't stop one: **Cancel Query** and **Terminate Session** are disabled, and the tab says why.
+- **Stopping sessions.** The [**Activity**](../connections/#activity) tab lists the server's sessions, but you can't stop one: **Cancel Query** and **Terminate Session** are disabled, and the tab says why. The [**Locks**](../connections/#locks) tab lists the lock waits the same way, and stops no session either.
 
 Reading is unaffected: queries, exports, dumps, and diagrams work as they do on any other connection.
 

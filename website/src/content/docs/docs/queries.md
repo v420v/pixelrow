@@ -210,7 +210,7 @@ Use it again to bring back the tab closed before that one.
 - Edits that were not committed don't come back, and neither does the order a table was sorted in.
 - Tabs closed with **Close Tabs** come back one at a time, the last one closed first.
 - If a connection is no longer in the config file, its queries still come back, with their text. PixelRow skips its tables and diagrams and brings back the tab closed before them.
-- An [**Activity**](../connections/#activity) tab doesn't come back. To open it again, choose **Activity** in the connection's menu.
+- An [**Activity**](../connections/#activity) or [**Locks**](../connections/#locks) tab doesn't come back. To open it again, choose **Activity** or **Locks** in the connection's menu.
 - In a space with no open tab, right-click the empty area to find **Reopen Closed Tab**.
 
 PixelRow remembers the last 20 tabs you closed since it started.
