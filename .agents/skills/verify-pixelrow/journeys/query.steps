@@ -1,0 +1,11 @@
+# A query runs from a new tab of a connection.
+click Shop
+click shop
+see shop: Connected
+rightclick shop
+menu New Query
+type SELECT count(*) AS n FROM orders
+key cmd+enter
+see 1 row ·
+shot query
+texts query

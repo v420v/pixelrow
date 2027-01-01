@@ -1,0 +1,14 @@
+# The rows of a table are exported to a CSV file.
+click Shop
+click shop
+see shop: Connected
+click audit
+click public
+see customers
+click customers
+see 100+ rows ·
+saveas customers.csv
+click Export
+menu Export as CSV…
+see Exported 500 rows to customers.csv
+shot exported

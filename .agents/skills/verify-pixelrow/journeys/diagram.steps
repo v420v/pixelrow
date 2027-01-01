@@ -1,0 +1,12 @@
+# The ER diagram of a schema opens from the schema's menu.
+click Content
+click blog
+see blog: Connected
+# The schema has the name of its connection, so it is clicked by its place.
+rightclickat 80 156
+menu ER Diagram
+see 7 tables · 8 relations
+shot diagram
+# All Columns shows every column of every table.
+click All Columns
+shot all-columns
