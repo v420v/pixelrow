@@ -60,6 +60,8 @@
   "@connFormPath": {"description": "The field of the file of a database that is one, such as SQLite's."},
   "connFormSpace": "Space",
   "@connFormSpace": {"description": "The field of the space the connection shows in: one there is, or a new name."},
+  "connFormGroup": "Group",
+  "@connFormGroup": {"description": "The field, beside connFormSpace, of the group the sidebar shows the connection under within its space: one there is, or a new name."},
   "connFormColor": "Color",
   "@connFormColor": {"description": "The check box that gives the connection a color, beside the color it gives."},
   "connFormReadOnly": "Read-only",

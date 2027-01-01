@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -81,6 +82,8 @@ type connections struct {
 	nodes []*connNode
 	// spaces holds the nodes as the sidebar pages them, and is never empty.
 	spaces []space
+	// folded is not of the config file, so a reload leaves it as it is.
+	folded map[config.Fold]bool
 	// pager is where the pages of the spaces are scrolled to, which is all that says which space shows.
 	pager ui.ScrollState
 	// page is the size the pager was last laid out at, which each page is built to.
@@ -123,8 +126,17 @@ type space struct {
 	// name is "" for the connections that name no space.
 	name  string
 	nodes []*connNode
+	// loose are the nodes that name no group, which show first, and groups the others under the groups they name, as the nodes first name them.
+	loose  []*connNode
+	groups []connGroup
 	// colors are what the config file gives the space to tint the app with while it shows: none, one, or the several of a gradient.
 	colors []ui.Color
+}
+
+// connGroup is the connections of a space that name one group, which the sidebar shows under a row that folds.
+type connGroup struct {
+	name  string
+	nodes []*connNode
 }
 
 // washStops is how many colors a wash has, however many its space gives: any two washes then blend stop by stop as the pager goes from one space to the next.
@@ -175,7 +187,18 @@ func spacesOf(nodes []*connNode) []space {
 			i = len(spaces)
 			spaces = append(spaces, space{name: n.conf.Space})
 		}
-		spaces[i].nodes = append(spaces[i].nodes, n)
+		sp := &spaces[i]
+		sp.nodes = append(sp.nodes, n)
+		if n.conf.Group == "" {
+			sp.loose = append(sp.loose, n)
+			continue
+		}
+		g := slices.IndexFunc(sp.groups, func(g connGroup) bool { return g.name == n.conf.Group })
+		if g < 0 {
+			g = len(sp.groups)
+			sp.groups = append(sp.groups, connGroup{name: n.conf.Group})
+		}
+		sp.groups[g].nodes = append(sp.groups[g].nodes, n)
 	}
 	if len(spaces) > 1 && len(spaces[0].nodes) == 0 {
 		spaces = spaces[1:]
@@ -355,7 +378,7 @@ func (s *connections) view(c *ui.Context) {
 				// A space keeps how far down its page is scrolled while others come and go.
 				c.Key(sp.name)
 				// A search looks in the space that shows: each page holds what it finds among its own connections.
-				s.tree(c, sp.nodes, query).TrackScroll(s.scroll(sp.name)).Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
+				s.tree(c, sp, query).TrackScroll(s.scroll(sp.name)).Size(s.page.W, s.page.H).Shrink(0).SnapAlign(ui.Start)
 			}
 		})
 		s.dots(c)
@@ -379,12 +402,12 @@ func (s *connections) scroll(space string) *ui.ScrollState {
 	return s.scrolls[space]
 }
 
-// tree builds the connections of nodes that query finds, as wide as the sidebar and scrolling by itself.
-func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.Element {
+// tree builds the connections of sp that query finds, as wide as the sidebar and scrolling by itself.
+func (s *connections) tree(c *ui.Context, sp space, query string) ui.Element {
 	t := c.Theme()
 	return ui.Scroll(c).FillWidth().Padding(0, t.Space(2), t.Space(1), t.Space(2)).Children(func() {
 		found := false
-		for _, n := range nodes {
+		for _, n := range sp.nodes {
 			found = found || s.found(n, query)
 		}
 		if s.mineErr != nil {
@@ -399,13 +422,82 @@ func (s *connections) tree(c *ui.Context, nodes []*connNode, query string) ui.El
 			ui.Text(c, locales.SidebarNothingMatches()).TextColor(t.TextMuted).Padding(t.Space(2))
 		}
 		ui.Tree(c, func() {
-			for _, n := range nodes {
+			for _, n := range sp.loose {
 				if s.found(n, query) {
 					s.connItem(c, n, query)
 				}
 			}
+			for _, g := range sp.groups {
+				s.groupItem(c, sp.name, g, query)
+			}
 		})
 	})
+}
+
+// A folded group builds none of its connections, and so opens none.
+func (s *connections) groupItem(c *ui.Context, space string, g connGroup, query string) {
+	searching := query != ""
+	if searching && !slices.ContainsFunc(g.nodes, func(n *connNode) bool { return s.found(n, query) }) {
+		return
+	}
+	fold := config.Fold{Space: space, Group: g.name}
+	// What a search finds in a folded group shows under it, and the group is folded again once the search is over.
+	open := searching || !s.folded[fold]
+	row := ui.TreeItem(c, "", &open, func() {
+		for _, n := range g.nodes {
+			if s.found(n, query) {
+				s.connItem(c, n, query)
+			}
+		}
+	}).Label(g.name)
+	chosenLook(c, row, false)
+	row.Children(func() {
+		treeIcon(c, iconFolder, c.Theme().TextMuted)
+		ui.Text(c, g.name).SingleLine()
+	})
+	if searching {
+		return
+	}
+	// A click on the name folds the group too: the tree itself sets open for a click on the arrow alone.
+	if row.Clicked() {
+		open = !open
+	}
+	if open == s.folded[fold] {
+		if s.folded == nil {
+			s.folded = map[config.Fold]bool{}
+		}
+		s.folded[fold] = !open
+	}
+}
+
+// folds are the groups to keep folded, in an order that is the same from one run to the next, so that their file changes only when they do.
+func (s *connections) folds() []config.Fold {
+	var out []config.Fold
+	for fold, folded := range s.folded {
+		// A group that no connection names any more is forgotten, but not while a file that failed to read may still name it.
+		gone := s.loadErr == nil && s.mineErr == nil && !slices.ContainsFunc(s.nodes, func(n *connNode) bool {
+			return n.conf.Space == fold.Space && n.conf.Group == fold.Group
+		})
+		if folded && !gone {
+			out = append(out, fold)
+		}
+	}
+	slices.SortFunc(out, func(a, b config.Fold) int {
+		return cmp.Or(strings.Compare(a.Space, b.Space), strings.Compare(a.Group, b.Group))
+	})
+	return out
+}
+
+func (s *connections) groupsIn(space string) []string {
+	names := []string{}
+	for _, sp := range s.spaces {
+		if sp.name == space {
+			for _, g := range sp.groups {
+				names = append(names, g.name)
+			}
+		}
+	}
+	return names
 }
 
 // dots builds one dot for each space, to see which one shows and to go to another without a swipe.

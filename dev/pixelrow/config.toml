@@ -7,6 +7,7 @@
 #
 # The connections are in the spaces Shop and Content, but for rides, ledger and notes, which name none.
 # Shop has a color and Content a gradient.
+# rides and ledger are in the group Distributed SQL, which the sidebar shows after notes, under a row that folds.
 
 [connections.shop]
 space = "Shop"
@@ -58,6 +59,7 @@ color = "#7c3aed"
 # The trips of a ride service, with what TiDB has and MySQL has not.
 # The server asks nobody for a password, and keeps no snapshot to dump from.
 [connections.rides]
+group = "Distributed SQL"
 kind = "tidb"
 host = "127.0.0.1"
 port = 54000
@@ -68,6 +70,7 @@ color = "#dc150b"
 # The books of a payments company, with what CockroachDB has and PostgreSQL has not.
 # The server asks nobody for a password, and does not encrypt.
 [connections.ledger]
+group = "Distributed SQL"
 kind = "cockroach"
 host = "127.0.0.1"
 port = 56257

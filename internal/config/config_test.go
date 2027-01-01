@@ -71,6 +71,16 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: []Connection{{Name: "a", Kind: "postgres", Host: "h"}},
 			},
 			{
+				name: "reads the group of a connection, without the blanks around its name",
+				text: "[connections.a]\nhost = \"h\"\nspace = \"Storefront\"\ngroup = \"Development\"\n[connections.b]\nhost = \"h\"\ngroup = \"  Production  \"\n",
+				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Space: "Storefront", Group: "Development"}, {Name: "b", Kind: "postgres", Host: "h", Group: "Production"}},
+			},
+			{
+				name: "takes a group of blanks as no group",
+				text: "[connections.a]\nhost = \"h\"\ngroup = \"  \"\n",
+				want: []Connection{{Name: "a", Kind: "postgres", Host: "h"}},
+			},
+			{
 				name: "accepts a short color",
 				text: "[connections.a]\nhost = \"h\"\ncolor = \"#F0a\"\n",
 				want: []Connection{{Name: "a", Kind: "postgres", Host: "h", Color: "#F0a"}},
@@ -201,6 +211,16 @@ func TestReadingTheConfigFile(t *testing.T) {
 				name: "refuses an unknown key of a connection",
 				text: "[connections.a]\nhost = \"h\"\nhots = \"x\"\n",
 				want: `unknown key "connections.a.hots"`,
+			},
+			{
+				name: "refuses a group that is a number, and says to write a name in quotes",
+				text: "[connections.a]\nhost = \"h\"\ngroup = 3\n",
+				want: `connection "a" has an invalid group 3: write a name in quotes, as group = "Production"`,
+			},
+			{
+				name: "refuses a group that is a list, as a connection is in one group",
+				text: "[connections.a]\nhost = \"h\"\ngroup = [\"Development\", \"Production\"]\n",
+				want: `connection "a" has an invalid group [Development Production]: write a name in quotes`,
 			},
 			{
 				name: "refuses an unknown table",

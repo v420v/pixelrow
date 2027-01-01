@@ -30,8 +30,8 @@ Add the file when a change touches one.
 | `cache` | Shop | Redis | databases `db0` and on, with keys and no tables |
 | `blog` | Content | MySQL | database `blog`; `showcase` |
 | `helpdesk` | Content | MariaDB | |
-| `rides` | Connections | TiDB | |
-| `ledger` | Connections | CockroachDB | |
+| `rides` | Connections, in the group Distributed SQL | TiDB | |
+| `ledger` | Connections, in the group Distributed SQL | CockroachDB | |
 | `notes` | Connections | SQLite | schema `main`, which opens by itself |
 
 Tables for the awkward cases:

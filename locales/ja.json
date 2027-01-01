@@ -30,6 +30,7 @@
   "connFormDatabase": "データベース",
   "connFormPath": "ファイル",
   "connFormSpace": "スペース",
+  "connFormGroup": "グループ",
   "connFormColor": "色",
   "connFormReadOnly": "読み取り専用",
   "connFormSSH": "SSH トンネル",
