@@ -24,8 +24,7 @@ type notifying struct {
 	// updates holds what the app hands back to the thread of its views, which the test runs.
 	updates chan func()
 	// now is written by the work as it runs, before it hands its end back.
-	now time.Time
-	// front is whether the app is the one in front.
+	now   time.Time
 	front bool
 	sent  []Notification
 }
@@ -89,8 +88,7 @@ func (n *notifying) said() []Notification {
 type outcome struct {
 	// took is how long the work runs for, by the clock of the test.
 	took time.Duration
-	// err is what the work fails with, or nil.
-	err error
+	err  error
 	// canceled is set for work the user cancels while it runs.
 	canceled bool
 }
@@ -183,6 +181,11 @@ func (n *notifying) runFile(o outcome) {
 
 func TestNotifications(t *testing.T) {
 	refused := &driver.Error{Message: `relation "orders" does not exist`}
+	duplicate := &driver.Error{
+		Message: `duplicate key value violates unique constraint "users_email_key"`,
+		Detail:  "Key (email)=(alice@example.com) already exists.",
+		Hint:    "Use another email.",
+	}
 	broken := errors.New("connection to server at \"h\" failed\nIs the server running?")
 
 	t.Run("of work that ended", func(t *testing.T) {
@@ -219,7 +222,26 @@ func TestNotifications(t *testing.T) {
 				name:    "says that a query failed, with the first line of its error",
 				do:      func(n *notifying, o outcome) { n.query("a", o) },
 				outcome: outcome{took: 12 * time.Second, err: refused},
-				want:    []Notification{{Title: "a", Body: `Query failed: ERROR: relation "orders" does not exist`}},
+				want:    []Notification{{Title: "a", Body: `Query failed: relation "orders" does not exist`}},
+			},
+			{
+				name:    "leaves the detail and the hint of an error out of what it says of a query that failed",
+				do:      func(n *notifying, o outcome) { n.query("a", o) },
+				outcome: outcome{took: 12 * time.Second, err: duplicate},
+				want:    []Notification{{Title: "a", Body: `Query failed: duplicate key value violates unique constraint "users_email_key"`}},
+			},
+			{
+				name: "says nothing of a query whose tab was closed before it ended",
+				do: func(n *notifying, o outcome) {
+					n.a.newQuery("a")
+					p := n.a.tabs[0].pane
+					n.connect(p, o)
+					p.SetText("SELECT pg_sleep(42)")
+					p.runAll()
+					n.a.closeTab(0)
+					n.settle(p.busy)
+				},
+				outcome: outcome{took: 42 * time.Second},
 			},
 			{
 				name:    "says nothing of a query the user canceled",

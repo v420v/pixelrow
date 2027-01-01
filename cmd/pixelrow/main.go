@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -17,6 +19,10 @@ import (
 	"github.com/v420v/pixelrow/internal/driver/sqlite"
 	"github.com/v420v/pixelrow/internal/tools"
 )
+
+// notifyWait is how long a notification waits to be shown, which on macOS is until the user answers whether the app may notify.
+// A minute is long enough to read that question, and past it the work the notification is about is no longer news.
+const notifyWait = time.Minute
 
 func main() {
 	// ssh starts the app again to ask it for a passphrase, which must not open a window.
@@ -79,8 +85,12 @@ func main() {
 		if mygo.NotificationsSupported() {
 			notify = func(n app.Notification) {
 				note := mygo.NewNotification(mygo.NotificationOptions{ID: n.ID, Title: n.Title, Body: n.Body})
-				// Show waits while the system asks the user whether the app may notify, and what it returns is dropped: a refusal is theirs to make without a word from the app.
-				go note.Show()
+				// What it returns is dropped: a refusal is the user's to make without a word from the app.
+				go func() {
+					ctx, cancel := context.WithTimeout(context.Background(), notifyWait)
+					defer cancel()
+					note.ShowContext(ctx)
+				}()
 			}
 		}
 		a := app.New(app.Options{

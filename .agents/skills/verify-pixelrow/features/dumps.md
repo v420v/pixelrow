@@ -79,6 +79,8 @@ On a read-only connection **Run SQL File…** is in the menu and disabled: `refu
 - The dump runs the program of this machine: `mysqldump` for MySQL and MariaDB, `sqlite3` for SQLite, `pg_dump` for PostgreSQL, and `pg_restore` for an archive. Where one is missing the step fails, and that kind of database is not driven: say so.
 - Two dumps by `mysqldump` differ in their last line, `-- Dump completed on …`. Two by `sqlite3` are the same byte for byte.
 - A dump of a table of many rows is megabytes in the evidence. `tags` of `blog` is small.
+- A dump that ran for `notify_after` seconds writes a line to `report.md` as it ends, ``the app sent the notification `blog`: `Dump finished: tags.sql` ``, as a query does: see [queries.md](queries.md) for how to lower the limit. No dump of the data of `dev/db` reliably lasts past a limit of 1 second, so the lack of that line proves nothing about a dump.
+- A run of a SQL file writes that line too, as `SQL file finished`.
 - **Run SQL File…** of a SQL file is not mapped yet. `choose <path>` answers its dialog.
 - A restore changes the database it runs on, and shop is what the other journeys read. Restore into a database made for it (`CREATE DATABASE` on the server of shop, and a connection to it in a config file of the run), and drop it after.
 - An archive of all of `public` creates the schema, which a new database already has: without **Keep going after a statement fails** the restore stops there, as `pg_restore` says. With it the rest is restored, and the message is still `Running public.dump failed: … schema "public" already exists`, so `see` a table of the tree and not `Ran`. An archive of a table, or of the schema `showcase`, restores into a new database as it is.

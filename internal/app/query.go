@@ -618,7 +618,10 @@ func (p *QueryPane) start(sql string, from int) {
 	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
 		p.record(sql, at, r)
 		p.markError(r.err, sql, from, version)
-		p.notifier.ended(w, r.err)
+		// A pane that is closing belongs to a tab that is gone, which a click on a notification could not show.
+		if !p.closing {
+			p.notifier.ended(w, r.err)
+		}
 	})
 }
 

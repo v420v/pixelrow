@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
 )
 
@@ -18,6 +19,7 @@ const notifyAfter = 10 * time.Second
 type Notification struct {
 	// ID is what App.Notified takes when the user clicks the notification.
 	// The notifications of one tab share theirs, so that the system keeps the last of them alone.
+	// "" is for a notification about no tab, which the system gives an ID of its own.
 	ID    string
 	Title string
 	Body  string
@@ -31,11 +33,10 @@ type notifier struct {
 	// front tells whether the app is the one in front, and nil stands for an app that never is.
 	front func() bool
 	now   func() time.Time
-	// after is the time work runs for before its end is notified of, as the config file last gave it, and 0 notifies of nothing.
+	// after points to the limit the connections hold, so that Reload changes it.
 	after *time.Duration
 }
 
-// work is something the user started on a connection, whose end may be notified of.
 type work struct {
 	conn  string
 	began time.Time
@@ -46,7 +47,6 @@ type work struct {
 	failed func(reason string) string
 }
 
-// clock is when work begins, for work to be given as its began.
 func (n *notifier) clock() time.Time {
 	if n == nil {
 		return time.Time{}
@@ -54,7 +54,6 @@ func (n *notifier) clock() time.Time {
 	return n.now()
 }
 
-// ended is called as w ends, with nil or what it failed with.
 // Work the user canceled is notified of no more than work they watched end.
 func (n *notifier) ended(w work, err error) {
 	if n == nil || n.send == nil || *n.after <= 0 || errors.Is(err, context.Canceled) {
@@ -68,17 +67,25 @@ func (n *notifier) ended(w work, err error) {
 	if err == nil {
 		body = w.done(took)
 	} else {
-		// A program can print many lines, of which the first says what went wrong.
-		reason, _, _ := strings.Cut(errorText(err), "\n")
-		body = w.failed(reason)
+		body = w.failed(reason(err))
 	}
 	n.send(Notification{ID: w.id, Title: w.conn, Body: body})
 }
 
-// noteID is the ID of the notifications of the tab id.
 // It starts with when the app started, as the system keeps a notification after the app quit, and a click on one of an earlier run must select no tab of this one.
 func (a *App) noteID(id int) string {
 	return strconv.FormatInt(a.started.UnixNano(), 36) + "-" + strconv.Itoa(id)
+}
+
+// reason is the first line of err, as a program can print many, of which the first says what went wrong.
+// Of what a database said it is the message alone: the detail and the hint can hold values of rows, which a notification shows to whoever sees the screen.
+func reason(err error) string {
+	text := err.Error()
+	if de, ok := errors.AsType[*driver.Error](err); ok {
+		text = de.Message
+	}
+	first, _, _ := strings.Cut(text, "\n")
+	return first
 }
 
 // Notified brings to the front the tab of the query that the notification with this ID was about, in its space.
