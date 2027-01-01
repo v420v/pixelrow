@@ -473,6 +473,11 @@ func (r *results) NextResultSet() bool {
 		// An expression has no declared type, and neither has a column made without one: the first row stands for the rest.
 		if decl == "" && r.ready {
 			kind = kindOfValue(r.stmt.ColumnType(i))
+			// A blob in the first row does not make the rest binary, and the screens take no value for a binary column.
+			// Each value says for itself whether it is one.
+			if kind == driver.KindBinary {
+				kind = driver.KindText
+			}
 		}
 		r.cols[i] = driver.Column{Name: r.stmt.ColumnName(i), Type: strings.ToLower(decl), Kind: kind}
 	}
@@ -497,7 +502,7 @@ func (r *results) Next() bool {
 		case sqlite3.NULL:
 			r.row[i].Null = true
 		case sqlite3.BLOB:
-			r.row[i].Text = "0x" + hex.EncodeToString(r.stmt.ColumnRawBlob(i))
+			r.row[i].Text, r.row[i].Binary = "0x"+hex.EncodeToString(r.stmt.ColumnRawBlob(i)), true
 		default:
 			r.row[i].Text = r.stmt.ColumnText(i)
 		}

@@ -85,6 +85,22 @@ func TestDuplicatingRows(t *testing.T) {
 			},
 		},
 		{
+			name: "leaves a binary value out of the copy where its column takes values, as its text is not its bytes",
+			edit: func(r *result) {
+				r.rows[0][2] = driver.Value{Text: "0xc0ffee", Binary: true}
+			},
+			clicked: 0,
+			want:    []statement{{sql: `INSERT INTO "public"."users" ("name") VALUES ($1)`, args: []driver.Value{text("Ann")}}},
+		},
+		{
+			name: "copies the other values of a column that holds a binary value in another row",
+			edit: func(r *result) {
+				r.rows[0][2] = driver.Value{Text: "0xc0ffee", Binary: true}
+			},
+			clicked: 2,
+			want:    []statement{insert(`"name", "email"`, text(""), text("cy@example.com"))},
+		},
+		{
 			name: "copies a new row not yet committed, without the key typed into it",
 			edit: func(r *result) {
 				r.edits.inserted = [][]*driver.Value{{set(text("9")), set(text("Di")), nil, nil}}
@@ -114,6 +130,27 @@ func TestDuplicatingRows(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("takes no edit of a binary value, and takes one of the value under it in the same column", func(t *testing.T) {
+		r := users()
+		r.rows[0][2] = driver.Value{Text: "0xc0ffee", Binary: true}
+		if r.editable(cell{0, 2}) {
+			t.Error("the binary value can be edited")
+		}
+		if !r.editable(cell{2, 2}) {
+			t.Error("the text under it cannot be edited")
+		}
+	})
+
+	t.Run("sets a binary value to NULL, which needs none of its bytes", func(t *testing.T) {
+		r := users()
+		r.rows[0][2] = driver.Value{Text: "0xc0ffee", Binary: true}
+		r.setCell(cell{0, 2}, null)
+		want := []statement{{sql: `UPDATE "public"."users" SET "email" = $1 WHERE "id" = $2`, args: []driver.Value{null, text("1")}}}
+		if got := r.edits.statements(testDriver{}, r.rows); !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v\nwant %+v", got, want)
+		}
+	})
 
 	t.Run("shows the new rows above the rows read, and drops them when the edits are discarded", func(t *testing.T) {
 		r := users()

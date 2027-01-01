@@ -270,6 +270,9 @@ type Column struct {
 type Value struct {
 	Text string
 	Null bool
+	// Binary is set when Text is the bytes of the value as 0x and hex digits, which written back as it is would be stored as that text.
+	// A driver whose columns hold one type each may leave it unset and say so by the Kind of the column.
+	Binary bool
 }
 
 // Error is an error returned by the database server.

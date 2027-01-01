@@ -839,7 +839,7 @@ func (r *results) Next() bool {
 		case v == nil:
 			r.row[i].Null = true
 		case r.binary[i]:
-			r.row[i].Text = "0x" + hex.EncodeToString(v)
+			r.row[i].Text, r.row[i].Binary = "0x"+hex.EncodeToString(v), true
 		default:
 			r.row[i].Text = string(v)
 		}

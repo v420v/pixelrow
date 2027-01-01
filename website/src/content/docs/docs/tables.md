@@ -56,6 +56,7 @@ A new row uses the default for every column you leave untouched, shown as `DEFAU
 
 **Duplicate Row** adds a new row with the values of the row you clicked, or one for each selected row.
 PixelRow leaves the primary key at `DEFAULT`, so a key the database generates gets a new value. It also leaves the columns that can't be edited at `DEFAULT`.
+A binary value is left at `DEFAULT` too, wherever it is: in SQLite, any column can hold one.
 If the key has no default, fill it in before you commit.
 
 Some data cannot be edited:

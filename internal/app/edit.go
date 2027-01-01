@@ -174,8 +174,8 @@ func (r *result) shown() int {
 	return len(r.edits.inserted) + len(r.rows)
 }
 
-// editable reports whether the cell at, of the rows shown, can be given a value.
-func (r *result) editable(at cell) bool {
+// settable reports whether the cell at, of the rows shown, can be given a value.
+func (r *result) settable(at cell) bool {
 	e := r.edits
 	if e == nil || at.row < 0 || at.row >= r.shown() || at.col < 0 || at.col >= len(e.columns) {
 		return false
@@ -183,9 +183,15 @@ func (r *result) editable(at cell) bool {
 	return !e.locked[at.col] && !e.deleted[at.row-len(e.inserted)]
 }
 
+// editable reports whether the value of the cell at can be changed by typing, which starts from its text.
+// A binary value in a column that takes values, as any of SQLite may hold a blob, shows a text that is not what to write back.
+func (r *result) editable(at cell) bool {
+	return r.settable(at) && !r.valueAt(at).Binary
+}
+
 func (r *result) setCell(at cell, v driver.Value) {
 	e := r.edits
-	if !r.editable(at) {
+	if !r.settable(at) {
 		return
 	}
 	if at.row < len(e.inserted) {
@@ -245,6 +251,7 @@ func (r *result) addRow() {
 
 // duplicateRows adds a new row for each of the rows chosen, or for the row clicked when it is not one of them, with its values as they show.
 // The columns of the key are left to their defaults, so that a key the database makes is a new one, and so are those that cannot be edited.
+// A binary value in a column that can be is left out alone, as its text would be stored in place of its bytes.
 func (r *result) duplicateRows(clicked int) {
 	e := r.edits
 	r.endEdit(true)
@@ -272,6 +279,9 @@ func (r *result) duplicateRows(clicked int) {
 			v, edited := e.cells[at]
 			if !edited {
 				v = r.rows[at.row][at.col]
+			}
+			if v.Binary {
+				continue
 			}
 			values[col] = &v
 		}
@@ -443,7 +453,7 @@ func (p *QueryPane) cellMenu(c *ui.Context, r *result, editing bool) func(m *ui.
 		if m.Item(locales.EditEdit()).Disabled(!r.editable(at)).Chosen() {
 			r.beginEdit(at)
 		}
-		if m.Item(locales.EditSetNull()).Disabled(!r.editable(at)).Chosen() {
+		if m.Item(locales.EditSetNull()).Disabled(!r.settable(at)).Chosen() {
 			r.endEdit(false)
 			r.setCell(at, driver.Value{Null: true})
 		}
