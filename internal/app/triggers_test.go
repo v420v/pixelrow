@@ -137,10 +137,15 @@ func TestTriggersInTheSidebar(t *testing.T) {
 		}
 		click(t, "bare")
 	})
-	t.Run("lists the tables of a schema whose triggers cannot be read, and says why in the folder", func(t *testing.T) {
+	t.Run("lists the tables of a schema whose triggers cannot be read", func(t *testing.T) {
 		click(t, "old")
+		if !tester.HasText("orders") {
+			t.Errorf("the tree shows %q", tester.Texts())
+		}
+	})
+	t.Run("says in the folder why the triggers of a schema cannot be read", func(t *testing.T) {
 		click(t, "Triggers")
-		if !tester.HasText("orders") || !tester.HasText("permission denied for table pg_trigger") {
+		if !tester.HasText("permission denied for table pg_trigger") {
 			t.Errorf("the tree shows %q", tester.Texts())
 		}
 		click(t, "old")

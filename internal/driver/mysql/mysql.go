@@ -351,8 +351,7 @@ func (c *conn) Trigger(ctx context.Context, schema string, t driver.Trigger) (st
 	return created.String, nil
 }
 
-// statementColumn reports whether name is the column of what SHOW CREATE answers that holds the statement.
-// It is named for what was asked, such as "Create Function", or "SQL Original Statement" for a trigger, among others that differ from one server to another.
+// The statement SHOW CREATE answers with is in the column named for what was asked, such as "Create Function", or in "SQL Original Statement" for a trigger, among others that differ from one server to another.
 func statementColumn(name string) bool {
 	return strings.HasPrefix(name, "Create ") || name == "SQL Original Statement"
 }

@@ -208,7 +208,7 @@ Hover over a trigger to see the table it is on.
 - For PostgreSQL, the app leaves out the triggers the server makes itself, such as those that enforce a foreign key, and the copies of a partitioned table's trigger in its partitions.
 - MySQL and MariaDB show a trigger only to a user with the `TRIGGER` privilege on its table. If the server refuses to show the statement, the tab says so.
 - If the triggers of a schema cannot be read, the folder says why, and the tables are listed as usual.
-- CockroachDB, TiDB, and Redis list none.
+- PixelRow doesn't list CockroachDB's triggers yet. TiDB and Redis have none to list.
 
 ### Roles
 

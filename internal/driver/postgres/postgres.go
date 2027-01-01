@@ -232,7 +232,7 @@ const ownTriggers = `NOT t.tgisinternal AND NOT EXISTS (
 	SELECT 1 FROM pg_depend d
 	WHERE d.classid = 'pg_trigger'::regclass AND d.objid = t.oid AND d.refclassid = 'pg_trigger'::regclass)`
 
-// CockroachDB lists none in this version.
+// CockroachDB has triggers, which the app does not read yet.
 func (c *conn) Triggers(ctx context.Context, schema string) ([]driver.Trigger, error) {
 	if c.cockroach {
 		return nil, nil
@@ -254,7 +254,7 @@ func (c *conn) Triggers(ctx context.Context, schema string) ([]driver.Trigger, e
 
 func (c *conn) Trigger(ctx context.Context, schema string, t driver.Trigger) (string, error) {
 	if c.cockroach {
-		return "", fmt.Errorf("the app lists no triggers of CockroachDB, so %q is none", t.Name)
+		return "", fmt.Errorf("the app does not read the triggers of CockroachDB yet: run SHOW CREATE TRIGGER for %q in a query", t.Name)
 	}
 	rows, err := c.read(ctx, `
 		SELECT pg_get_triggerdef(t.oid)

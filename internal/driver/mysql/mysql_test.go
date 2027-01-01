@@ -430,7 +430,7 @@ func TestSequences(t *testing.T) {
 	}
 }
 
-func TestTheStatementOfWhatIsShown(t *testing.T) {
+func TestTriggers(t *testing.T) {
 	tests := []struct {
 		name    string
 		columns []string

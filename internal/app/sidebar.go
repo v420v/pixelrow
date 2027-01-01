@@ -434,7 +434,7 @@ func (b *browser) triggerItems(c *ui.Context, n *schemaNode, selected *string, p
 	}
 }
 
-// triggerLabel is what the tree calls the trigger at i of triggers, which are sorted by name: its name, and the table it is on when another of them has that name.
+// triggers are sorted by name, as Conn.Triggers promises, so those of one name are next to each other.
 func triggerLabel(triggers []driver.Trigger, i int) string {
 	tr := triggers[i]
 	if i > 0 && triggers[i-1].Name == tr.Name || i+1 < len(triggers) && triggers[i+1].Name == tr.Name {
