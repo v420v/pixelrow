@@ -1,6 +1,6 @@
 ---
 title: Connections
-description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, its server's sessions, and the settings a connection can have.
+description: Add, edit, duplicate, import, group and delete connections, the sidebar, the tree of a connection, its server's sessions and lock waits, and the settings a connection can have.
 ---
 
 A connection is made in the app, or written as a `[connections.<name>]` table in the [config file](../config-file/).
@@ -151,7 +151,7 @@ Right-click an item in the tree for more:
 
 | Right-click | Menu items |
 | --- | --- |
-| A connection | **New Query**, **Run SQL File…**, **Activity**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
+| A connection | **New Query**, **Run SQL File…**, **Activity**, **Locks**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
 | A PostgreSQL or CockroachDB materialized view | **Open**, **Dump Table…**, **Refresh Materialized View** |
@@ -161,7 +161,7 @@ Right-click an item in the tree for more:
 | A role | **Open** |
 
 An item the database does not support, such as a dump for Redis, is shown but disabled.
-**Activity** is different: the menu has it only for an open connection to a database that lists its sessions.
+**Activity** and **Locks** are different: the menu has each only for an open connection to a database that supports it.
 
 **Refresh** reloads the connection's schemas and tables, for when something else has changed them.
 
@@ -285,6 +285,63 @@ MySQL ends a statement that only calls `SLEEP()` without an error, so its tab sh
 - You can stop the app's own sessions too.
 - If the database refuses, the line under the list shows the database's error, and the list stays. A database refuses when your user may not stop another user's session.
 - A server can take a moment to stop a session. If the session still shows, click **Reload Activity**.
+- On a [read-only connection](../read-only/), both items are disabled.
+
+## Locks
+
+The **Locks** tab lists the lock waits on a connection's server: each session that waits for a lock, with the session that holds it.
+Use it to find out why a statement doesn't finish.
+
+1. Click the connection to connect.
+2. Right-click the connection and choose **Locks**.
+
+PostgreSQL, MySQL, and MariaDB have **Locks**. CockroachDB, TiDB, SQLite, and Redis don't.
+
+Each row is one waiting session and one session that blocks it.
+A session that waits for two others has two rows.
+
+| Column | What it shows |
+| --- | --- |
+| **Waiting ID** | The number the server gives the waiting session. **PixelRow** beside it marks a session that this app opened |
+| **Waiting User** | The database user of the waiting session |
+| **Waiting Statement** | The statement that waits |
+| **Waited** | How long the statement has waited, as `1:05`. Empty on a PostgreSQL server older than 14 |
+| **Table** | The table the lock is on, after its schema or database |
+| **Lock** | The kind of lock, in the database's own words, such as `transactionid ShareLock` or `RECORD X` |
+| **Blocking ID** | The number the server gives the blocking session, marked the same way |
+| **Blocking User** | The database user of the blocking session |
+| **Blocking Statement** | The statement the blocking session runs. If it runs none, its state, such as `idle in transaction` or `Sleep` |
+
+- The list is sorted by **Waited**, longest first.
+- PixelRow reads the list when the tab opens. To read it again, click **Reload Locks**, or choose **Locks** in the connection's menu again.
+- The list doesn't refresh by itself.
+- If no session waits, the tab says **No session is waiting for a lock.**
+- The tab doesn't list a lock that no session waits for.
+- If the database refuses to list the waits, the line under the list shows the database's error.
+- PixelRow doesn't keep the tab for the next launch, and **Reopen Closed Tab** doesn't bring it back.
+
+What each database lists:
+
+- PostgreSQL lists every lock wait on the server. It names the table only for a lock in the connection's database.
+- MySQL lists the waits for an InnoDB lock, and the waits for a metadata lock, such as an `ALTER TABLE` behind an open transaction.
+- MariaDB lists the waits for an InnoDB lock. It doesn't list the waits for a metadata lock.
+
+### Stop the blocking session
+
+Right-click a row to stop the session that blocks:
+
+| Menu item | What it does |
+| --- | --- |
+| **Cancel Query** | Stops the statement the blocking session runs. The session stays connected |
+| **Terminate Session** | Closes the blocking session |
+
+1. Choose **Cancel Query** or **Terminate Session**. A dialog names the blocking session's ID and its user.
+2. Click the button with the same name to confirm, or **Cancel** to leave the session as it is.
+
+PixelRow then reads the list again. The row is gone once the waiting statement has the lock.
+
+- A blocking session that runs no statement has nothing for **Cancel Query** to stop, so the wait stays. To end the wait, choose **Terminate Session**.
+- If the database refuses, the line under the list shows the database's error, and the list stays.
 - On a [read-only connection](../read-only/), both items are disabled.
 
 ## Search

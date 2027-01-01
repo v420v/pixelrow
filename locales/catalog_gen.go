@@ -4757,3 +4757,225 @@ func ActivityReadOnly() string { return In(i18n.Locale()).ActivityReadOnly() }
 func (msgs Messages) ActivityReadOnly() string {
 	return Catalog.Format(msgs.locale, "activityReadOnly", nil)
 }
+
+// SidebarLocks says "Locks"
+// in the language the app shows.
+//
+// In the menu of a connection that is open, of a database that lists its
+// lock waits: opens a tab with the sessions of the server that wait for a
+// lock and the sessions that hold it.
+func SidebarLocks() string { return In(i18n.Locale()).SidebarLocks() }
+
+// SidebarLocks says "Locks"
+// in the language of msgs.
+//
+// In the menu of a connection that is open, of a database that lists its
+// lock waits: opens a tab with the sessions of the server that wait for a
+// lock and the sessions that hold it.
+func (msgs Messages) SidebarLocks() string {
+	return Catalog.Format(msgs.locale, "sidebarLocks", nil)
+}
+
+// LocksTitle says "Locks"
+// in the language the app shows.
+//
+// The name of the tab that lists the lock waits of a server, and the
+// heading of its bar.
+func LocksTitle() string { return In(i18n.Locale()).LocksTitle() }
+
+// LocksTitle says "Locks"
+// in the language of msgs.
+//
+// The name of the tab that lists the lock waits of a server, and the
+// heading of its bar.
+func (msgs Messages) LocksTitle() string {
+	return Catalog.Format(msgs.locale, "locksTitle", nil)
+}
+
+// LocksReload says "Reload Locks"
+// in the language the app shows.
+//
+// The button of the tab of lock waits that reads the list again.
+func LocksReload() string { return In(i18n.Locale()).LocksReload() }
+
+// LocksReload says "Reload Locks"
+// in the language of msgs.
+//
+// The button of the tab of lock waits that reads the list again.
+func (msgs Messages) LocksReload() string {
+	return Catalog.Format(msgs.locale, "locksReload", nil)
+}
+
+// LocksWaitingID says "Waiting ID"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the number the server gives the
+// session that waits for the lock.
+func LocksWaitingID() string { return In(i18n.Locale()).LocksWaitingID() }
+
+// LocksWaitingID says "Waiting ID"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the number the server gives the
+// session that waits for the lock.
+func (msgs Messages) LocksWaitingID() string {
+	return Catalog.Format(msgs.locale, "locksWaitingID", nil)
+}
+
+// LocksWaitingUser says "Waiting User"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the user of the database the session
+// that waits connected as.
+func LocksWaitingUser() string { return In(i18n.Locale()).LocksWaitingUser() }
+
+// LocksWaitingUser says "Waiting User"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the user of the database the session
+// that waits connected as.
+func (msgs Messages) LocksWaitingUser() string {
+	return Catalog.Format(msgs.locale, "locksWaitingUser", nil)
+}
+
+// LocksWaitingStatement says "Waiting Statement"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the text of the statement that waits
+// for the lock.
+func LocksWaitingStatement() string { return In(i18n.Locale()).LocksWaitingStatement() }
+
+// LocksWaitingStatement says "Waiting Statement"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the text of the statement that waits
+// for the lock.
+func (msgs Messages) LocksWaitingStatement() string {
+	return Catalog.Format(msgs.locale, "locksWaitingStatement", nil)
+}
+
+// LocksWaited says "Waited"
+// in the language the app shows.
+//
+// A column of the list of lock waits: how long the statement has waited for
+// the lock, as 1:05.
+func LocksWaited() string { return In(i18n.Locale()).LocksWaited() }
+
+// LocksWaited says "Waited"
+// in the language of msgs.
+//
+// A column of the list of lock waits: how long the statement has waited for
+// the lock, as 1:05.
+func (msgs Messages) LocksWaited() string {
+	return Catalog.Format(msgs.locale, "locksWaited", nil)
+}
+
+// LocksTable says "Table"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the table the lock is on.
+func LocksTable() string { return In(i18n.Locale()).LocksTable() }
+
+// LocksTable says "Table"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the table the lock is on.
+func (msgs Messages) LocksTable() string {
+	return Catalog.Format(msgs.locale, "locksTable", nil)
+}
+
+// LocksLock says "Lock"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the kind of the lock, in the
+// database's own words.
+func LocksLock() string { return In(i18n.Locale()).LocksLock() }
+
+// LocksLock says "Lock"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the kind of the lock, in the
+// database's own words.
+func (msgs Messages) LocksLock() string {
+	return Catalog.Format(msgs.locale, "locksLock", nil)
+}
+
+// LocksBlockingID says "Blocking ID"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the number the server gives the
+// session that holds what the other waits for.
+func LocksBlockingID() string { return In(i18n.Locale()).LocksBlockingID() }
+
+// LocksBlockingID says "Blocking ID"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the number the server gives the
+// session that holds what the other waits for.
+func (msgs Messages) LocksBlockingID() string {
+	return Catalog.Format(msgs.locale, "locksBlockingID", nil)
+}
+
+// LocksBlockingUser says "Blocking User"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the user of the database the session
+// that holds the lock connected as.
+func LocksBlockingUser() string { return In(i18n.Locale()).LocksBlockingUser() }
+
+// LocksBlockingUser says "Blocking User"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the user of the database the session
+// that holds the lock connected as.
+func (msgs Messages) LocksBlockingUser() string {
+	return Catalog.Format(msgs.locale, "locksBlockingUser", nil)
+}
+
+// LocksBlockingStatement says "Blocking Statement"
+// in the language the app shows.
+//
+// A column of the list of lock waits: the text of the statement the session
+// that holds the lock runs, or what the session does when it runs none.
+func LocksBlockingStatement() string { return In(i18n.Locale()).LocksBlockingStatement() }
+
+// LocksBlockingStatement says "Blocking Statement"
+// in the language of msgs.
+//
+// A column of the list of lock waits: the text of the statement the session
+// that holds the lock runs, or what the session does when it runs none.
+func (msgs Messages) LocksBlockingStatement() string {
+	return Catalog.Format(msgs.locale, "locksBlockingStatement", nil)
+}
+
+// LocksWaits says "{count, plural, one {# lock wait} other {# lock waits}}"
+// in the language the app shows.
+//
+// The line under the list of lock waits. A lock wait is a session that
+// waits for a lock another session holds.
+func LocksWaits(count int) string { return In(i18n.Locale()).LocksWaits(count) }
+
+// LocksWaits says "{count, plural, one {# lock wait} other {# lock waits}}"
+// in the language of msgs.
+//
+// The line under the list of lock waits. A lock wait is a session that
+// waits for a lock another session holds.
+func (msgs Messages) LocksWaits(count int) string {
+	return Catalog.Format(msgs.locale, "locksWaits", map[string]any{"count": count})
+}
+
+// LocksNone says "No session is waiting for a lock."
+// in the language the app shows.
+//
+// In place of the list of lock waits when the server has none, so that an
+// empty tab does not read as a failure.
+func LocksNone() string { return In(i18n.Locale()).LocksNone() }
+
+// LocksNone says "No session is waiting for a lock."
+// in the language of msgs.
+//
+// In place of the list of lock waits when the server has none, so that an
+// empty tab does not read as a failure.
+func (msgs Messages) LocksNone() string {
+	return Catalog.Format(msgs.locale, "locksNone", nil)
+}

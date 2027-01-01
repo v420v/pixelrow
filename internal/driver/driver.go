@@ -357,6 +357,26 @@ type Session struct {
 	Own bool
 }
 
+// Locks is what a Conn implements when its server tells which of its sessions waits for a lock that another holds.
+type Locks interface {
+	// LockWaits returns one wait for each pair of a session that waits for a lock and a session that holds what it waits for.
+	// It takes no lock and writes nothing, so a read-only session reads it too.
+	LockWaits(ctx context.Context) ([]LockWait, error)
+}
+
+type LockWait struct {
+	// Waiting is the session that waits, whose Query is the statement that does, and Blocking the one it waits for.
+	// The ID of either is one the Activity of the same Conn stops.
+	Waiting, Blocking Session
+	// Timed is set when the server says how long the wait has lasted, which Waited then is.
+	Timed  bool
+	Waited time.Duration
+	// Table is the table the lock is on, after its schema and a dot, or "" when the server does not tell.
+	Table string
+	// Kind is the kind of the lock, in the words of the database, such as "transactionid ShareLock" or "RECORD X".
+	Kind string
+}
+
 // Opened keeps the ids of the sessions a driver has open, for its Activity to tell them from the sessions of others.
 // Its zero value holds none, and it is safe from any goroutine.
 type Opened struct {

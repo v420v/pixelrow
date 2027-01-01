@@ -7,7 +7,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - Spaces: the dots at the bottom of the sidebar, **Connections**, **Shop**, **Content**.
 - Groups: a row with a folder and the group's name, after the connections of the space that name no group, with its own connections under it. The space **Connections** has the group **Distributed SQL**, of `rides` and `ledger`, after `notes`.
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
-- The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
+- The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Locks** ([locks.md](locks.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
 - Spaces by key: **Cmd+Option+→** and **Cmd+Option+←** move one space, and stop at the first and the last. They work with the sidebar hidden.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**. **Cmd+Shift+R** does what **Reload** does.
 - The search field: a click on it, or **Cmd+Shift+F**, which shows a hidden sidebar first.
