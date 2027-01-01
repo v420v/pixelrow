@@ -1,0 +1,39 @@
+---
+title: Benchmarks
+description: How PixelRow starts and holds a large result, measured against DBeaver, Sequel Ace, and TablePlus.
+---
+
+import Benchmarks from "../../../components/Benchmarks.astro";
+import { measured } from "../../../scripts/benchmarks";
+
+These numbers compare PixelRow with DBeaver, Sequel Ace, and TablePlus on the same Mac.
+{measured} Lower is better.
+
+<img class="light:sl-hidden" src="../../benchmarks-dark.svg" alt="Bar charts of time to window, CPU time to start and idle memory for the four apps. PixelRow is lowest in all three" width="900" height="330" />
+<img class="dark:sl-hidden" src="../../benchmarks.svg" alt="Bar charts of time to window, CPU time to start and idle memory for the four apps. PixelRow is lowest in all three" width="900" height="330" />
+
+## Startup
+
+<Benchmarks of="startup" />
+
+Each number is the median of five starts, with no connection open.
+
+| Column | What it measures |
+| --- | --- |
+| App size | The size of the app on disk |
+| Time to window | From launch until the main window is on screen |
+| CPU time | Processor time used while starting |
+| Peak memory | The most memory used while starting |
+| Idle memory | Memory used once the app is idle |
+
+## A query on 200,000 rows
+
+<Benchmarks of="query" />
+
+Each app ran `SELECT *` on a local MySQL with its default settings, then scrolled the result for 20 seconds.
+
+> **Note:** The apps load different numbers of rows, so the memory column doesn't compare the same work. PixelRow keeps the first 1,000 rows of a result. To keep more, set [`max_rows`](../config-file/#results) in the config file.
+
+## Run them yourself
+
+The scripts are in [`dev/bench`](https://github.com/v420v/pixelrow/tree/main/dev/bench) and run on macOS.
