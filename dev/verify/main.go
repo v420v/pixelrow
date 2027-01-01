@@ -1,0 +1,400 @@
+// Command verify drives the app as a user would, from a script of steps, and keeps what it saw as evidence.
+//
+//	docker compose up -d --wait
+//	go run ./dev/verify -out build/evidence/my-change my-change.steps
+//
+// It opens no window: the app's own view is drawn in memory, against the databases of compose.yaml and the connections of dev/pixelrow/config.toml.
+// It reads nothing of the user's own connections, tabs or keychain.
+// The steps a script may hold are in the usage, which -h prints.
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"image/png"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/v420v/pixelrow/internal/app"
+	"github.com/v420v/pixelrow/internal/driver"
+	"github.com/v420v/pixelrow/internal/driver/mysql"
+	"github.com/v420v/pixelrow/internal/driver/postgres"
+	"github.com/v420v/pixelrow/internal/driver/redis"
+	"github.com/v420v/pixelrow/internal/driver/sqlite"
+)
+
+const usage = `verify [flags] <script>
+
+A script holds one step on a line. A line that starts with # is a comment, and is kept in the report.
+
+  click <text>         click what shows that text, or has it as its label
+  rightclick <text>    open the menu of what shows that text
+  clickat <x> <y>      click that point of the window, for what shares its text with something before it
+  rightclickat <x> <y> open the menu of what is at that point
+  where <text>         say in the report where the first thing that shows that text is
+  menu <item> [> sub]  choose an item of the menu that is open
+  closemenu            close the menu that is open
+  type <text>          type the text, with \n for a line break and \t for a tab
+  key <keys>           press a key, as cmd+enter, shift+tab, escape or cmd+c
+  wait <text>          wait until a text of the window is exactly that
+  see <part>           wait until a text of the window contains that
+  gone <part>          wait until no text of the window contains that
+  shot <name>          write the window to <name>.png
+  clipboard <name>     write what was copied to <name>.txt
+  texts <name>         write every text of the window to <name>.txt
+  saveas <name>        make the next dialog that asks where to save answer with that file of the evidence
+  dark | light         draw the window dark or light
+  size <w> <h>         give the window that size
+
+A click goes to the first thing that shows the text. Where that is not the one meant, as a schema named as its connection is, use a point:
+a picture has two pixels for each point of the window.
+
+A step that fails ends the run with a picture and the texts of the window as it was, in failed.png and failed.txt.
+
+Flags:
+`
+
+const (
+	// patience is how long a step waits for the window before it fails.
+	patience = 20 * time.Second
+	// scale is how many pixels a picture has for each point of the window, as a Retina display has.
+	scale = 2
+)
+
+func main() {
+	out := flag.String("out", "build/evidence/run", "the folder the evidence is written to")
+	config := flag.String("config", "dev/pixelrow/config.toml", "the config file whose connections the app shows")
+	flag.Usage = func() {
+		fmt.Fprint(os.Stderr, usage)
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() != 1 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	steps, err := readSteps(flag.Arg(0))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		log.Fatal(err)
+	}
+	s, err := open(*config, *out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	failed := s.run(steps)
+	s.app.Close()
+	os.RemoveAll(s.dir)
+	if err := os.WriteFile(filepath.Join(*out, "report.md"), []byte(s.report.String()), 0o644); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("wrote", filepath.Join(*out, "report.md"))
+	if failed {
+		os.Exit(1)
+	}
+}
+
+type step struct {
+	line int
+	// verb is "" for a comment, whose text is arg.
+	verb, arg string
+}
+
+func readSteps(path string) ([]step, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var steps []step
+	scanner := bufio.NewScanner(f)
+	for n := 1; scanner.Scan(); n++ {
+		line := strings.TrimSpace(scanner.Text())
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "#"):
+			steps = append(steps, step{line: n, arg: strings.TrimSpace(line[1:])})
+		default:
+			verb, arg, _ := strings.Cut(line, " ")
+			steps = append(steps, step{line: n, verb: verb, arg: strings.TrimSpace(arg)})
+		}
+	}
+	return steps, scanner.Err()
+}
+
+// session drives the app on one goroutine, which stands for the main thread: what the app hands to Update waits in updates until then.
+type session struct {
+	app     *app.App
+	tt      *ui.Tester
+	updates chan func()
+	// dir holds the copy of the config file the app reads, and the files it would save beside it.
+	dir, out string
+	// saveAs is where the next dialog that asks for a file to save says to, or "" for a dialog that is canceled.
+	saveAs string
+	report strings.Builder
+}
+
+func open(config, out string) (*session, error) {
+	dir, err := os.MkdirTemp("", "pixelrow-verify")
+	if err != nil {
+		return nil, err
+	}
+	text, err := os.ReadFile(config)
+	if err != nil {
+		return nil, fmt.Errorf("%w. Run this from the root of the repository, or name the file with -config", err)
+	}
+	// The app reads a config file only with these permissions, which a file of the repository would not keep.
+	path := filepath.Join(dir, "config.toml")
+	if err := os.WriteFile(path, text, 0o600); err != nil {
+		return nil, err
+	}
+	// The file names the SQLite database of compose.yaml by a path from its own folder.
+	if db, err := filepath.Abs(filepath.Join(filepath.Dir(config), "notes.db")); err == nil {
+		os.Symlink(db, filepath.Join(dir, "notes.db"))
+	}
+	s := &session{updates: make(chan func(), 256), dir: dir, out: out}
+	s.app = app.New(app.Options{
+		Drivers: map[string]driver.Driver{
+			"postgres":  postgres.Driver{},
+			"cockroach": postgres.Driver{Port: 26257, NullsFirst: true},
+			"mysql":     mysql.Driver{},
+			"mariadb":   mysql.Driver{},
+			"tidb":      mysql.Driver{Port: 4000},
+			"redis":     redis.Driver{},
+			"sqlite":    sqlite.Driver{},
+		},
+		ConfigPath: path,
+		// With no keychain given, the connections made in a run keep their passwords in this file, which goes with the run.
+		DataPath: filepath.Join(dir, "connections.toml"),
+		Update:   func(fn func()) { s.updates <- fn },
+		SaveFile: func(string) (string, error) {
+			path := s.saveAs
+			s.saveAs = ""
+			return path, nil
+		},
+	})
+	s.tt = ui.NewTesterWith(s.app.View, 1280, 800, ui.TesterOptions{})
+	s.tt.SetScale(scale)
+	s.tt.Frame()
+	return s, nil
+}
+
+// run reports whether a step failed, which ends it.
+func (s *session) run(steps []step) (failed bool) {
+	fmt.Fprintf(&s.report, "# Verification\n\n")
+	for _, st := range steps {
+		if st.verb == "" {
+			fmt.Fprintf(&s.report, "\n%s\n\n", st.arg)
+			continue
+		}
+		note, err := s.do(st)
+		if err != nil {
+			fmt.Fprintf(&s.report, "- **FAILED** `%s %s` (line %d): %v\n", st.verb, st.arg, st.line, err)
+			s.shot("failed")
+			s.texts("failed")
+			fmt.Fprintf(&s.report, "\n![The window when the step failed](failed.png)\n")
+			fmt.Fprintf(os.Stderr, "line %d: %s %s: %v\nThe window shows: %q\n", st.line, st.verb, st.arg, err, s.tt.Texts())
+			return true
+		}
+		fmt.Fprintf(&s.report, "- `%s %s`%s\n", st.verb, st.arg, note)
+	}
+	return false
+}
+
+// do returns what the report says after the step, which is a picture or a file it wrote.
+func (s *session) do(st step) (note string, err error) {
+	switch st.verb {
+	case "click":
+		err = s.tt.Click(st.arg)
+	case "rightclick":
+		err = s.tt.RightClick(st.arg)
+	case "clickat", "rightclickat":
+		var x, y float32
+		if _, err = fmt.Sscan(st.arg, &x, &y); err != nil {
+			break
+		}
+		if st.verb == "clickat" {
+			s.tt.ClickAt(x, y)
+		} else {
+			s.tt.RightClickAt(x, y)
+		}
+	case "where":
+		r, ok := s.tt.Find(st.arg)
+		if !ok {
+			err = fmt.Errorf("nothing shows %q", st.arg)
+			break
+		}
+		note = fmt.Sprintf(" → at %.0f, %.0f, %.0f wide and %.0f high", r.X, r.Y, r.W, r.H)
+	case "menu":
+		path := strings.Split(st.arg, ">")
+		for i := range path {
+			path[i] = strings.TrimSpace(path[i])
+		}
+		if err = s.tt.ChooseMenuItem(path...); err != nil {
+			err = fmt.Errorf("%w. The menu has: %q", err, s.tt.Menu())
+		}
+	case "closemenu":
+		s.tt.CloseMenu()
+	case "type":
+		s.tt.Type(strings.NewReplacer(`\n`, "\n", `\t`, "\t").Replace(st.arg))
+	case "key":
+		var mods ui.Modifiers
+		var key ui.Key
+		if mods, key, err = parseKey(st.arg); err == nil {
+			s.tt.Key(mods, key)
+		}
+	case "wait":
+		err = s.until(func() bool { return s.tt.HasText(st.arg) })
+	case "see":
+		err = s.until(func() bool { return s.contains(st.arg) })
+	case "gone":
+		err = s.until(func() bool { return !s.contains(st.arg) })
+	case "shot":
+		s.settle()
+		if err = s.shot(st.arg); err == nil {
+			note = fmt.Sprintf("\n\n  ![%s](%s.png)\n", st.arg, st.arg)
+		}
+	case "clipboard":
+		if err = os.WriteFile(filepath.Join(s.out, st.arg+".txt"), []byte(s.tt.Clipboard()), 0o644); err == nil {
+			note = fmt.Sprintf(" → [%s.txt](%s.txt), %d bytes", st.arg, st.arg, len(s.tt.Clipboard()))
+		}
+	case "texts":
+		s.settle()
+		if err = s.texts(st.arg); err == nil {
+			note = fmt.Sprintf(" → [%s.txt](%s.txt)", st.arg, st.arg)
+		}
+	case "saveas":
+		if s.saveAs, err = filepath.Abs(filepath.Join(s.out, st.arg)); err == nil {
+			note = fmt.Sprintf(" → [%s](%s)", st.arg, st.arg)
+		}
+	case "dark", "light":
+		s.tt.SetDark(st.verb == "dark")
+	case "size":
+		var w, h int
+		if _, err = fmt.Sscan(st.arg, &w, &h); err == nil {
+			s.tt.SetSize(w, h)
+		}
+	default:
+		return "", fmt.Errorf("no step is named %q: run with -h for those there are", st.verb)
+	}
+	if err != nil {
+		return "", err
+	}
+	// An animation the step began, as the slide to another space, is over before the next one looks at the window.
+	s.tt.Advance(time.Second)
+	s.settle()
+	return note, nil
+}
+
+// until runs what the app's goroutines hand back until cond holds.
+func (s *session) until(cond func() bool) error {
+	deadline := time.After(patience)
+	for !cond() {
+		select {
+		case fn := <-s.updates:
+			fn()
+			s.tt.Frame()
+		case <-deadline:
+			return fmt.Errorf("waited %s for it. Are the databases up? Run: docker compose up -d --wait", patience)
+		}
+	}
+	return nil
+}
+
+// settle runs what the app's goroutines hand back for a moment longer, as a result is often followed by another.
+func (s *session) settle() {
+	settled := time.After(300 * time.Millisecond)
+	for {
+		select {
+		case fn := <-s.updates:
+			fn()
+			s.tt.Frame()
+		case <-settled:
+			return
+		}
+	}
+}
+
+func (s *session) contains(part string) bool {
+	for _, text := range s.tt.Texts() {
+		if strings.Contains(text, part) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *session) shot(name string) error {
+	// The pointer rests where it last clicked, and would light up what is under it.
+	s.tt.Move(-10, -10)
+	s.tt.Frame()
+	f, err := os.Create(filepath.Join(s.out, name+".png"))
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(f, s.tt.Image()); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+func (s *session) texts(name string) error {
+	return os.WriteFile(filepath.Join(s.out, name+".txt"), []byte(strings.Join(s.tt.Texts(), "\n")+"\n"), 0o644)
+}
+
+var keys = map[string]ui.Key{
+	"enter": ui.KeyEnter, "escape": ui.KeyEscape, "backspace": ui.KeyBackspace, "tab": ui.KeyTab, "space": ui.KeySpace, "delete": ui.KeyDelete,
+	"home": ui.KeyHome, "end": ui.KeyEnd, "pageup": ui.KeyPageUp, "pagedown": ui.KeyPageDown,
+	"left": ui.KeyLeft, "right": ui.KeyRight, "up": ui.KeyUp, "down": ui.KeyDown,
+}
+
+// parseKey reads keys written as cmd+shift+f: modifiers, then one key, which is a name of keys, a letter or a digit.
+func parseKey(text string) (ui.Modifiers, ui.Key, error) {
+	var mods ui.Modifiers
+	parts := strings.Split(strings.ToLower(text), "+")
+	for _, part := range parts[:len(parts)-1] {
+		switch part {
+		case "cmd":
+			mods |= ui.Cmd
+		case "shift":
+			mods |= ui.Shift
+		case "alt":
+			mods |= ui.Alt
+		case "ctrl":
+			mods |= ui.Ctrl
+		default:
+			return 0, 0, fmt.Errorf("no modifier is named %q: write cmd, shift, alt or ctrl", part)
+		}
+	}
+	name := parts[len(parts)-1]
+	if key, ok := keys[name]; ok {
+		return mods, key, nil
+	}
+	if len(name) == 1 {
+		switch c := name[0]; {
+		case c >= 'a' && c <= 'z':
+			return mods, ui.KeyA + ui.Key(c-'a'), nil
+		case c >= '0' && c <= '9':
+			return mods, ui.Key0 + ui.Key(c-'0'), nil
+		}
+	}
+	return 0, 0, fmt.Errorf("no key is named %q: write a letter, a digit or one of %s", name, strconv.Quote(strings.Join(keyNames(), " ")))
+}
+
+func keyNames() []string {
+	names := make([]string, 0, len(keys))
+	for name := range keys {
+		names = append(names, name)
+	}
+	return names
+}
