@@ -7,7 +7,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - Spaces: the dots at the bottom of the sidebar, **Connections**, **Shop**, **Content**.
 - Groups: a row with a folder and the group's name, after the connections of the space that name no group, with its own connections under it. The space **Connections** has the group **Distributed SQL**, of `rides` and `ledger`, after `notes`.
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
-- The menu of a connection: **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Delete…**.
+- The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**.
 - The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
 

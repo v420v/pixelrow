@@ -29,6 +29,8 @@ type browser struct {
 	rolesOpen bool
 	// rolesErr is why the roles could not be read, which leaves the schemas to show.
 	rolesErr error
+	// activity is set once the session of the tree is known to be a driver.Activity.
+	activity bool
 
 	mu     sync.Mutex
 	conn   driver.Conn
@@ -453,7 +455,9 @@ func (b *browser) load() {
 		var names []string
 		var roles []driver.Role
 		var rolesErr error
+		var activity bool
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			_, activity = conn.(driver.Activity)
 			names, err = conn.Schemas(ctx)
 			return err
 		})
@@ -468,7 +472,7 @@ func (b *browser) load() {
 			b.loading, b.err = false, err
 			if err == nil {
 				b.setSchemas(names)
-				b.roles, b.rolesErr = roles, rolesErr
+				b.roles, b.rolesErr, b.activity = roles, rolesErr, activity
 			}
 		})
 	}()

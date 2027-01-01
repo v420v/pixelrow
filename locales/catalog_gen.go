@@ -4385,3 +4385,277 @@ func NotifySqlFileFailed(reason string) string { return In(i18n.Locale()).Notify
 func (msgs Messages) NotifySqlFileFailed(reason string) string {
 	return Catalog.Format(msgs.locale, "notifySqlFileFailed", map[string]any{"reason": reason})
 }
+
+// SidebarActivity says "Activity"
+// in the language the app shows.
+//
+// In the menu of a connection that is open, of a database that lists its
+// sessions: opens a tab with the sessions of the server.
+func SidebarActivity() string { return In(i18n.Locale()).SidebarActivity() }
+
+// SidebarActivity says "Activity"
+// in the language of msgs.
+//
+// In the menu of a connection that is open, of a database that lists its
+// sessions: opens a tab with the sessions of the server.
+func (msgs Messages) SidebarActivity() string {
+	return Catalog.Format(msgs.locale, "sidebarActivity", nil)
+}
+
+// ActivityTitle says "Activity"
+// in the language the app shows.
+//
+// The name of the tab that lists the sessions of a server, and the heading
+// of its bar.
+func ActivityTitle() string { return In(i18n.Locale()).ActivityTitle() }
+
+// ActivityTitle says "Activity"
+// in the language of msgs.
+//
+// The name of the tab that lists the sessions of a server, and the heading
+// of its bar.
+func (msgs Messages) ActivityTitle() string {
+	return Catalog.Format(msgs.locale, "activityTitle", nil)
+}
+
+// ActivityReload says "Reload Activity"
+// in the language the app shows.
+//
+// The button of the tab of sessions that reads the list again.
+func ActivityReload() string { return In(i18n.Locale()).ActivityReload() }
+
+// ActivityReload says "Reload Activity"
+// in the language of msgs.
+//
+// The button of the tab of sessions that reads the list again.
+func (msgs Messages) ActivityReload() string {
+	return Catalog.Format(msgs.locale, "activityReload", nil)
+}
+
+// ActivityID says "ID"
+// in the language the app shows.
+//
+// A column of the list of sessions: the number the server gives a session.
+func ActivityID() string { return In(i18n.Locale()).ActivityID() }
+
+// ActivityID says "ID"
+// in the language of msgs.
+//
+// A column of the list of sessions: the number the server gives a session.
+func (msgs Messages) ActivityID() string {
+	return Catalog.Format(msgs.locale, "activityID", nil)
+}
+
+// ActivityUser says "User"
+// in the language the app shows.
+//
+// A column of the list of sessions: the user of the database the session
+// connected as.
+func ActivityUser() string { return In(i18n.Locale()).ActivityUser() }
+
+// ActivityUser says "User"
+// in the language of msgs.
+//
+// A column of the list of sessions: the user of the database the session
+// connected as.
+func (msgs Messages) ActivityUser() string {
+	return Catalog.Format(msgs.locale, "activityUser", nil)
+}
+
+// ActivityDatabase says "Database"
+// in the language the app shows.
+//
+// A column of the list of sessions: the database the session is in.
+func ActivityDatabase() string { return In(i18n.Locale()).ActivityDatabase() }
+
+// ActivityDatabase says "Database"
+// in the language of msgs.
+//
+// A column of the list of sessions: the database the session is in.
+func (msgs Messages) ActivityDatabase() string {
+	return Catalog.Format(msgs.locale, "activityDatabase", nil)
+}
+
+// ActivityState says "State"
+// in the language the app shows.
+//
+// A column of the list of sessions: what the session does, in the
+// database's own words.
+func ActivityState() string { return In(i18n.Locale()).ActivityState() }
+
+// ActivityState says "State"
+// in the language of msgs.
+//
+// A column of the list of sessions: what the session does, in the
+// database's own words.
+func (msgs Messages) ActivityState() string {
+	return Catalog.Format(msgs.locale, "activityState", nil)
+}
+
+// ActivityTime says "Time"
+// in the language the app shows.
+//
+// A column of the list of sessions: how long the statement of the session
+// has run, as 1:05.
+func ActivityTime() string { return In(i18n.Locale()).ActivityTime() }
+
+// ActivityTime says "Time"
+// in the language of msgs.
+//
+// A column of the list of sessions: how long the statement of the session
+// has run, as 1:05.
+func (msgs Messages) ActivityTime() string {
+	return Catalog.Format(msgs.locale, "activityTime", nil)
+}
+
+// ActivityStatement says "Statement"
+// in the language the app shows.
+//
+// A column of the list of sessions: the text of the statement the session
+// runs.
+func ActivityStatement() string { return In(i18n.Locale()).ActivityStatement() }
+
+// ActivityStatement says "Statement"
+// in the language of msgs.
+//
+// A column of the list of sessions: the text of the statement the session
+// runs.
+func (msgs Messages) ActivityStatement() string {
+	return Catalog.Format(msgs.locale, "activityStatement", nil)
+}
+
+// ActivityOwn says "PixelRow"
+// in the language the app shows.
+//
+// Beside the ID of a session that this app opened itself. It is the name of
+// the app.
+func ActivityOwn() string { return In(i18n.Locale()).ActivityOwn() }
+
+// ActivityOwn says "PixelRow"
+// in the language of msgs.
+//
+// Beside the ID of a session that this app opened itself. It is the name of
+// the app.
+func (msgs Messages) ActivityOwn() string {
+	return Catalog.Format(msgs.locale, "activityOwn", nil)
+}
+
+// ActivitySessions says "{count, plural, one {# session} other {# sessions}}"
+// in the language the app shows.
+//
+// The line under the list of sessions.
+func ActivitySessions(count int) string { return In(i18n.Locale()).ActivitySessions(count) }
+
+// ActivitySessions says "{count, plural, one {# session} other {# sessions}}"
+// in the language of msgs.
+//
+// The line under the list of sessions.
+func (msgs Messages) ActivitySessions(count int) string {
+	return Catalog.Format(msgs.locale, "activitySessions", map[string]any{"count": count})
+}
+
+// ActivityCancelQuery says "Cancel Query"
+// in the language the app shows.
+//
+// In the menu of a session, and the button that confirms it: stops the
+// statement the session runs, and keeps the session connected.
+func ActivityCancelQuery() string { return In(i18n.Locale()).ActivityCancelQuery() }
+
+// ActivityCancelQuery says "Cancel Query"
+// in the language of msgs.
+//
+// In the menu of a session, and the button that confirms it: stops the
+// statement the session runs, and keeps the session connected.
+func (msgs Messages) ActivityCancelQuery() string {
+	return Catalog.Format(msgs.locale, "activityCancelQuery", nil)
+}
+
+// ActivityTerminate says "Terminate Session"
+// in the language the app shows.
+//
+// In the menu of a session, and the button that confirms it: closes the
+// session.
+func ActivityTerminate() string { return In(i18n.Locale()).ActivityTerminate() }
+
+// ActivityTerminate says "Terminate Session"
+// in the language of msgs.
+//
+// In the menu of a session, and the button that confirms it: closes the
+// session.
+func (msgs Messages) ActivityTerminate() string {
+	return Catalog.Format(msgs.locale, "activityTerminate", nil)
+}
+
+// ActivityCancelTitle says "Cancel the query of session {id}?"
+// in the language the app shows.
+//
+// The title of the dialog that asks to confirm stopping the statement of a
+// session.
+func ActivityCancelTitle(id string) string { return In(i18n.Locale()).ActivityCancelTitle(id) }
+
+// ActivityCancelTitle says "Cancel the query of session {id}?"
+// in the language of msgs.
+//
+// The title of the dialog that asks to confirm stopping the statement of a
+// session.
+func (msgs Messages) ActivityCancelTitle(id string) string {
+	return Catalog.Format(msgs.locale, "activityCancelTitle", map[string]any{"id": id})
+}
+
+// ActivityCancelBody says "The statement that {user} runs in it stops. The session stays connected."
+// in the language the app shows.
+//
+// Under activityCancelTitle. The user is that of the database.
+func ActivityCancelBody(user string) string { return In(i18n.Locale()).ActivityCancelBody(user) }
+
+// ActivityCancelBody says "The statement that {user} runs in it stops. The session stays connected."
+// in the language of msgs.
+//
+// Under activityCancelTitle. The user is that of the database.
+func (msgs Messages) ActivityCancelBody(user string) string {
+	return Catalog.Format(msgs.locale, "activityCancelBody", map[string]any{"user": user})
+}
+
+// ActivityTerminateTitle says "Terminate session {id}?"
+// in the language the app shows.
+//
+// The title of the dialog that asks to confirm closing a session.
+func ActivityTerminateTitle(id string) string { return In(i18n.Locale()).ActivityTerminateTitle(id) }
+
+// ActivityTerminateTitle says "Terminate session {id}?"
+// in the language of msgs.
+//
+// The title of the dialog that asks to confirm closing a session.
+func (msgs Messages) ActivityTerminateTitle(id string) string {
+	return Catalog.Format(msgs.locale, "activityTerminateTitle", map[string]any{"id": id})
+}
+
+// ActivityTerminateBody says "The session of {user} closes, and what it has not committed is rolled back."
+// in the language the app shows.
+//
+// Under activityTerminateTitle. The user is that of the database.
+func ActivityTerminateBody(user string) string { return In(i18n.Locale()).ActivityTerminateBody(user) }
+
+// ActivityTerminateBody says "The session of {user} closes, and what it has not committed is rolled back."
+// in the language of msgs.
+//
+// Under activityTerminateTitle. The user is that of the database.
+func (msgs Messages) ActivityTerminateBody(user string) string {
+	return Catalog.Format(msgs.locale, "activityTerminateBody", map[string]any{"user": user})
+}
+
+// ActivityReadOnly says "This connection is read-only, so it can't stop a session."
+// in the language the app shows.
+//
+// In the bar of the tab of sessions of a read-only connection, and the
+// tooltip of the items of a session's menu, which are disabled there.
+func ActivityReadOnly() string { return In(i18n.Locale()).ActivityReadOnly() }
+
+// ActivityReadOnly says "This connection is read-only, so it can't stop a session."
+// in the language of msgs.
+//
+// In the bar of the tab of sessions of a read-only connection, and the
+// tooltip of the items of a session's menu, which are disabled there.
+func (msgs Messages) ActivityReadOnly() string {
+	return Catalog.Format(msgs.locale, "activityReadOnly", nil)
+}

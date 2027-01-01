@@ -1,7 +1,11 @@
 // Package driver defines the common interface that hides differences between databases.
 package driver
 
-import "context"
+import (
+	"context"
+	"sync"
+	"time"
+)
 
 type Config struct {
 	Host     string
@@ -308,4 +312,67 @@ type Dumping interface {
 type Scanning interface {
 	// Scanning reports whether the current result set is one of those: a reader stops at the rows it keeps, and does not read on to count the rest.
 	Scanning() bool
+}
+
+// Activity is what a Conn implements when its server lists its sessions and stops them for another.
+type Activity interface {
+	// Sessions returns the sessions of the server that the user of this one may see, this one among them.
+	Sessions(ctx context.Context) ([]Session, error)
+	// CancelQuery stops the statement the session of id runs, and leaves the session connected.
+	// id is the ID of one of the Sessions, and goes to the server as a value.
+	CancelQuery(ctx context.Context, id string) error
+	// TerminateSession closes the session of id, as CancelQuery takes it.
+	TerminateSession(ctx context.Context, id string) error
+}
+
+// Session is one session of a server, as the server tells of it.
+type Session struct {
+	ID       string
+	User     string
+	Database string
+	// State is what the session does, in the words of the database, such as "active" or "Sleep".
+	State string
+	// Busy is set while the session runs a statement, which Elapsed is how long it has run. Elapsed is 0 without it.
+	Busy    bool
+	Elapsed time.Duration
+	// Query is the text of the statement, which a database may keep of the last one once it ended, or "".
+	Query string
+	// Own is set for a session this program opened, the one that lists them too.
+	Own bool
+}
+
+// Opened keeps the ids of the sessions a driver has open, for its Activity to tell them from the sessions of others.
+// Its zero value holds none, and it is safe from any goroutine.
+type Opened struct {
+	mu sync.Mutex
+	// ids holds the ids by the address of their server, as two servers give the same ids.
+	ids map[string]map[string]bool
+}
+
+func (o *Opened) Add(server, id string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.ids == nil {
+		o.ids = map[string]map[string]bool{}
+	}
+	if o.ids[server] == nil {
+		o.ids[server] = map[string]bool{}
+	}
+	o.ids[server][id] = true
+}
+
+// Remove is called as the session closes, as the server gives its id to another afterwards.
+func (o *Opened) Remove(server, id string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.ids[server], id)
+	if len(o.ids[server]) == 0 {
+		delete(o.ids, server)
+	}
+}
+
+func (o *Opened) Has(server, id string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.ids[server][id]
 }

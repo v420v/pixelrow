@@ -100,6 +100,8 @@ type tab struct {
 	relations *relations
 	// diagram is set for the tab of a schema's diagram, which shows nothing else.
 	diagram *erDiagram
+	// activity is set for the tab of the sessions of a server, which shows nothing else.
+	activity *activity
 	// view is 0 for the rows, 1 for the structure and 2 for the relations.
 	view int
 	// asleep is set for a tab kept from the last run, or closed and opened again, that reads from its database to show anything, until the user connects it.
@@ -196,6 +198,7 @@ func New(o Options) *App {
 	a.connections.onSequence = a.openSequence
 	a.connections.onTrigger = a.openTrigger
 	a.connections.onRole = a.openRole
+	a.connections.onActivity = a.openActivity
 	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
@@ -632,7 +635,7 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 	tb.pane.aside = r.id != a.focus
 	// The editor of a query takes the keyboard, to be typed in. A tab without one takes it from the editor that has it, which would otherwise go on being typed in.
 	refocus := a.refocus && r.id == a.focus
-	typed := !tb.asleep && tb.diagram == nil && tb.view == 0 && tb.pane.table == nil
+	typed := !tb.asleep && tb.diagram == nil && tb.activity == nil && tb.view == 0 && tb.pane.table == nil
 	tb.pane.grab = refocus && typed
 	var body ui.Element
 	// What a held tab shows is beside the pointer, and not in its area.
@@ -701,6 +704,8 @@ func (a *App) tabBody(c *ui.Context, tb *tab, body ui.Element, round, focus, sha
 				a.asleepView(c, tb)
 			case tb.diagram != nil:
 				tb.diagram.view(c)
+			case tb.activity != nil:
+				tb.activity.view(c)
 			case tb.structure != nil && tb.view == 1:
 				tb.structure.view(c)
 			case tb.relations != nil && tb.view == 2:
@@ -978,6 +983,30 @@ func (a *App) openTrigger(conn, schema string, t driver.Trigger, read func(done 
 
 func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {
 	a.openText(conn, "\x00role\x00"+r.Name+"\x00"+r.Host, roleName(r), read)
+}
+
+// A click on Activity with the tab open already reads the list again, as one on a table reads its rows again.
+func (a *App) openActivity(conn string) {
+	// No table has a name with this byte, so the key cannot be that of a table's tab.
+	const key = "\x00activity"
+	for i, tb := range a.tabs {
+		if tb.conn == conn && tb.table == key {
+			a.show(i)
+			tb.activity.load()
+			return
+		}
+	}
+	tb := a.addTab(conn, key, locales.ActivityTitle())
+	tb.activity = &activity{
+		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
+		update: a.update,
+		row:    -1,
+		readOnly: func() bool {
+			conf, _ := a.connections.conf(conn)
+			return conf.ReadOnly
+		},
+	}
+	tb.activity.load()
 }
 
 // read reads the text of the query off the UI thread, and hands it to done on it.
@@ -1274,6 +1303,9 @@ func (a *App) closeTab(i int) {
 	closed, shown := a.tabs[i], a.tabs[a.active]
 	a.remember(i)
 	closed.pane.Close()
+	if closed.activity != nil {
+		closed.activity.close()
+	}
 	a.tabs = slices.Delete(a.tabs, i, i+1)
 	if shown != closed {
 		a.active = slices.Index(a.tabs, shown)
@@ -1326,6 +1358,9 @@ func (a *App) disconnected(conn string) {
 	for _, tb := range a.tabs {
 		if tb.conn == conn {
 			tb.pane.Close()
+			if tb.activity != nil {
+				tb.activity.drop()
+			}
 		}
 	}
 }
