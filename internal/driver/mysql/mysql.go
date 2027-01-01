@@ -481,7 +481,8 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	info := &driver.TableInfo{}
 
 	rows, err := c.sc.QueryContext(ctx, `
-		SELECT column_name, column_type, is_nullable = 'YES', column_default, column_key = 'PRI'
+		SELECT column_name, column_type, is_nullable = 'YES', column_default, column_key = 'PRI',
+			COALESCE(generation_expression, '') <> ''
 		FROM information_schema.columns
 		WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position`, schema, table)
 	if err != nil {
@@ -490,7 +491,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 	for rows.Next() {
 		var col driver.ColumnInfo
 		var def sql.NullString
-		if err := rows.Scan(&col.Name, &col.Type, &col.Nullable, &def, &col.PrimaryKey); err != nil {
+		if err := rows.Scan(&col.Name, &col.Type, &col.Nullable, &def, &col.PrimaryKey, &col.Generated); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -838,7 +839,7 @@ func (r *results) Next() bool {
 		case v == nil:
 			r.row[i].Null = true
 		case r.binary[i]:
-			r.row[i].Text = "0x" + hex.EncodeToString(v)
+			r.row[i].Text, r.row[i].Binary = "0x"+hex.EncodeToString(v), true
 		default:
 			r.row[i].Text = string(v)
 		}

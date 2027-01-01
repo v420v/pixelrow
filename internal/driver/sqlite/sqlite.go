@@ -217,9 +217,9 @@ const refColumn = `coalesce(fk."to", (SELECT name FROM pragma_table_info(fk."tab
 func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.TableInfo, error) {
 	info := &driver.TableInfo{}
 
-	// hidden is 1 for the columns a virtual table keeps to itself. Generated columns are shown.
+	// hidden is 1 for the columns a virtual table keeps to itself. Generated columns are shown, and have 2 or 3.
 	err := c.read(ctx, `
-		SELECT name, type, "notnull", dflt_value, pk
+		SELECT name, type, "notnull", dflt_value, pk, hidden
 		FROM pragma_table_xinfo(?2, ?1) WHERE hidden <> 1 ORDER BY cid`, []string{schema, table}, func(s *sqlite3.Stmt) {
 		info.Columns = append(info.Columns, driver.ColumnInfo{
 			Name:       s.ColumnText(0),
@@ -227,6 +227,7 @@ func (c *conn) Describe(ctx context.Context, schema, table string) (*driver.Tabl
 			Nullable:   !s.ColumnBool(2),
 			Default:    driver.Value{Text: s.ColumnText(3), Null: s.ColumnType(3) == sqlite3.NULL},
 			PrimaryKey: s.ColumnInt(4) > 0,
+			Generated:  s.ColumnInt(5) > 1,
 		})
 	})
 	if err != nil {
@@ -472,6 +473,11 @@ func (r *results) NextResultSet() bool {
 		// An expression has no declared type, and neither has a column made without one: the first row stands for the rest.
 		if decl == "" && r.ready {
 			kind = kindOfValue(r.stmt.ColumnType(i))
+			// A blob in the first row does not make the rest binary, and the screens take no value for a binary column.
+			// Each value says for itself whether it is one.
+			if kind == driver.KindBinary {
+				kind = driver.KindText
+			}
 		}
 		r.cols[i] = driver.Column{Name: r.stmt.ColumnName(i), Type: strings.ToLower(decl), Kind: kind}
 	}
@@ -496,7 +502,7 @@ func (r *results) Next() bool {
 		case sqlite3.NULL:
 			r.row[i].Null = true
 		case sqlite3.BLOB:
-			r.row[i].Text = "0x" + hex.EncodeToString(r.stmt.ColumnRawBlob(i))
+			r.row[i].Text, r.row[i].Binary = "0x"+hex.EncodeToString(r.stmt.ColumnRawBlob(i)), true
 		default:
 			r.row[i].Text = r.stmt.ColumnText(i)
 		}

@@ -47,6 +47,13 @@ func TestEditing(t *testing.T) {
 				wantLocked: []int{1},
 			},
 			{
+				name:       "locks a column the database computes, which takes no value",
+				info:       info(id, driver.ColumnInfo{Name: "total", Generated: true}),
+				cols:       columns("id", "total"),
+				wantKey:    []int{0},
+				wantLocked: []int{1},
+			},
+			{
 				name: "refuses a table without a key",
 				info: info(driver.ColumnInfo{Name: "a"}, driver.ColumnInfo{Name: "b"}),
 				cols: columns("a", "b"),

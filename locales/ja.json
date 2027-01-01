@@ -151,6 +151,7 @@
   "editEdit": "編集",
   "editSetNull": "NULL にする",
   "editAddRow": "行を追加",
+  "editDuplicateRow": "行を複製",
   "editRestoreRow": "行を元に戻す",
   "editDeleteRow": "行を削除",
   "editChanges": "{count, plural, other {# 件の変更}}",

@@ -45,8 +45,8 @@ While there are uncommitted edits, only the loaded rows are sorted, so that no e
 ### Edit
 
 Double-click a cell, or press <kbd>Enter</kbd> on it, to edit it. <kbd>Enter</kbd> confirms the new value and <kbd>Esc</kbd> cancels.
-Right-click a cell for **Set NULL**, **Add Row**, **Delete Row**, and **Restore Row**.
-Right-click a row's number for **Add Row**, **Delete Row**, and **Restore Row**.
+Right-click a cell for **Set NULL**, **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
+Right-click a row's number for **Add Row**, **Duplicate Row**, **Delete Row**, and **Restore Row**.
 
 Nothing is written until you commit. The bar below the rows shows the number of pending changes:
 
@@ -55,10 +55,16 @@ Nothing is written until you commit. The bar below the rows shows the number of 
 
 A new row uses the default for every column you leave untouched, shown as `DEFAULT`.
 
+**Duplicate Row** adds a new row with the values of the row you clicked, or one for each selected row.
+PixelRow leaves the primary key at `DEFAULT`, so a key the database generates gets a new value. It also leaves the columns that can't be edited at `DEFAULT`.
+A binary value is left at `DEFAULT` too, wherever it is: in SQLite, any column can hold one.
+If the key has no default, fill it in before you commit.
+
 Some data cannot be edited:
 
 - Tables without a primary key, because the app uses the key to find the row to change.
 - Binary columns.
+- Columns the database computes, such as a generated column.
 - Any table on a [read-only connection](../read-only/).
 
 ### Follow a foreign key

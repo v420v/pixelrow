@@ -455,3 +455,125 @@ func TestOrdering(t *testing.T) {
 		})
 	}
 }
+
+func TestGeneratedColumns(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Driver{}.Open(t.Context(), driver.Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const table = `CREATE TABLE lines (id INTEGER PRIMARY KEY, n INT, d INT DEFAULT 5, twice INT GENERATED ALWAYS AS (n * 2) STORED, thrice INT AS (n * 3) VIRTUAL)`
+	if _, err := c.Exec(t.Context(), table); err != nil {
+		t.Fatal(err)
+	}
+	info, err := c.Describe(t.Context(), "main", "lines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	generated := map[string]bool{}
+	for _, col := range info.Columns {
+		generated[col.Name] = col.Generated
+	}
+
+	tests := []struct {
+		name   string
+		column string
+		want   bool
+	}{
+		{name: "takes a value for a key the database numbers", column: "id"},
+		{name: "takes a value for a plain column", column: "n"},
+		{name: "takes a value for a column with a default", column: "d"},
+		{name: "takes none for a column computed and stored", column: "twice", want: true},
+		{name: "takes none for a column computed as it is read", column: "thrice", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := generated[tt.column]
+			if !ok || got != tt.want {
+				t.Errorf("got generated %v, listed %v, want %v", got, ok, tt.want)
+			}
+		})
+	}
+}
+
+func TestBinaryValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "notes.db")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Driver{}.Open(t.Context(), driver.Config{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	// The first row of the table without a rowid is the one with the blobs, as its key sorts first.
+	for _, sql := range []string{
+		`CREATE TABLE settings (key TEXT PRIMARY KEY, value, note TEXT, photo BLOB) WITHOUT ROWID`,
+		`INSERT INTO settings VALUES ('a', x'C0FFEE', x'BEEF', x'FF'), ('b', 'dark', 'plain', NULL), ('c', 14, NULL, NULL)`,
+	} {
+		if _, err := c.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := c.Query(t.Context(), "SELECT * FROM settings ORDER BY key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Close()
+	if !res.NextResultSet() {
+		t.Fatal(res.Err())
+	}
+	cols := res.Columns()
+	var rows [][]driver.Value
+	for res.Next() {
+		rows = append(rows, slices.Clone(res.Row()))
+	}
+	if len(rows) != 3 {
+		t.Fatalf("read %d rows, want 3: %v", len(rows), res.Err())
+	}
+	text := func(s string) driver.Value { return driver.Value{Text: s} }
+	blob := func(s string) driver.Value { return driver.Value{Text: s, Binary: true} }
+
+	t.Run("of a value", func(t *testing.T) {
+		tests := []struct {
+			name     string
+			row, col int
+			want     driver.Value
+		}{
+			{name: "marks a blob in a column without a type as binary", row: 0, col: 1, want: blob("0xc0ffee")},
+			{name: "marks a blob in a column of text as binary", row: 0, col: 2, want: blob("0xbeef")},
+			{name: "marks a blob in a column of blobs as binary", row: 0, col: 3, want: blob("0xff")},
+			{name: "leaves a text beside a blob in its column as text", row: 1, col: 1, want: text("dark")},
+			{name: "leaves a number beside a blob in its column as it is", row: 2, col: 1, want: text("14")},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := rows[tt.row][tt.col]; got != tt.want {
+					t.Errorf("got %+v, want %+v", got, tt.want)
+				}
+			})
+		}
+	})
+	t.Run("of a column", func(t *testing.T) {
+		tests := []struct {
+			name string
+			col  int
+			want driver.ColumnKind
+		}{
+			{name: "does not take a column without a type for binary because its first row holds a blob", col: 1, want: driver.KindText},
+			{name: "does not take a column of text for binary because its first row holds a blob", col: 2, want: driver.KindText},
+			{name: "takes a column declared as blobs for binary", col: 3, want: driver.KindBinary},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := cols[tt.col].Kind; got != tt.want {
+					t.Errorf("got %v, want %v", got, tt.want)
+				}
+			})
+		}
+	})
+}
