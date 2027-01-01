@@ -6,15 +6,15 @@ description: What differs between PostgreSQL, MySQL, MariaDB, TiDB, CockroachDB,
 PixelRow works the same way with every kind of database, wherever the database supports a feature.
 This page lists the differences.
 
-| Kind | `kind` | Default port | Dump and SQL files | [Activity](../connections/#activity) |
-| --- | --- | --- | --- | --- |
-| PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql`, `pg_restore` | yes |
-| MySQL | `"mysql"` | 3306 | `mysqldump`, `mysql` | yes |
-| MariaDB | `"mariadb"` | 3306 | `mariadb-dump`, `mariadb` | yes |
-| TiDB | `"tidb"` | 4000 | `mysqldump`, `mysql` | not available |
-| CockroachDB | `"cockroach"` | 26257 | `pg_dump`, `psql` | not available |
-| SQLite | `"sqlite"` | none | `sqlite3` | not available |
-| Redis | `"redis"` | 6379 | not available | not available |
+| Kind | `kind` | Default port | Dump and SQL files | [Activity](../connections/#activity) | [Locks](../connections/#locks) |
+| --- | --- | --- | --- | --- | --- |
+| PostgreSQL | `"postgres"` | 5432 | `pg_dump`, `psql`, `pg_restore` | yes | yes |
+| MySQL | `"mysql"` | 3306 | `mysqldump`, `mysql` | yes | yes |
+| MariaDB | `"mariadb"` | 3306 | `mariadb-dump`, `mariadb` | yes | yes, without metadata locks |
+| TiDB | `"tidb"` | 4000 | `mysqldump`, `mysql` | not available | not available |
+| CockroachDB | `"cockroach"` | 26257 | `pg_dump`, `psql` | not available | not available |
+| SQLite | `"sqlite"` | none | `sqlite3` | not available | not available |
+| Redis | `"redis"` | 6379 | not available | not available | not available |
 
 ## PostgreSQL
 
@@ -31,6 +31,7 @@ database = "shop"
 - A SQL file can run in one transaction, which is undone as a whole if the file fails.
 - `options` takes connection parameters such as `sslmode`, and session settings such as `search_path` and `statement_timeout`.
 - [**Activity**](../connections/#activity) lists the sessions from `pg_stat_activity`, and stops them with `pg_cancel_backend` and `pg_terminate_backend`.
+- [**Locks**](../connections/#locks) lists the lock waits from `pg_locks`, `pg_blocking_pids`, and `pg_stat_activity`.
 
 ## MySQL and MariaDB
 
@@ -47,6 +48,7 @@ database = "blog"
 - MariaDB has its own kind because it needs its own dump tool: `mysqldump` asks a MariaDB server for tables that the server does not have.
 - A dump can include triggers, as well as stored procedures, functions, and events.
 - [**Activity**](../connections/#activity) lists the sessions from `information_schema.PROCESSLIST`, and stops them with `KILL QUERY` and `KILL CONNECTION`.
+- [**Locks**](../connections/#locks) lists the waits for an InnoDB lock from `sys.innodb_lock_waits`. MySQL also lists the waits for a metadata lock, from `sys.schema_table_lock_waits`. MariaDB doesn't.
 - `options` takes `tls`, `charset`, `timeout`, and the other parameters of the Go driver, as well as `ssl-ca`, `ssl-cert`, and `ssl-key` for certificate files.
 
 ## TiDB
@@ -66,7 +68,7 @@ database = "rides"
 - A connection to TiDB cannot be [read-only](../read-only/#redis-and-tidb).
 - A dump reads every table as it was when the dump started, from a snapshot: see [Exports, dumps, and SQL files](../files/#tidb).
 - A TiDB cluster needs the kind `tidb`. With `kind = "mysql"`, a dump fails.
-- A connection to TiDB has no [**Activity**](../connections/#activity).
+- A connection to TiDB has no [**Activity**](../connections/#activity) and no [**Locks**](../connections/#locks).
 
 ## CockroachDB
 
@@ -83,7 +85,7 @@ sslmode = "disable"     # for a server without TLS
 
 - The app talks to CockroachDB the way it talks to PostgreSQL, and dumps and loads it with PostgreSQL's tools.
 - A dump cannot drop each object before creating it, and a SQL file cannot run in one transaction.
-- A connection to CockroachDB has no [**Activity**](../connections/#activity).
+- A connection to CockroachDB has no [**Activity**](../connections/#activity) and no [**Locks**](../connections/#locks).
 
 ## SQLite
 

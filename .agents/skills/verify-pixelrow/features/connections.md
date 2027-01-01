@@ -9,7 +9,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - The form of a connection (**+**, or **Edit…** and **Duplicate…** in the menu of a connection) has the field **Group** beside **Space**.
 - The form has the field **Password file** under **Password**, for the kinds that read one: PostgreSQL, CockroachDB, MySQL, MariaDB and TiDB.
 - A connection without a password takes it from `~/.pgpass` or `~/.my.cnf` of the run's home folder, or from the file its `password_file` names.
-- The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
+- The menu of a connection: **New Query**, **Run SQL File…**, **Activity** ([activity.md](activity.md)), **Locks** ([locks.md](locks.md)), **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…**.
 - Spaces by key: **Cmd+Option+→** and **Cmd+Option+←** move one space, and stop at the first and the last. They work with the sidebar hidden.
 - The buttons above the list: **Close Tabs**, **Open Config File**, **Reload**, **New Connection**. **Cmd+Shift+R** does what **Reload** does.
 - The search field: a click on it, or **Cmd+Shift+F**, which shows a hidden sidebar first.

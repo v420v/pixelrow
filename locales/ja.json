@@ -317,5 +317,19 @@
   "activityCancelBody": "{user} がこのセッションで実行している文を止めます。セッションは接続されたままです。",
   "activityTerminateTitle": "セッション {id} を終了しますか？",
   "activityTerminateBody": "{user} のセッションを閉じます。コミットされていない変更はロールバックされます。",
-  "activityReadOnly": "この接続は読み取り専用のため、セッションを止められません。"
+  "activityReadOnly": "この接続は読み取り専用のため、セッションを止められません。",
+  "sidebarLocks": "ロック",
+  "locksTitle": "ロック",
+  "locksReload": "ロックを再読み込み",
+  "locksWaitingID": "待機側 ID",
+  "locksWaitingUser": "待機側ユーザー",
+  "locksWaitingStatement": "待機側の文",
+  "locksWaited": "待機時間",
+  "locksTable": "テーブル",
+  "locksLock": "ロック",
+  "locksBlockingID": "ブロック側 ID",
+  "locksBlockingUser": "ブロック側ユーザー",
+  "locksBlockingStatement": "ブロック側の文",
+  "locksWaits": "{count, plural, other {ロック待ち # 件}}",
+  "locksNone": "ロックを待っているセッションはありません。"
 }

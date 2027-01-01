@@ -33,6 +33,8 @@ type browser struct {
 	rolesErr error
 	// activity is set once the session of the tree is known to be a driver.Activity.
 	activity bool
+	// locks is set once the session of the tree is known to be a driver.Locks.
+	locks bool
 	// refreshes is set once the session is known to be of a database that refreshes its materialized views.
 	refreshes bool
 	// ctx ends once the browser is closed, which stop does: what waits for the session then opens none.
@@ -485,10 +487,11 @@ func (b *browser) load() {
 		var names []string
 		var roles []driver.Role
 		var rolesErr error
-		var activity bool
+		var activity, locks bool
 		var refreshes bool
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 			_, activity = conn.(driver.Activity)
+			_, locks = conn.(driver.Locks)
 			_, refreshes = conn.(driver.Refreshing)
 			names, err = conn.Schemas(ctx)
 			return err
@@ -505,7 +508,7 @@ func (b *browser) load() {
 			if err == nil {
 				b.setSchemas(names)
 				b.roles, b.rolesErr = roles, rolesErr
-				b.activity, b.refreshes = activity, refreshes
+				b.activity, b.locks, b.refreshes = activity, locks, refreshes
 			}
 		})
 	}()
