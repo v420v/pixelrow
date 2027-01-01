@@ -304,6 +304,13 @@ type Dumping interface {
 	Dumped(ctx context.Context, schema string) ([]Table, error)
 }
 
+// Refreshing is what a Conn implements when its database keeps the rows of a materialized view until it is told to read them again.
+type Refreshing interface {
+	// Refresh fills the materialized view name of schema again from what it reads, and returns once it has.
+	// It is the plain statement of the database, which may keep the view from being read meanwhile, and a session that is read-only refuses it.
+	Refresh(ctx context.Context, schema, name string) error
+}
+
 // Scanning is what Results implement when the rows of some result sets are scanned out of the database, each at a cost, as the keys of Redis are.
 type Scanning interface {
 	// Scanning reports whether the current result set is one of those: a reader stops at the rows it keeps, and does not read on to count the rest.

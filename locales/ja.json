@@ -84,6 +84,8 @@
   "sidebarRoles": "ロール",
   "sidebarOpen": "開く",
   "sidebarDumpTable": "テーブルをダンプ…",
+  "sidebarRefreshMaterializedView": "マテリアライズドビューを更新",
+  "sidebarRefreshing": "{name} を更新中",
   "sidebarDiagram": "ER 図",
   "sidebarDumpSchema": "スキーマをダンプ…",
   "sidebarReadOnly": "読み取り専用",

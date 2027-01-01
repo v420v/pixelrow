@@ -154,6 +154,7 @@ Right-click an item in the tree for more:
 | A connection | **New Query**, **Run SQL File…**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
 | A table | **Open**, **Dump Table…** |
+| A PostgreSQL or CockroachDB materialized view | **Open**, **Dump Table…**, **Refresh Materialized View** |
 | A function or a procedure | **Open** |
 | A sequence | **Open** |
 | A trigger | **Open** |
@@ -162,6 +163,20 @@ Right-click an item in the tree for more:
 An item the database does not support, such as a dump for Redis, is shown but disabled.
 
 **Refresh** reloads the connection's schemas and tables, for when something else has changed them.
+
+### Materialized views
+
+A materialized view keeps the rows its query read when the view was last filled.
+To fill it again, right-click the view and choose **Refresh Materialized View**.
+
+PixelRow runs `REFRESH MATERIALIZED VIEW` on the view. A spinner takes the place of the view's icon until the database is done.
+
+- The statement runs without `CONCURRENTLY`, so on PostgreSQL the view can't be read while it refreshes.
+- An open tab of the view keeps the rows it read. Reload the tab to see the new rows.
+- If the refresh fails, the tree shows the database's error under the view.
+- PixelRow sets no time limit on a refresh. To stop one, right-click the connection and choose **Disconnect**.
+- The connection's tree reads nothing else until the refresh ends.
+- On a read-only connection, the item is disabled.
 
 ### Functions and procedures
 

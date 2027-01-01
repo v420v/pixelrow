@@ -585,9 +585,10 @@ func (s *connections) connItem(c *ui.Context, n *connNode, query string) {
 					s.selected = name
 					s.onTrigger(name, schema, t, read)
 				},
-				dump:    s.dumpIn(n),
-				diagram: func(schema string) { s.onDiagram(name, schema) },
-				runFile: s.runFileIn(n),
+				dump:     s.dumpIn(n),
+				diagram:  func(schema string) { s.onDiagram(name, schema) },
+				runFile:  s.runFileIn(n),
+				readOnly: n.conf.ReadOnly,
 			})
 		}
 	}).Label(name).Tooltip(n.conf.Kind + " · " + address(n.conf) + readOnlyNote(n.conf))
@@ -699,9 +700,12 @@ func (n *connNode) connected() bool { return n.browser != nil && n.browser.loade
 
 func (s *connections) connect(n *connNode) {
 	name := n.conf.Name
+	ctx, stop := context.WithCancel(context.Background())
 	n.browser = &browser{
 		open:   func(ctx context.Context) (driver.Conn, error) { return s.dial(ctx, name) },
 		update: s.update,
+		ctx:    ctx,
+		stop:   stop,
 	}
 	n.browser.load()
 }
