@@ -54,7 +54,8 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   gone <part>          wait until no text of the window contains that
   refused <step>       pass only if the app refuses that click or menu step, as for an item that is disabled,
                        or a menu that a disabled button did not open: refused menu Export as CSV…
-  shot <name>          write the window to <name>.png
+  shot <name> [what]   write the window to <name>.png; what follows the name says what to look at in it,
+                       and is what a reader of the pull request sees above the picture
   clipboard <name>     write what was copied to <name>.txt, which is empty when nothing was
   forget               empty the clipboard, so that the next clipboard shows what one action copied
   texts <name>         write every text of the window to <name>.txt
@@ -315,8 +316,15 @@ func (s *session) run(steps []step) (failed bool) {
 // do returns what the report says after the step, which is a picture or a file it wrote.
 func (s *session) do(st step) (note string, err error) {
 	var file string
+	// A picture may say after its name what to look at in it.
+	named, caption := st.arg, st.arg
+	if st.verb == "shot" {
+		if first, rest, ok := strings.Cut(st.arg, " "); ok {
+			named, caption = first, strings.TrimSpace(rest)
+		}
+	}
 	if ext, ok := extensions[st.verb]; ok {
-		if file, err = s.name(st.arg, ext); err != nil {
+		if file, err = s.name(named, ext); err != nil {
 			return "", err
 		}
 	}
@@ -415,7 +423,7 @@ func (s *session) do(st step) (note string, err error) {
 	case "shot":
 		s.settle()
 		if err = s.shot(file); err == nil {
-			note = fmt.Sprintf("\n\n  ![%s](%s)\n", st.arg, file)
+			note = fmt.Sprintf("\n\n  ![%s](%s)\n", strings.NewReplacer("[", "(", "]", ")").Replace(caption), file)
 		}
 	case "clipboard":
 		if err = os.WriteFile(filepath.Join(s.out, file), []byte(s.tt.Clipboard()), 0o644); err == nil {
