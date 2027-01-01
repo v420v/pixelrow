@@ -65,7 +65,6 @@ func (w *watcher) Size(ctx context.Context, schema, table string) (*driver.Table
 	return size, nil
 }
 
-// sizeOf reads the row of tableSize.
 func sizeOf(row [][]byte) *driver.TableSize {
 	figure := func(cell []byte) driver.Figure {
 		if cell == nil {

@@ -89,7 +89,6 @@ func (c *conn) indexSizes(ctx context.Context, query, schema, table string) (map
 	return sizes, wrapErr(ctx, rows.Err())
 }
 
-// sizeRow is the row of tableSize.
 type sizeRow struct {
 	kind                string
 	rows, data, indexes sql.NullInt64
