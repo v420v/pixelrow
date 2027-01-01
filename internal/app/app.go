@@ -173,7 +173,7 @@ func New(o Options) *App {
 		a.connections.onImport = a.importer.ask
 	}
 	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run}
-	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile}
+	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile, run: (*tools.Client).Run}
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine

@@ -3346,6 +3346,52 @@ func (msgs Messages) DumpContent() string {
 	return Catalog.Format(msgs.locale, "dumpContent", nil)
 }
 
+// DumpFormat says "Format"
+// in the language the app shows.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func DumpFormat() string { return In(i18n.Locale()).DumpFormat() }
+
+// DumpFormat says "Format"
+// in the language of msgs.
+//
+// The label of the choice of the format of a dump, where the database has
+// more than one.
+func (msgs Messages) DumpFormat() string {
+	return Catalog.Format(msgs.locale, "dumpFormat", nil)
+}
+
+// DumpFormatSQL says "SQL"
+// in the language the app shows.
+//
+// A format of a dump: a file of SQL statements.
+func DumpFormatSQL() string { return In(i18n.Locale()).DumpFormatSQL() }
+
+// DumpFormatSQL says "SQL"
+// in the language of msgs.
+//
+// A format of a dump: a file of SQL statements.
+func (msgs Messages) DumpFormatSQL() string {
+	return Catalog.Format(msgs.locale, "dumpFormatSQL", nil)
+}
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language the app shows.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func DumpFormatCustom() string { return In(i18n.Locale()).DumpFormatCustom() }
+
+// DumpFormatCustom says "Custom (for pg_restore)"
+// in the language of msgs.
+//
+// A format of a dump: the custom format of pg_dump, an archive that
+// pg_restore restores. pg_restore is the name of a program.
+func (msgs Messages) DumpFormatCustom() string {
+	return Catalog.Format(msgs.locale, "dumpFormatCustom", nil)
+}
+
 // DumpDrop says "Drop each object before creating it"
 // in the language the app shows.
 //
@@ -3570,6 +3616,22 @@ func SqlFileSingle() string { return In(i18n.Locale()).SqlFileSingle() }
 // An option of running a SQL file.
 func (msgs Messages) SqlFileSingle() string {
 	return Catalog.Format(msgs.locale, "sqlFileSingle", nil)
+}
+
+// SqlFileOwners says "Owners and privileges"
+// in the language the app shows.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func SqlFileOwners() string { return In(i18n.Locale()).SqlFileOwners() }
+
+// SqlFileOwners says "Owners and privileges"
+// in the language of msgs.
+//
+// An option of restoring an archive of pg_dump: who owns each object and
+// who may use it are restored too.
+func (msgs Messages) SqlFileOwners() string {
+	return Catalog.Format(msgs.locale, "sqlFileOwners", nil)
 }
 
 // SqlFileCanceled says "Run of {file} canceled. What already ran is not undone."

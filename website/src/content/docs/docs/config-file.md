@@ -146,6 +146,7 @@ Paths to the command-line tools the app runs, for when it cannot find them on it
 ```toml
 [tools]
 pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
+pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 psql = "/opt/homebrew/opt/libpq/bin/psql"
 mysqldump = "/opt/homebrew/opt/mysql-client/bin/mysqldump"
 mysql = "/opt/homebrew/opt/mysql-client/bin/mysql"
@@ -155,7 +156,7 @@ sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 ssh = "/usr/bin/ssh"
 ```
 
-These eight names are the only ones the table accepts.
+These nine names are the only ones the table accepts.
 
 ## A complete example
 

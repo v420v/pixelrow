@@ -128,6 +128,8 @@ func TestDumpSuggestedName(t *testing.T) {
 		{name: "names the connection and the schema, as a SQL file", form: dumpForm{schema: "public"}, want: "local-public.sql"},
 		{name: "names the table of a dump of one table", form: dumpForm{schema: "public", table: "users"}, want: "local-public.users.sql"},
 		{name: "ends in .gz when the dump is to be compressed", form: dumpForm{schema: "public", gzip: true}, want: "local-public.sql.gz"},
+		{name: "ends in .dump for an archive in the custom format", form: dumpForm{schema: "public", custom: true}, want: "local-public.dump"},
+		{name: "ends in .dump alone for an archive, which is compressed already", form: dumpForm{schema: "public", custom: true, gzip: true}, want: "local-public.dump"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -141,12 +143,14 @@ func TestDumpSuggestedName(t *testing.T) {
 
 func TestDumpSavedPath(t *testing.T) {
 	tests := []struct {
-		name string
-		gzip bool
-		path string
-		want string
+		name   string
+		gzip   bool
+		custom bool
+		path   string
+		want   string
 	}{
 		{name: "saves where the user chose", path: "/tmp/shop.sql", want: "/tmp/shop.sql"},
+		{name: "saves an archive where the user chose, with no ending added", gzip: true, custom: true, path: "/tmp/shop.dump", want: "/tmp/shop.dump"},
 		{name: "keeps the ending of a dump to compress", gzip: true, path: "/tmp/shop.sql.gz", want: "/tmp/shop.sql.gz"},
 		{name: "adds .gz to a dump to compress whose name lost it", gzip: true, path: "/tmp/backup.sql", want: "/tmp/backup.sql.gz"},
 		{name: "takes an ending in capitals as it is", gzip: true, path: "/tmp/SHOP.SQL.GZ", want: "/tmp/SHOP.SQL.GZ"},
@@ -154,7 +158,7 @@ func TestDumpSavedPath(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := dumpForm{gzip: tt.gzip}
+			f := dumpForm{gzip: tt.gzip, custom: tt.custom}
 			if got := f.saved(tt.path); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}

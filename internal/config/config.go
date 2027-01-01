@@ -215,6 +215,7 @@ const template = `# Connections of PixelRow.
 # mariadb-dump = "/opt/homebrew/opt/mariadb/bin/mariadb-dump"
 # mariadb = "/opt/homebrew/opt/mariadb/bin/mariadb"
 # pg_dump = "/opt/homebrew/opt/libpq/bin/pg_dump"
+# pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 # psql = "/opt/homebrew/opt/libpq/bin/psql"
 # sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
 `
@@ -299,7 +300,7 @@ type File struct {
 }
 
 // knownTools are the programs a [tools] table can place.
-var knownTools = []string{"mysqldump", "pg_dump", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
+var knownTools = []string{"mysqldump", "pg_dump", "pg_restore", "mysql", "psql", "mariadb-dump", "mariadb", "sqlite3", "ssh"}
 
 // fileMode is the only mode a config file that holds a password is read with.
 const fileMode fs.FileMode = 0o600
