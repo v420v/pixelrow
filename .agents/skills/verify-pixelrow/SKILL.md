@@ -96,8 +96,19 @@ What counts as proof:
 
 Look at every picture yourself with the Read tool before reporting. A run that passed says the texts were there, not that the screen looks right.
 
-For a pull request, put in **How it was checked**: each journey's sentence, whether it passed, and the pictures that show the change.
-State what was not driven, and why.
+For a pull request, put in **How it was checked**: each journey's sentence, whether it passed, and what was not driven, and why.
+Then post each run that shows the change as a comment of the pull request, with its pictures in it:
+
+```sh
+go run ./dev/evidence -pr <number> build/evidence/<name> | gh pr comment <number> --body-file -
+```
+
+It uploads `report.md` and the pictures the report shows to a bucket anyone can read, and nothing else of the folder.
+The report has the text of every step, so what a `type` step typed is published, also where the field shows dots.
+So a run to post shows the data of `dev/db` alone, and types no password but those of `dev/pixelrow/config.toml`.
+Name the folder and each `shot` with letters, digits, dots, dashes and underscores alone.
+The bucket and its keys are in `~/.config/pixelrow-dev/.env`, which the user writes: never read it, print it or write to it.
+Where it is not there, the command says what is missing: report that, and leave the pictures in `build/evidence`.
 
 ## Cleanup
 
