@@ -482,6 +482,15 @@ func TestActivity(t *testing.T) {
 			t.Errorf("the server was asked to cancel %q and to terminate %q, and the dialog shows: %v", nowCanceled, nowTerminated, locked.asking)
 		}
 	})
+
+	t.Run("does not bring the tab back with Reopen Closed Tab, which would open it as an empty query", func(t *testing.T) {
+		before := len(a.closed)
+		a.closeTab(a.active)
+		tester.Frame()
+		if len(a.closed) != before {
+			t.Errorf("the app remembers %+v to reopen", a.closed[before:])
+		}
+	})
 }
 
 func TestTimeOfAStatement(t *testing.T) {

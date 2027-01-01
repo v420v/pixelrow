@@ -219,6 +219,10 @@ type closedTab struct {
 
 func (a *App) remember(i int) {
 	tb := a.tabs[i]
+	// A list of sessions would come back as a query without a word in it, as it would for the next run.
+	if tb.activity != nil {
+		return
+	}
 	k := closedTab{Tab: tb.kept(), area: tb.area}
 	for _, before := range a.tabs[:i] {
 		if before.area == tb.area {

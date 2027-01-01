@@ -249,7 +249,7 @@ PostgreSQL, MySQL, and MariaDB have **Activity**. CockroachDB, TiDB, SQLite, and
 - PixelRow reads the list when the tab opens. To read it again, click **Reload Activity**, or choose **Activity** in the connection's menu again.
 - The list doesn't refresh by itself.
 - The server decides which sessions your user sees, and what it shows of them.
-- PixelRow doesn't keep the tab for the next launch.
+- PixelRow doesn't keep the tab for the next launch, and **Reopen Closed Tab** doesn't bring it back.
 
 ### Stop a session
 
