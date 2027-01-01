@@ -19,7 +19,7 @@ type locks struct {
 	loading bool
 	// again is set when the list was asked for while it was read, to read it once more after.
 	again bool
-	// read is set once the list was read. Before that, a list without a wait does not say that no session waits.
+	// read is set once the list was read. Before that, and once a reading failed, a list without a wait does not say that no session waits.
 	read bool
 	// err is why the list could not be read, which leaves the waits last read to show.
 	err   error
@@ -126,7 +126,7 @@ func (l *locks) view(c *ui.Context) {
 }
 
 func (l *locks) listView(c *ui.Context) {
-	if l.read && len(l.waits) == 0 {
+	if l.read && l.err == nil && len(l.waits) == 0 {
 		t := c.Theme()
 		ui.Column(c).Grow(1).FillWidth().Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, locales.LocksNone()).FontSize(smallText).TextColor(t.TextMuted)
@@ -163,7 +163,7 @@ func (l *locks) listView(c *ui.Context) {
 		w := l.waits[row]
 		switch col {
 		case 0:
-			sessionID(c, text(w.Waiting.ID, col), w.Waiting.Own, row == l.row)
+			sessionID(c, func() ui.Element { return text(w.Waiting.ID, col) }, w.Waiting.Own, row == l.row)
 		case 1:
 			text(w.Waiting.User, col)
 		case 2:
@@ -177,7 +177,7 @@ func (l *locks) listView(c *ui.Context) {
 		case 5:
 			text(w.Kind, col)
 		case 6:
-			sessionID(c, text(w.Blocking.ID, col), w.Blocking.Own, row == l.row)
+			sessionID(c, func() ui.Element { return text(w.Blocking.ID, col) }, w.Blocking.Own, row == l.row)
 		case 7:
 			text(w.Blocking.User, col)
 		case 8:

@@ -475,6 +475,15 @@ func TestLocks(t *testing.T) {
 			t.Errorf("the tab shows %q", texts)
 		}
 	})
+	t.Run("does not say that no session is waiting once the database refuses to list its waits", func(t *testing.T) {
+		const refused = "permission denied for view innodb_lock_waits"
+		set(func() { server.refusesList = &driver.Error{Message: refused} })
+		defer set(func() { server.refusesList = nil })
+		reload(t, l)
+		if texts := tester.Texts(); slices.Contains(texts, locales.LocksNone()) || !slices.Contains(texts, locales.QueryError(refused)) {
+			t.Errorf("the tab shows %q", texts)
+		}
+	})
 	t.Run("lists the waits again once there is one", func(t *testing.T) {
 		set(func() { server.waits = slices.Clone(waits[2:]) })
 		reload(t, l)

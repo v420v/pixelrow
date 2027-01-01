@@ -74,7 +74,7 @@ func TestLockWaits(t *testing.T) {
 				},
 			},
 			{
-				name: "gives no time at all to a wait that a clock set back started after now",
+				name: "gives a wait that a clock set back started after now as one that has just begun",
 				row:  row("4212", "ann", "active", update, "-12", "public.orders", "tuple ExclusiveLock", "4211", "app", "active", "SELECT 1"),
 				want: driver.LockWait{
 					Waiting:  waiting,

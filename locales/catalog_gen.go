@@ -4625,15 +4625,15 @@ func (msgs Messages) ActivityStatement() string {
 // ActivityOwn says "PixelRow"
 // in the language the app shows.
 //
-// Beside the ID of a session that this app opened itself. It is the name of
-// the app.
+// Beside the ID of a session that this app opened itself, in the list of
+// sessions and in the list of lock waits. It is the name of the app.
 func ActivityOwn() string { return In(i18n.Locale()).ActivityOwn() }
 
 // ActivityOwn says "PixelRow"
 // in the language of msgs.
 //
-// Beside the ID of a session that this app opened itself. It is the name of
-// the app.
+// Beside the ID of a session that this app opened itself, in the list of
+// sessions and in the list of lock waits. It is the name of the app.
 func (msgs Messages) ActivityOwn() string {
 	return Catalog.Format(msgs.locale, "activityOwn", nil)
 }
@@ -4655,15 +4655,17 @@ func (msgs Messages) ActivitySessions(count int) string {
 // ActivityCancelQuery says "Cancel Query"
 // in the language the app shows.
 //
-// In the menu of a session, and the button that confirms it: stops the
-// statement the session runs, and keeps the session connected.
+// In the menu of a session, and of a lock wait for the session that blocks
+// it, and the button that confirms it: stops the statement the session
+// runs, and keeps the session connected.
 func ActivityCancelQuery() string { return In(i18n.Locale()).ActivityCancelQuery() }
 
 // ActivityCancelQuery says "Cancel Query"
 // in the language of msgs.
 //
-// In the menu of a session, and the button that confirms it: stops the
-// statement the session runs, and keeps the session connected.
+// In the menu of a session, and of a lock wait for the session that blocks
+// it, and the button that confirms it: stops the statement the session
+// runs, and keeps the session connected.
 func (msgs Messages) ActivityCancelQuery() string {
 	return Catalog.Format(msgs.locale, "activityCancelQuery", nil)
 }
@@ -4671,15 +4673,15 @@ func (msgs Messages) ActivityCancelQuery() string {
 // ActivityTerminate says "Terminate Session"
 // in the language the app shows.
 //
-// In the menu of a session, and the button that confirms it: closes the
-// session.
+// In the menu of a session, and of a lock wait for the session that blocks
+// it, and the button that confirms it: closes the session.
 func ActivityTerminate() string { return In(i18n.Locale()).ActivityTerminate() }
 
 // ActivityTerminate says "Terminate Session"
 // in the language of msgs.
 //
-// In the menu of a session, and the button that confirms it: closes the
-// session.
+// In the menu of a session, and of a lock wait for the session that blocks
+// it, and the button that confirms it: closes the session.
 func (msgs Messages) ActivityTerminate() string {
 	return Catalog.Format(msgs.locale, "activityTerminate", nil)
 }
@@ -4745,15 +4747,17 @@ func (msgs Messages) ActivityTerminateBody(user string) string {
 // ActivityReadOnly says "This connection is read-only, so it can't stop a session."
 // in the language the app shows.
 //
-// In the bar of the tab of sessions of a read-only connection, and the
-// tooltip of the items of a session's menu, which are disabled there.
+// In the bar of the tab of sessions and of the tab of lock waits of a
+// read-only connection, and the tooltip of the items that stop a session,
+// which are disabled there.
 func ActivityReadOnly() string { return In(i18n.Locale()).ActivityReadOnly() }
 
 // ActivityReadOnly says "This connection is read-only, so it can't stop a session."
 // in the language of msgs.
 //
-// In the bar of the tab of sessions of a read-only connection, and the
-// tooltip of the items of a session's menu, which are disabled there.
+// In the bar of the tab of sessions and of the tab of lock waits of a
+// read-only connection, and the tooltip of the items that stop a session,
+// which are disabled there.
 func (msgs Messages) ActivityReadOnly() string {
 	return Catalog.Format(msgs.locale, "activityReadOnly", nil)
 }

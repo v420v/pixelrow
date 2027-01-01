@@ -304,7 +304,7 @@ A session that waits for two others has two rows.
 | --- | --- |
 | **Waiting ID** | The number the server gives the waiting session. **PixelRow** beside it marks a session that this app opened |
 | **Waiting User** | The database user of the waiting session |
-| **Waiting Statement** | The statement that waits |
+| **Waiting Statement** | The statement that waits. PostgreSQL shows the whole text the session sent, which can hold other statements before it |
 | **Waited** | How long the statement has waited, as `1:05`. Empty on a PostgreSQL server older than 14 |
 | **Table** | The table the lock is on, after its schema or database |
 | **Lock** | The kind of lock, in the database's own words, such as `transactionid ShareLock` or `RECORD X` |

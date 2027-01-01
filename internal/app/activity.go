@@ -152,7 +152,7 @@ func (a *activity) listView(c *ui.Context) {
 		s := a.sessions[row]
 		switch col {
 		case 0:
-			sessionID(c, text(s.ID, col), s.Own, row == a.row)
+			sessionID(c, func() ui.Element { return text(s.ID, col) }, s.Own, row == a.row)
 		case 1:
 			text(s.User, col)
 		case 2:

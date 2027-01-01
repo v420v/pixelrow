@@ -10,7 +10,6 @@ import (
 
 var _ driver.Locks = (*watcher)(nil)
 
-// lockWaits lists the locks that are waited for, each with the backends pg_blocking_pids names for it.
 // waitstart came with PostgreSQL 14: read from the row as JSON, it is NULL on a server without the column, where naming it would fail.
 // A statement that waits for the transaction of another to end holds the lock of the row it is at, which is where the table of such a wait comes from.
 // A table is named in the database of the session alone, as the catalog of another is not to be read from here.

@@ -126,7 +126,6 @@ func (m *monitor) end(closed bool) {
 	}()
 }
 
-// stopMenu fills the menu of a row with what stops s.
 func (m *monitor) stopMenu(menu *ui.Menu, s driver.Session) {
 	locked := m.readOnly()
 	// The items stay, dimmed, so that a read-only connection shows what it holds back, and their tooltip says why.
@@ -149,13 +148,11 @@ type shown struct {
 	// title heads the bar, and reload names the button that reads the list again.
 	title, reload string
 	loading       bool
-	// err is why the list could not be read, or nil.
-	err error
+	err           error
 	// count is the line under the list, which an error takes the place of.
 	count string
 }
 
-// show lays out a tab: its bar, what list builds, and the line under it, with the dialog that asks before a session is stopped.
 func (m *monitor) show(c *ui.Context, f shown, reload, list func()) {
 	t := c.Theme()
 	ui.Column(c).Fill().Children(func() {
@@ -187,12 +184,13 @@ func (m *monitor) show(c *ui.Context, f shown, reload, list func()) {
 	m.dialog(c)
 }
 
-// sessionID shows id, the cell of the id of a session, with the mark of a session the app opened beside it when own is set.
+// sessionID shows the id of a session, with the mark of a session the app opened beside it when own is set.
+// id builds the text of the id, and is called inside the row, as an element belongs to where it is built.
 // chosen is set in the row the user chose.
-func sessionID(c *ui.Context, id ui.Element, own, chosen bool) {
+func sessionID(c *ui.Context, id func() ui.Element, own, chosen bool) {
 	t := c.Theme()
 	ui.Row(c).Gap(t.Space(2)).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		id.Shrink(0)
+		id().Shrink(0)
 		if own {
 			// The row chosen is filled with the accent, which the muted text does not show on.
 			mark := t.TextMuted
