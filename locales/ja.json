@@ -261,5 +261,19 @@
   "importPasswordsMissing": "{count, plural, other {# 件はパスワードがありません。接続を右クリックして「編集…」から入力してください。}}",
   "importNoTunnel": "この接続は SSH トンネルを経由しますが、アプリのファイルにそのサーバーが書かれていません。",
   "importHint": "アプリに保存された接続を読み込みます。どこにも接続しません。",
-  "importNothing": "インポートできる接続を持つアプリが、このコンピューターに見つかりません。DBeaver、Sequel Ace、TablePlus からインポートできます。"
+  "importNothing": "インポートできる接続を持つアプリが、このコンピューターに見つかりません。DBeaver、Sequel Ace、TablePlus からインポートできます。",
+  "findQuery": "検索",
+  "findReplacement": "置換後の文字列",
+  "findMatchCase": "大文字と小文字を区別",
+  "findWholeWord": "単語単位で検索",
+  "findRegexp": "正規表現を使う",
+  "findInSelection": "選択範囲内を検索",
+  "findCount": "{current} / {count}",
+  "findNone": "見つかりません",
+  "findPrevious": "前の一致",
+  "findNext": "次の一致",
+  "findToggleReplace": "置換の表示を切り替え",
+  "findClose": "閉じる",
+  "findReplace": "置換",
+  "findReplaceAll": "すべて置換"
 }

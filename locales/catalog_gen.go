@@ -3913,3 +3913,215 @@ func ImportNothing() string { return In(i18n.Locale()).ImportNothing() }
 func (msgs Messages) ImportNothing() string {
 	return Catalog.Format(msgs.locale, "importNothing", nil)
 }
+
+// FindQuery says "Find"
+// in the language the app shows.
+//
+// The placeholder and the label of the field of the find bar of an editor,
+// where the text to find is typed.
+func FindQuery() string { return In(i18n.Locale()).FindQuery() }
+
+// FindQuery says "Find"
+// in the language of msgs.
+//
+// The placeholder and the label of the field of the find bar of an editor,
+// where the text to find is typed.
+func (msgs Messages) FindQuery() string {
+	return Catalog.Format(msgs.locale, "findQuery", nil)
+}
+
+// FindReplacement says "Replace with"
+// in the language the app shows.
+//
+// The placeholder and the label of the field of the find bar where the text
+// that takes the place of a match is typed.
+func FindReplacement() string { return In(i18n.Locale()).FindReplacement() }
+
+// FindReplacement says "Replace with"
+// in the language of msgs.
+//
+// The placeholder and the label of the field of the find bar where the text
+// that takes the place of a match is typed.
+func (msgs Messages) FindReplacement() string {
+	return Catalog.Format(msgs.locale, "findReplacement", nil)
+}
+
+// FindMatchCase says "Match Case"
+// in the language the app shows.
+//
+// The tooltip of the toggle of the find bar, drawn as Aa, that tells upper
+// case from lower.
+func FindMatchCase() string { return In(i18n.Locale()).FindMatchCase() }
+
+// FindMatchCase says "Match Case"
+// in the language of msgs.
+//
+// The tooltip of the toggle of the find bar, drawn as Aa, that tells upper
+// case from lower.
+func (msgs Messages) FindMatchCase() string {
+	return Catalog.Format(msgs.locale, "findMatchCase", nil)
+}
+
+// FindWholeWord says "Match Whole Word"
+// in the language the app shows.
+//
+// The tooltip of the toggle of the find bar, drawn as ab, that finds whole
+// words alone.
+func FindWholeWord() string { return In(i18n.Locale()).FindWholeWord() }
+
+// FindWholeWord says "Match Whole Word"
+// in the language of msgs.
+//
+// The tooltip of the toggle of the find bar, drawn as ab, that finds whole
+// words alone.
+func (msgs Messages) FindWholeWord() string {
+	return Catalog.Format(msgs.locale, "findWholeWord", nil)
+}
+
+// FindRegexp says "Use Regular Expression"
+// in the language the app shows.
+//
+// The tooltip of the toggle of the find bar, drawn as .*, that reads the
+// text to find as a regular expression.
+func FindRegexp() string { return In(i18n.Locale()).FindRegexp() }
+
+// FindRegexp says "Use Regular Expression"
+// in the language of msgs.
+//
+// The tooltip of the toggle of the find bar, drawn as .*, that reads the
+// text to find as a regular expression.
+func (msgs Messages) FindRegexp() string {
+	return Catalog.Format(msgs.locale, "findRegexp", nil)
+}
+
+// FindInSelection says "Find in Selection"
+// in the language the app shows.
+//
+// The tooltip of the toggle of the find bar, drawn as [ ], that finds in
+// the selected text alone.
+func FindInSelection() string { return In(i18n.Locale()).FindInSelection() }
+
+// FindInSelection says "Find in Selection"
+// in the language of msgs.
+//
+// The tooltip of the toggle of the find bar, drawn as [ ], that finds in
+// the selected text alone.
+func (msgs Messages) FindInSelection() string {
+	return Catalog.Format(msgs.locale, "findInSelection", nil)
+}
+
+// FindCount says "{current} of {count}"
+// in the language the app shows.
+//
+// In the find bar: which match is selected, counted from 1, of how many.
+func FindCount(current int, count int) string { return In(i18n.Locale()).FindCount(current, count) }
+
+// FindCount says "{current} of {count}"
+// in the language of msgs.
+//
+// In the find bar: which match is selected, counted from 1, of how many.
+func (msgs Messages) FindCount(current int, count int) string {
+	return Catalog.Format(msgs.locale, "findCount", map[string]any{"current": current, "count": count})
+}
+
+// FindNone says "No results"
+// in the language the app shows.
+//
+// In the find bar, in place of findCount, when the text to find is nowhere
+// in the editor.
+func FindNone() string { return In(i18n.Locale()).FindNone() }
+
+// FindNone says "No results"
+// in the language of msgs.
+//
+// In the find bar, in place of findCount, when the text to find is nowhere
+// in the editor.
+func (msgs Messages) FindNone() string {
+	return Catalog.Format(msgs.locale, "findNone", nil)
+}
+
+// FindPrevious says "Previous Match"
+// in the language the app shows.
+//
+// The tooltip of the button of the find bar that goes to the match before.
+func FindPrevious() string { return In(i18n.Locale()).FindPrevious() }
+
+// FindPrevious says "Previous Match"
+// in the language of msgs.
+//
+// The tooltip of the button of the find bar that goes to the match before.
+func (msgs Messages) FindPrevious() string {
+	return Catalog.Format(msgs.locale, "findPrevious", nil)
+}
+
+// FindNext says "Next Match"
+// in the language the app shows.
+//
+// The tooltip of the button of the find bar that goes to the next match.
+func FindNext() string { return In(i18n.Locale()).FindNext() }
+
+// FindNext says "Next Match"
+// in the language of msgs.
+//
+// The tooltip of the button of the find bar that goes to the next match.
+func (msgs Messages) FindNext() string {
+	return Catalog.Format(msgs.locale, "findNext", nil)
+}
+
+// FindToggleReplace says "Toggle Replace"
+// in the language the app shows.
+//
+// The tooltip of the button of the find bar that shows or hides the field
+// of the replacement.
+func FindToggleReplace() string { return In(i18n.Locale()).FindToggleReplace() }
+
+// FindToggleReplace says "Toggle Replace"
+// in the language of msgs.
+//
+// The tooltip of the button of the find bar that shows or hides the field
+// of the replacement.
+func (msgs Messages) FindToggleReplace() string {
+	return Catalog.Format(msgs.locale, "findToggleReplace", nil)
+}
+
+// FindClose says "Close"
+// in the language the app shows.
+//
+// The tooltip of the button that closes the find bar.
+func FindClose() string { return In(i18n.Locale()).FindClose() }
+
+// FindClose says "Close"
+// in the language of msgs.
+//
+// The tooltip of the button that closes the find bar.
+func (msgs Messages) FindClose() string {
+	return Catalog.Format(msgs.locale, "findClose", nil)
+}
+
+// FindReplace says "Replace"
+// in the language the app shows.
+//
+// The button of the find bar that replaces the match selected.
+func FindReplace() string { return In(i18n.Locale()).FindReplace() }
+
+// FindReplace says "Replace"
+// in the language of msgs.
+//
+// The button of the find bar that replaces the match selected.
+func (msgs Messages) FindReplace() string {
+	return Catalog.Format(msgs.locale, "findReplace", nil)
+}
+
+// FindReplaceAll says "Replace All"
+// in the language the app shows.
+//
+// The button of the find bar that replaces every match.
+func FindReplaceAll() string { return In(i18n.Locale()).FindReplaceAll() }
+
+// FindReplaceAll says "Replace All"
+// in the language of msgs.
+//
+// The button of the find bar that replaces every match.
+func (msgs Messages) FindReplaceAll() string {
+	return Catalog.Format(msgs.locale, "findReplaceAll", nil)
+}

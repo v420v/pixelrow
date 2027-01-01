@@ -151,9 +151,10 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 		split:     40,
 		inspector: inspector{split: 68},
 		editor: &editor.State{
-			Buffer:      buf,
-			Label:       "SQL",
-			Placeholder: "SELECT …",
+			Buffer:        buf,
+			Label:         "SQL",
+			Placeholder:   "SELECT …",
+			RenderFindBar: findBar,
 			// Cmd+Enter and Cmd+Shift+Enter run the query instead of opening a line below or above.
 			Bindings: []editor.Binding{
 				{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand},
