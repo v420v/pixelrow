@@ -13,7 +13,7 @@ func TestRunningAQuery(t *testing.T) {
 	const sql = "SELECT * FROM users"
 	p, queries, wait := tablePane(t, testDriver{}, maxRows+500)
 	p.table = nil
-	p.start(sql)
+	p.start(sql, 0)
 	wait()
 	r := p.result
 
@@ -42,7 +42,7 @@ func TestRunningAQuery(t *testing.T) {
 	t.Run("of rows scanned out of the database at a cost each", func(t *testing.T) {
 		p, _, wait := tablePane(t, keysDriver{}, maxRows+500)
 		p.table = nil
-		p.start("SHOW KEYS")
+		p.start("SHOW KEYS", 0)
 		wait()
 		r := p.result
 		t.Run("stops reading at the rows a result keeps, and says so", func(t *testing.T) {
@@ -56,7 +56,7 @@ func TestRunningAQuery(t *testing.T) {
 		t.Run("reads to the end where the rows are no more than a result keeps", func(t *testing.T) {
 			p, _, wait := tablePane(t, keysDriver{}, maxRows)
 			p.table = nil
-			p.start("SHOW KEYS")
+			p.start("SHOW KEYS", 0)
 			wait()
 			if r := p.result; len(r.rows) != maxRows || r.stopped {
 				t.Errorf("kept %d rows, stopped %v, want %d and not stopped", len(r.rows), r.stopped, maxRows)

@@ -37,7 +37,7 @@ func planPane(t *testing.T, drv driver.Driver, rows int) *QueryPane {
 		return tableConn{rows: rows, queries: new([]string), scanned: !paged}, nil
 	}
 	p := NewQueryPane(drv, open, func(fn func()) { shows <- fn })
-	p.start("EXPLAIN SELECT * FROM orders")
+	p.start("EXPLAIN SELECT * FROM orders", 0)
 	select {
 	case show := <-shows:
 		show()
