@@ -53,7 +53,8 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 | `menu <item>` | Chooses an item of the open menu, spelled as the English catalog spells it, `…` included |
 | `type <text>`, `key cmd+enter` | Types into what has the focus, and presses keys |
 | `see <part>`, `gone <part>`, `wait <text>` | Waits up to 20 seconds for the window to show it, and fails if it does not |
-| `shot <name>`, `texts <name>`, `clipboard <name>` | Writes the window, its texts, or what was copied, to the evidence |
+| `shot <name> [what to look at]` | Writes the window to the evidence. The sentence after the name is shown above the picture in the pull request: `shot copied The copy has the value dark` |
+| `texts <name>`, `clipboard <name>` | Writes the texts of the window, or what was copied, to the evidence |
 | `items <name>` | Writes the items of the open menu. A `shot` does not show a menu |
 | `refused <step>` | Passes only if the app refuses a `click`, `rightclick` or `menu`: an item that is disabled, or a menu that a disabled button did not open |
 | `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
@@ -97,11 +98,16 @@ What counts as proof:
 Look at every picture yourself with the Read tool before reporting. A run that passed says the texts were there, not that the screen looks right.
 
 For a pull request, put in **How it was checked**: each journey's sentence, whether it passed, and what was not driven, and why.
-Then post each run that shows the change as a comment of the pull request, with its pictures in it:
+Then post the runs that show the change to the pull request:
 
 ```sh
-go run ./dev/evidence -pr <number> build/evidence/<name> | gh pr comment <number> --body-file -
+go run ./dev/evidence -pr <number> -post build/evidence/<name> build/evidence/<other>
 ```
+
+A pull request has one comment of evidence, with a section for each run, named by its folder.
+A section starts with whether the run passed and the first `#` line of its script, then shows each picture under the sentence of its `shot` step, and folds the steps away.
+So write the first `#` line as what the run proves, and give each `shot` a sentence that says what to look at.
+A run posted again replaces its section, and the other sections stay. Post a run that failed only when the failure is the finding.
 
 It uploads `report.md` and the pictures the report shows to a bucket anyone can read, and nothing else of the folder.
 The report has the text of every step, so what a `type` step typed is published, also where the field shows dots.

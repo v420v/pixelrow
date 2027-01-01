@@ -17,7 +17,7 @@ go run gotest.tools/gotestsum@latest --format testdox ./...  # read the tests as
 docker compose up -d --wait # databases to connect to, put back to the data of dev/db
 go run ./dev/screenshots    # draw the pictures of the README and of the website again, from those databases
 go run ./dev/verify -out build/evidence/<name> <steps>  # drive the app through a script of steps against those databases, and keep pictures and files as evidence
-go run ./dev/evidence -pr <number> build/evidence/<name> | gh pr comment <number> --body-file -  # post that evidence to a pull request, with its pictures
+go run ./dev/evidence -pr <number> -post build/evidence/<name>  # post that evidence to the pull request's one comment of evidence, with its pictures
 dev/bench/bench.sh <apps>   # measure how PixelRow and other database clients start, for the benchmarks of the README (macOS)
 go run ./dev/bench/chart <dev/bench/results.tsv  # draw docs/benchmarks.svg and its dark one from what bench.sh printed
 dev/bench/result.sh <pid>   # measure an app that shows the result of a query, run in it by hand: its memory, and the processor time of scrolling it

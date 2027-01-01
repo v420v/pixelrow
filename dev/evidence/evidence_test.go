@@ -2,7 +2,6 @@ package main
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,34 +24,83 @@ func TestSigning(t *testing.T) {
 }
 
 func TestComment(t *testing.T) {
-	const report = "- `shot chosen`\n\n  ![chosen](chosen.png)\n\n- `saveas customers.csv` → [customers.csv](customers.csv)\n- `keep connections.toml` → [connections.toml](connections.toml)\n- `shot chosen`\n\n  ![again](chosen.png)\n- see [the docs](https://example.com/a.png)\n  ![after save](after save.png)\n"
-	urls := map[string]string{"chosen.png": "https://e.example/pr-1/run/chosen-0a1b2c3d.png"}
+	const report = "# Verification\n\n\nA copy of a row takes its value.\n\n- `click settings`\n- `shot before`\n\n  ![before](before.png)\n\n- `saveas customers.csv` → [customers.csv](customers.csv)\n- `keep connections.toml` → [connections.toml](connections.toml)\n- `shot copied The copy has the value dark`\n\n  ![The copy has the value dark](copied.png)\n\n- `shot lost pic`\n\n  ![lost](lost.png)\n"
+	urls := map[string]string{"before.png": "https://e.example/before-0a.png", "copied.png": "https://e.example/copied-1b.png"}
 
-	t.Run("uploads each picture of the report once, and no other file", func(t *testing.T) {
-		if got, want := shown(report), []string{"chosen.png", "after save.png"}; !slices.Equal(got, want) {
-			t.Errorf("got %q want %q", got, want)
+	t.Run("of a run that passed", func(t *testing.T) {
+		got := section("copy", report, urls)
+		fold := strings.Index(got, "<details>")
+		if fold < 0 {
+			t.Fatalf("the steps are not folded away:\n%s", got)
+		}
+		above, steps := got[:fold], got[fold:]
+		tests := []struct {
+			name string
+			in   string
+			want string
+			gone bool
+		}{
+			{name: "starts with whether it passed and what the run was for", in: above[:50], want: "### ✅ Passed: A copy of a row takes its value."},
+			{name: "shows a picture above the steps, under what to look at in it", in: above, want: "**The copy has the value dark**\n\n![copied](https://e.example/copied-1b.png)"},
+			{name: "shows a picture without a sentence under its name", in: above, want: "**`before`**\n\n![before](https://e.example/before-0a.png)"},
+			{name: "shows no picture that was not uploaded", in: above, want: "lost", gone: true},
+			{name: "counts the steps in the line that unfolds them", in: steps, want: "The 6 steps of <code>copy</code>"},
+			{name: "names a picture in the steps without showing it twice", in: steps, want: "\n  `copied.png`\n"},
+			{name: "names an exported file without a link, as it is not uploaded", in: steps, want: "→ `customers.csv`\n"},
+			{name: "names the file of connections without a link, as it holds passwords", in: steps, want: "→ `connections.toml`\n"},
+			{name: "leaves no link to a file beside the report", in: got, want: "](c", gone: true},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if strings.Contains(tt.in, tt.want) == tt.gone {
+					t.Errorf("contains %q: %v, in\n%s", tt.want, !tt.gone, tt.in)
+				}
+			})
 		}
 	})
-	got := rewrite(report, urls)
-	tests := []struct {
-		name string
-		want string
-		gone bool
-	}{
-		{name: "shows a picture from the address it was uploaded to", want: "![chosen](https://e.example/pr-1/run/chosen-0a1b2c3d.png)"},
-		{name: "names an exported file without a link, as it is not uploaded", want: "→ `customers.csv`\n"},
-		{name: "names the file of connections without a link, as it holds passwords", want: "→ `connections.toml`\n"},
-		{name: "leaves no link to a file beside the report", want: "](c", gone: true},
-		{name: "keeps a link that leads elsewhere", want: "[the docs](https://example.com/a.png)"},
-		{name: "names a picture that was not uploaded without a link, whatever its name", want: "`after save.png`"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if strings.Contains(got, tt.want) == tt.gone {
-				t.Errorf("contains %q: %v, in\n%s", tt.want, !tt.gone, got)
-			}
-		})
-	}
+
+	t.Run("of a run that failed", func(t *testing.T) {
+		const failed = "# Verification\n\n- `click settings`\n- **FAILED** `see 9 rows` (line 2): waited\n\n![The window when the step failed](failed.png)\n"
+		got := section("copy", failed, map[string]string{"failed.png": "https://e.example/failed-2c.png"})
+		tests := []struct {
+			name string
+			want string
+		}{
+			{name: "starts with that it failed, and the name of the run where it has no sentence", want: "### ❌ Failed: copy\n"},
+			{name: "shows the window as it was when the step failed", want: "**The window when the step failed**\n\n![failed](https://e.example/failed-2c.png)"},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if !strings.Contains(got, tt.want) {
+					t.Errorf("does not contain %q:\n%s", tt.want, got)
+				}
+			})
+		}
+	})
+
+	t.Run("of a pull request", func(t *testing.T) {
+		first := merge("", []string{"copy", "blob"}, map[string]string{"copy": "copy 1", "blob": "blob 1"})
+		again := merge(first, []string{"copy", "dump"}, map[string]string{"copy": "copy 2", "dump": "dump 1"})
+		tests := []struct {
+			name string
+			in   string
+			want string
+			gone bool
+		}{
+			{name: "starts with the mark it is found again by", in: first[:len(marker)], want: marker},
+			{name: "has a section for each run, in the order given", in: first, want: "<!-- evidence:copy -->\ncopy 1\n\n<!-- evidence:blob -->\nblob 1\n"},
+			{name: "replaces a run done again where it stood, keeps the others and adds a new run last", in: again, want: "<!-- evidence:copy -->\ncopy 2\n\n<!-- evidence:blob -->\nblob 1\n\n<!-- evidence:dump -->\ndump 1\n"},
+			{name: "keeps nothing of the run that was replaced", in: again, want: "copy 1", gone: true},
+			{name: "has its heading once", in: strings.Replace(again, "## Driven in the app", "", 1), want: "## Driven in the app", gone: true},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if strings.Contains(tt.in, tt.want) == tt.gone {
+					t.Errorf("contains %q: %v, in\n%s", tt.want, !tt.gone, tt.in)
+				}
+			})
+		}
+	})
 }
 
 func TestSettingsFile(t *testing.T) {
