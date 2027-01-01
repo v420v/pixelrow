@@ -383,6 +383,29 @@ type LockWait struct {
 	Kind string
 }
 
+// Sizes is what a Conn implements when its server tells how much a table and its indexes take.
+type Sizes interface {
+	// Size returns what table of schema takes, or nil for what stores nothing, as a view.
+	// It reads what the server keeps and counts nothing itself, so a read-only session reads it too.
+	Size(ctx context.Context, schema, table string) (*TableSize, error)
+}
+
+// Figure is a number a server may not give: its zero value is one it did not.
+type Figure struct {
+	N     int64
+	Known bool
+}
+
+// TableSize is what a table takes, in bytes but for Rows.
+type TableSize struct {
+	// Rows is how many rows the server estimates, which it does not count.
+	Rows Figure
+	// Total is the sum of Data and Indexes.
+	Data, Indexes, Total Figure
+	// Index holds the bytes of each index by its Name in TableInfo. An index that is not in it has a size the server does not give.
+	Index map[string]int64
+}
+
 // Opened keeps the ids of the sessions a driver has open, for its Activity to tell them from the sessions of others.
 // Its zero value holds none, and it is safe from any goroutine.
 type Opened struct {

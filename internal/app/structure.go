@@ -26,6 +26,10 @@ type structure struct {
 	loading bool
 	err     error
 	info    *driver.TableInfo
+	// size is nil, with no sizeErr, when the database gives no sizes or the table stores nothing: the view then has no section for them.
+	size *driver.TableSize
+	// sizeErr is why the sizes could not be read, beside a structure that was.
+	sizeErr error
 
 	columns ui.ListState
 	indexes ui.ListState
@@ -89,6 +93,12 @@ func (s *structure) infoView(c *ui.Context) {
 		state.RowHeight = rowHeight
 	}
 
+	sized := s.size != nil || s.sizeErr != nil
+	if sized {
+		section(strings.ToUpper(locales.StructureSize()), 1)
+		s.sizeView(c)
+	}
+
 	if section(strings.ToUpper(locales.StructureColumns()), len(info.Columns)) {
 		cols := []ui.TableColumn{{Title: locales.StructureName(), Width: 220}, {Title: locales.StructureType(), Width: 200}, {Title: locales.StructureNullable(), Width: 90}, {Title: locales.StructureDefault(), Width: 280}, {Title: locales.StructureKey(), Width: 80}}
 		ui.Table(c, &s.columns, cols, len(info.Columns), func(row, col int) {
@@ -114,6 +124,9 @@ func (s *structure) infoView(c *ui.Context) {
 
 	if section(strings.ToUpper(locales.StructureIndexes()), len(info.Indexes)) {
 		cols := []ui.TableColumn{{Title: locales.StructureName(), Width: 280}, {Title: locales.StructureColumns(), Width: 320}, {Title: locales.StructureKind(), Width: 100}}
+		if sized {
+			cols = append(cols, ui.TableColumn{Title: locales.StructureSize(), Width: 100})
+		}
 		ui.Table(c, &s.indexes, cols, len(info.Indexes), func(row, col int) {
 			index := info.Indexes[row]
 			switch col {
@@ -128,6 +141,8 @@ func (s *structure) infoView(c *ui.Context) {
 				case index.Unique:
 					text(locales.StructureUnique())
 				}
+			case 3:
+				text(s.indexSize(index.Name))
 			}
 		}).FillWidth()
 	}
@@ -153,19 +168,69 @@ func (s *structure) infoView(c *ui.Context) {
 	}
 }
 
+// unknown stands for a figure the database does not give.
+const unknown = "—"
+
+func (s *structure) sizeView(c *ui.Context) {
+	t := c.Theme()
+	if s.sizeErr != nil {
+		ui.Text(c, errorText(s.sizeErr)).FontSize(smallText).TextColor(t.Danger).Selectable()
+		return
+	}
+	bytes := func(f driver.Figure) string {
+		if !f.Known {
+			return unknown
+		}
+		return formatBytes(f.N)
+	}
+	ui.Row(c).Gap(t.Space(8)).Children(func() {
+		for _, f := range []struct{ label, value string }{
+			{locales.StructureRows(), estimate(s.size.Rows)},
+			{locales.StructureData(), bytes(s.size.Data)},
+			{locales.StructureIndexes(), bytes(s.size.Indexes)},
+			{locales.StructureTotal(), bytes(s.size.Total)},
+		} {
+			ui.Column(c).Gap(t.Space(1)).Children(func() {
+				ui.Text(c, f.label).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
+				ui.Text(c, f.value).Font(monospace).FontSize(smallText).SingleLine().Selectable()
+			})
+		}
+	})
+}
+
+// estimate writes a number of rows the database did not count, which the ~ says.
+func estimate(rows driver.Figure) string {
+	if !rows.Known {
+		return unknown
+	}
+	return "~" + group(int(rows.N))
+}
+
+func (s *structure) indexSize(name string) string {
+	if s.size == nil {
+		return unknown
+	}
+	n, ok := s.size.Index[name]
+	if !ok {
+		return unknown
+	}
+	return formatBytes(n)
+}
+
 func (s *structure) load() {
 	if s.loading {
 		return
 	}
 	s.loading = true
 	go func() {
-		info, err := s.describe()
+		info, size, sizeErr, err := s.describe()
 		s.update(func() {
 			s.loading, s.err = false, err
 			if err != nil {
 				return
 			}
 			s.info, s.ddl = info, nil
+			s.size, s.sizeErr = size, sizeErr
 			if info.DDL != "" {
 				buf := editor.NewBuffer(info.DDL)
 				buf.SetLanguage(editor.LanguageNamed("SQL"))
@@ -175,15 +240,23 @@ func (s *structure) load() {
 	}()
 }
 
-func (s *structure) describe() (*driver.TableInfo, error) {
+// sizeErr is apart from err, so that a table whose sizes cannot be read still shows its structure.
+func (s *structure) describe() (info *driver.TableInfo, size *driver.TableSize, sizeErr, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	conn, err := s.dial(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	defer conn.Close()
-	return conn.Describe(ctx, s.schema, s.table)
+	info, err = conn.Describe(ctx, s.schema, s.table)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if sizes, ok := conn.(driver.Sizes); ok {
+		size, sizeErr = sizes.Size(ctx, s.schema, s.table)
+	}
+	return info, size, sizeErr, nil
 }
 
 func yesNo(b bool) string {
