@@ -82,6 +82,10 @@ type Conn interface {
 	// Sequence returns the statement that creates the sequence name, one of the Sequences of schema, ending in a semicolon.
 	// A statement that sets the sequence to where it stands follows on a line of its own, when it has given a value and the database tells which.
 	Sequence(ctx context.Context, schema, name string) (string, error)
+	// Triggers returns the triggers of schema, sorted by name and then by table. A database that has none returns none.
+	Triggers(ctx context.Context, schema string) ([]Trigger, error)
+	// Trigger returns the statement that creates t, one of the Triggers of schema, as the database writes it.
+	Trigger(ctx context.Context, schema string, t Trigger) (string, error)
 	// Roles returns the roles and users of the server, sorted by name. A database that has none returns none.
 	Roles(ctx context.Context) ([]Role, error)
 	// Grants returns statements that say what r, one of the Roles, is and may do, each ending in a semicolon.
@@ -133,6 +137,12 @@ type Routine struct {
 	// Args tells apart the routines of one name and Kind, as the types of their arguments the way the database writes them, such as "integer, text".
 	// It is "" for a routine that takes nothing, and in a database where Name and Kind are enough to tell one.
 	Args string
+}
+
+type Trigger struct {
+	Name string
+	// Table is the table or view the trigger is on, which tells apart the triggers of one name in a database that names them by table.
+	Table string
 }
 
 // Role is a role or a user of a server, which some databases keep apart and others do not.

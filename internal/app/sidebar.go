@@ -42,6 +42,8 @@ type treeActions struct {
 	openRoutine func(schema string, r driver.Routine, read func(done func(ddl string, err error)))
 	// read reads how the sequence name is created, and where it stands, off the UI thread, and hands it to done on it.
 	openSequence func(schema, name string, read func(done func(ddl string, err error)))
+	// read reads how t is created off the UI thread, and hands it to done on it.
+	openTrigger func(schema string, t driver.Trigger, read func(done func(ddl string, err error)))
 	// read reads what r is and may do off the UI thread, and hands it to done on it.
 	openRole func(r driver.Role, read func(done func(grants string, err error)))
 	// dump asks to dump table of schema, or the whole schema when table is "". It is nil where no program dumps the database.
@@ -66,6 +68,11 @@ type schemaNode struct {
 	sequencesOpen bool
 	// sequencesErr is why the sequences could not be read, which leaves the tables to show.
 	sequencesErr error
+	// triggers are sorted by name, which is what puts those of one name next to each other for their labels.
+	triggers     []driver.Trigger
+	triggersOpen bool
+	// triggersErr is why the triggers could not be read, which leaves the tables to show.
+	triggersErr error
 }
 
 // items builds the tree items of the schemas, inside the item of their connection.
@@ -177,7 +184,8 @@ func (n *schemaNode) found(query string) bool {
 		}
 	}
 	return slices.ContainsFunc(n.routines, func(r driver.Routine) bool { return hasText(r.Name, query) }) ||
-		slices.ContainsFunc(n.sequences, func(name string) bool { return hasText(name, query) })
+		slices.ContainsFunc(n.sequences, func(name string) bool { return hasText(name, query) }) ||
+		slices.ContainsFunc(n.triggers, func(t driver.Trigger) bool { return hasText(t.Name, query) })
 }
 
 func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
@@ -244,6 +252,7 @@ func (b *browser) schemaItem(c *ui.Context, n *schemaNode, selected *string, pre
 		}
 		b.routineItems(c, n, selected, prefix, query, actions)
 		b.sequenceItems(c, n, selected, prefix, query, actions)
+		b.triggerItems(c, n, selected, prefix, query, actions)
 	}).Label(n.name)
 	chosenLook(c, schema, false)
 	schema.Children(func() {
@@ -375,6 +384,65 @@ func (b *browser) sequenceItems(c *ui.Context, n *schemaNode, selected *string, 
 	}
 }
 
+func (b *browser) triggerItems(c *ui.Context, n *schemaNode, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// A schema without any has no folder, unless it is there to say why they could not be read.
+	failed := n.triggersErr != nil && query == ""
+	if !failed && !slices.ContainsFunc(n.triggers, func(tr driver.Trigger) bool { return hasText(tr.Name, query) }) {
+		return
+	}
+	open, searching := &n.triggersOpen, query != ""
+	if searching {
+		open = new(true)
+	}
+	folder := ui.TreeItem(c, "", open, func() {
+		if failed {
+			ui.Text(c, errorText(n.triggersErr)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+		}
+		for i, tr := range n.triggers {
+			if !hasText(tr.Name, query) {
+				continue
+			}
+			// No table has a name with this byte, and the keys of a routine and of a sequence have fewer of them after the schema, so the key cannot be that of any.
+			key := prefix + "\x00" + n.name + "\x00\x00\x00\x00" + triggerKey(tr)
+			label := triggerLabel(n.triggers, i)
+			item := ui.TreeItem(c, "", nil, nil).Label(label).Tooltip(locales.SidebarTriggerTable(tr.Table))
+			chosenLook(c, item, *selected == key)
+			item.Children(func() {
+				treeIcon(c, iconTrigger, t.TextMuted)
+				ui.Text(c, label).SingleLine()
+			})
+			open := item.Clicked()
+			item.ContextMenu(func(m *ui.Menu) {
+				if m.Item(locales.SidebarOpen()).Chosen() {
+					open = true
+				}
+			})
+			if open {
+				*selected = key
+				actions.openTrigger(n.name, tr, func(done func(ddl string, err error)) { b.trigger(n.name, tr, done) })
+			}
+		}
+	}).Label(locales.SidebarTriggers())
+	chosenLook(c, folder, false)
+	folder.Children(func() {
+		treeIcon(c, iconFolder, t.TextMuted)
+		ui.Text(c, locales.SidebarTriggers()).SingleLine()
+	})
+	if folder.Clicked() && !searching {
+		n.triggersOpen = !n.triggersOpen
+	}
+}
+
+// triggers are sorted by name, as Conn.Triggers promises, so those of one name are next to each other.
+func triggerLabel(triggers []driver.Trigger, i int) string {
+	tr := triggers[i]
+	if i > 0 && triggers[i-1].Name == tr.Name || i+1 < len(triggers) && triggers[i+1].Name == tr.Name {
+		return locales.SidebarTriggerOn(tr.Name, tr.Table)
+	}
+	return tr.Name
+}
+
 // load reads the schema list, connecting first if needed, while preserving which schemas are open.
 func (b *browser) load() {
 	if b.loading {
@@ -435,18 +503,22 @@ func (b *browser) loadTables(n *schemaNode) {
 		var routinesErr error
 		var sequences []string
 		var sequencesErr error
+		var triggers []driver.Trigger
+		var triggersErr error
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 			if tables, err = conn.Tables(ctx, n.name); err != nil {
 				return err
 			}
-			// A server that lists its tables and not its routines or its sequences, as one too old for the query, still shows its tables.
+			// A server that lists its tables and not its routines, its sequences or its triggers, as one too old for the query, still shows its tables.
 			routines, routinesErr = conn.Routines(ctx, n.name)
 			sequences, sequencesErr = conn.Sequences(ctx, n.name)
+			triggers, triggersErr = conn.Triggers(ctx, n.name)
 			return nil
 		})
 		b.update(func() {
 			n.loading, n.loaded, n.err, n.tables, n.routines, n.routinesErr = false, err == nil, err, tables, routines, routinesErr
 			n.sequences, n.sequencesErr = sequences, sequencesErr
+			n.triggers, n.triggersErr = triggers, triggersErr
 		})
 	}()
 }
@@ -486,6 +558,23 @@ func (b *browser) sequence(schema, name string, done func(ddl string, err error)
 		var ddl string
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 			ddl, err = conn.Sequence(ctx, schema, name)
+			return err
+		})
+		b.update(func() { done(ddl, err) })
+	}()
+}
+
+// triggerKey tells t from the other triggers of its schema, of which two on different tables can have one name.
+func triggerKey(t driver.Trigger) string {
+	return t.Name + "\x00" + t.Table
+}
+
+// done is called on the UI thread.
+func (b *browser) trigger(schema string, t driver.Trigger, done func(ddl string, err error)) {
+	go func() {
+		var ddl string
+		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+			ddl, err = conn.Trigger(ctx, schema, t)
 			return err
 		})
 		b.update(func() { done(ddl, err) })
