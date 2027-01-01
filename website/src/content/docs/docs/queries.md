@@ -36,7 +36,7 @@ Opening a table and loading its next rows show none.
 
 To change the number of seconds, or to turn notifications off, set [`notify_after`](../config-file/#notify_after) in the config file.
 
-> **Note:** The first notification makes macOS ask whether PixelRow may show notifications. If you refuse, or your system doesn't support notifications, PixelRow shows none and reports no error.
+> **Note:** If you refuse notifications from PixelRow, or your system doesn't support them, PixelRow shows none and reports no error.
 
 ## Completion
 
