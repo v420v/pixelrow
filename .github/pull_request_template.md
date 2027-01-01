@@ -4,7 +4,7 @@
 
 ## How it was checked
 
-<!-- What you ran or clicked through, and on which databases. -->
+<!-- What you ran or clicked through, and on which databases. Where the issue has a "Done when" list, answer it item by item. -->
 
 ## Checklist
 
