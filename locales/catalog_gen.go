@@ -282,6 +282,22 @@ func (msgs Messages) SidebarEditConnection() string {
 	return Catalog.Format(msgs.locale, "sidebarEditConnection", nil)
 }
 
+// SidebarDuplicateConnection says "Duplicate…"
+// in the language the app shows.
+//
+// The item of a connection's context menu that opens the form of a new
+// connection filled with a copy of it.
+func SidebarDuplicateConnection() string { return In(i18n.Locale()).SidebarDuplicateConnection() }
+
+// SidebarDuplicateConnection says "Duplicate…"
+// in the language of msgs.
+//
+// The item of a connection's context menu that opens the form of a new
+// connection filled with a copy of it.
+func (msgs Messages) SidebarDuplicateConnection() string {
+	return Catalog.Format(msgs.locale, "sidebarDuplicateConnection", nil)
+}
+
 // SidebarDeleteConnection says "Delete…"
 // in the language the app shows.
 //

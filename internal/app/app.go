@@ -157,6 +157,7 @@ func New(o Options) *App {
 	a.jobs = &jobs{update: o.Update}
 	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
+	a.connections.onDuplicate = a.editor.duplicate
 	a.importer = &importer{editor: a.editor, home: o.ImportHome, apps: o.ImportApps, sources: migrate.Sources()}
 	if o.ImportHome != "" {
 		a.connections.onImport = a.importer.ask

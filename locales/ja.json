@@ -16,6 +16,7 @@
   "sidebarAddConnection": "新しい接続",
   "sidebarAddConnectionTip": "接続を作成する（設定ファイルとは別に保存）",
   "sidebarEditConnection": "編集…",
+  "sidebarDuplicateConnection": "複製…",
   "sidebarDeleteConnection": "削除…",
   "sidebarEditInConfig": "{path} に書かれています。そちらで編集してください",
   "connFormNewTitle": "新しい接続",

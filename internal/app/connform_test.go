@@ -495,6 +495,101 @@ func TestTheConnectionDialog(t *testing.T) {
 			}
 		}
 	})
+	t.Run("duplicates a connection under a name not taken, with its settings and its secrets", func(t *testing.T) {
+		e := editorApp(t, conf, mine, 0o600, stored())
+		e.a.newQuery("made")
+		if err := e.menu("made", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.ConnFormSave())
+		e.next()
+		saved := e.saved()
+		if got, want := names(saved), []string{"made", "made (2)"}; !slices.Equal(got, want) {
+			t.Fatalf("connections.toml holds %q, want %q", got, want)
+		}
+		if c := saved[1]; c.Host != "h" || c.SSH.Host != "bastion" {
+			t.Errorf("the copy has host %q through %q, want h through bastion", c.Host, c.SSH.Host)
+		}
+		if got := e.secrets.items["made (2)"]; got["password"] != "kept" || got["ssh-passphrase"] != "phrase" {
+			t.Errorf("the keychain holds %q for the copy", got)
+		}
+		if got := e.secrets.items["made"]; got["password"] != "kept" || got["ssh-passphrase"] != "phrase" {
+			t.Errorf("the keychain holds %q for the original", got)
+		}
+		if len(e.closed) != 0 {
+			t.Errorf("disconnected %q, want none", e.closed)
+		}
+	})
+	t.Run("counts on when the name with a number is taken too", func(t *testing.T) {
+		e := editorApp(t, conf, mine+"\n[connections.\"made (2)\"]\nhost = \"h\"\n", 0o600, stored())
+		if err := e.menu("made", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.a.editor.form.name; got != "made (3)" {
+			t.Errorf("got the name %q, want %q", got, "made (3)")
+		}
+	})
+	t.Run("saves a copy without the password removed in its form, and leaves the original its own", func(t *testing.T) {
+		e := editorApp(t, conf, mine, 0o600, stored())
+		if err := e.menu("made", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.ConnFormClearSecret())
+		e.click(locales.ConnFormSave())
+		e.next()
+		if p, ok := e.secrets.items["made (2)"]["password"]; ok {
+			t.Errorf("the keychain holds password %q for the copy", p)
+		}
+		if p := e.secrets.items["made (2)"]["ssh-passphrase"]; p != "phrase" {
+			t.Errorf("the keychain holds passphrase %q for the copy, want %q", p, "phrase")
+		}
+		if p := e.secrets.items["made"]["password"]; p != "kept" {
+			t.Errorf("the keychain holds password %q for the original, want %q", p, "kept")
+		}
+	})
+	t.Run("adds nothing when the form of a copy is canceled", func(t *testing.T) {
+		e := editorApp(t, conf, mine, 0o600, stored())
+		if err := e.menu("made", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.CommonCancel())
+		e.idle()
+		if got, want := names(e.saved()), []string{"made"}; !slices.Equal(got, want) {
+			t.Errorf("connections.toml holds %q, want %q", got, want)
+		}
+		if got, ok := e.secrets.items["made (2)"]; ok {
+			t.Errorf("the keychain holds %q for a copy never saved", got)
+		}
+	})
+	t.Run("duplicates a connection of config.toml into connections.toml, with the password that file gives", func(t *testing.T) {
+		e := editorApp(t, "[connections.first]\nhost = \"h\"\npassword = \"written\"\n", mine, 0o600, stored())
+		if err := e.menu("first", locales.SidebarDuplicateConnection()); err != nil {
+			t.Fatal(err)
+		}
+		e.click(locales.ConnFormSave())
+		e.next()
+		if got, want := names(e.saved()), []string{"made", "first (2)"}; !slices.Equal(got, want) {
+			t.Errorf("connections.toml holds %q, want %q", got, want)
+		}
+		if p := e.secrets.items["first (2)"]["password"]; p != "written" {
+			t.Errorf("the keychain holds password %q for the copy, want %q", p, "written")
+		}
+	})
+	t.Run("offers no duplicate when the app has no file to save a connection to", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		a := New(Options{Drivers: map[string]driver.Driver{"postgres": testDriver{}}, ConfigPath: path, Update: func(fn func()) { fn() }})
+		tester := ui.NewTester(a.View, 900, 900)
+		tester.Frame()
+		if err := tester.RightClick("first"); err != nil {
+			t.Fatal(err)
+		}
+		if err := tester.ChooseMenuItem(locales.SidebarDuplicateConnection()); err == nil {
+			t.Error("got a duplicate to choose")
+		}
+	})
 	t.Run("offers no edit or delete for a connection of config.toml", func(t *testing.T) {
 		e := editorApp(t, conf, mine, 0o600, stored())
 		for _, item := range []string{locales.SidebarEditConnection(), locales.SidebarDeleteConnection()} {

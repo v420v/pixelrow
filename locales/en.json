@@ -32,6 +32,8 @@
   "@sidebarAddConnectionTip": {"description": "The tooltip of the button that opens the form for a new connection, which is saved to a file of the app rather than to the config file."},
   "sidebarEditConnection": "Edit…",
   "@sidebarEditConnection": {"description": "The item of a connection's context menu that opens its form."},
+  "sidebarDuplicateConnection": "Duplicate…",
+  "@sidebarDuplicateConnection": {"description": "The item of a connection's context menu that opens the form of a new connection filled with a copy of it."},
   "sidebarDeleteConnection": "Delete…",
   "@sidebarDeleteConnection": {"description": "The item of a connection's context menu that asks to delete it."},
   "sidebarEditInConfig": "Written in {path}: edit it there",

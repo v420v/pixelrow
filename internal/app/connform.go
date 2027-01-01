@@ -51,7 +51,8 @@ type connForm struct {
 	dir string
 	// old is the name of the connection edited, or "" for a new one.
 	old string
-	// prev is that connection as connections.toml holds it, with its secrets only where no keychain keeps them.
+	// prev is the connection the secrets left untouched come from: the one edited, or the one a new one copies.
+	// It is as its file holds it, so with its secrets only where no keychain keeps them.
 	prev config.Connection
 
 	name, kind, host, port, user, database, path, space string
@@ -85,9 +86,34 @@ func (e *connEditor) edit(name string) {
 	if i < 0 {
 		return
 	}
-	prev := s.mineList[i]
+	f := e.formOf(s.mineList[i])
+	f.old = name
+	e.open(f)
+}
+
+// duplicate opens the form of a new connection that copies name, secrets included, under a name not taken.
+// A connection of config.toml can be copied too: the copy is the app's.
+func (e *connEditor) duplicate(name string) {
+	s := e.connections
+	prev, ok := s.conf(name)
+	if i := slices.IndexFunc(s.mineList, func(c config.Connection) bool { return c.Name == name }); i >= 0 {
+		prev, ok = s.mineList[i], true
+	}
+	if !ok {
+		return
+	}
+	f := e.formOf(prev)
+	for n := 2; e.taken(f.name); n++ {
+		f.name = fmt.Sprintf("%s (%d)", name, n)
+	}
+	e.open(f)
+}
+
+// formOf is the form filled with what prev holds, whose secrets an empty field keeps.
+func (e *connEditor) formOf(prev config.Connection) *connForm {
+	s := e.connections
 	f := &connForm{
-		old: name, prev: prev, name: name, kind: prev.Kind,
+		prev: prev, name: prev.Name, kind: prev.Kind,
 		host: prev.Host, port: portText(prev.Port), user: prev.User, database: prev.Database, path: prev.Path, space: prev.Space,
 		readOnly: prev.ReadOnly, sshOpen: prev.SSH.Host != "",
 		sshHost: prev.SSH.Host, sshUser: prev.SSH.User, sshPort: portText(prev.SSH.Port), sshKey: prev.SSH.Key,
@@ -99,11 +125,11 @@ func (e *connEditor) edit(name string) {
 	for _, key := range slices.Sorted(maps.Keys(prev.Options)) {
 		f.options = append(f.options, option{key, prev.Options[key]})
 	}
-	// The keychain is not asked what it holds before the user connects, so every secret is taken to be in it.
+	// The keychain is not asked what it holds before the user connects, so every secret of a connection it keeps is taken to be in it.
 	for key, value := range secretsOf(&prev) {
-		f.saved[key] = s.secrets != nil || *value != ""
+		f.saved[key] = s.secrets != nil && s.mine[prev.Name] || *value != ""
 	}
-	e.open(f)
+	return f
 }
 
 func (e *connEditor) open(f *connForm) {
@@ -233,7 +259,7 @@ func (e *connEditor) save() {
 	if at < 0 {
 		at, list = len(list), append(list, conf)
 	}
-	store, path, prev, typed, cleared := s.secrets, s.dataPath, f.prev, f.secrets, maps.Clone(f.cleared)
+	store, path, old, prev, typed, cleared := s.secrets, s.dataPath, f.old, f.prev, f.secrets, maps.Clone(f.cleared)
 	changed := len(cleared) > 0
 	for _, value := range secretsOf(&typed) {
 		changed = changed || *value != ""
@@ -261,12 +287,12 @@ func (e *connEditor) save() {
 			if err := config.SaveConnections(path, list); err != nil {
 				return err
 			}
-			if store != nil && prev.Name != "" && prev.Name != conf.Name {
-				left = store.Delete(ctx, prev.Name)
+			if store != nil && old != "" && old != conf.Name {
+				left = store.Delete(ctx, old)
 			}
 			return nil
 		}()
-		e.written(err, prev.Name, left, func(err error) {
+		e.written(err, old, left, func(err error) {
 			if err != nil {
 				f.err = err.Error()
 				return
@@ -276,7 +302,7 @@ func (e *connEditor) save() {
 			}
 			// A secret that was typed or removed leaves the conf as it was, which apply would keep connected.
 			for _, n := range s.nodes {
-				if changed && prev.Name != "" && n.conf.Name == prev.Name {
+				if changed && old != "" && n.conf.Name == old {
 					s.disconnect(n)
 				}
 			}
