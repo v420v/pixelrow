@@ -21,8 +21,8 @@ Add the file when a change touches one.
 | Connection | Space | Kind | Where its tables are |
 | --- | --- | --- | --- |
 | `shop` | Shop | PostgreSQL | schema `public`; `showcase` for every type and awkward names |
-| `warehouse` | Shop | PostgreSQL | |
-| `cache` | Shop | Redis | |
+| `warehouse` | Shop | PostgreSQL | schemas `dim` and `fact`; the tables of `fact` have foreign keys to `dim`, another schema |
+| `cache` | Shop | Redis | databases `db0` and on, with keys and no tables |
 | `blog` | Content | MySQL | database `blog`; `showcase` |
 | `helpdesk` | Content | MariaDB | |
 | `rides` | Connections | TiDB | |

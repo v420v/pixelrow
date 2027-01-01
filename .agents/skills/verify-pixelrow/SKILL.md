@@ -28,16 +28,19 @@ docker compose ps --format '{{.Service}} {{.Status}}'
 go build ./... && go run ./dev/verify -out build/evidence/doctor .agents/skills/verify-pixelrow/journeys/table.steps
 ```
 
-Every service but the seeds is `Up … (healthy)`, and the run ends with `wrote build/evidence/doctor/report.md` and exit status 0.
-If the run fails on a step that waits, the databases are not up, or another checkout's compose holds their ports.
+Every server is `Up`, the seeds have exited, and the run ends with `wrote build/evidence/doctor/report.md` and exit status 0.
+If the run fails on a step that waits, the databases are not up.
+The compose project is named `pixelrow` in every checkout, so a second checkout shares these containers: `up` there fills them again, and `down` there stops them for both. Look at `docker compose ps` before `up`, to know whether they were yours to stop.
 
 ## Drive
 
-Write the steps of a journey to a file, one on a line, and run it:
+Write the steps of a journey to a file, one on a line, and run it. Keep the file in the folder of its evidence, so that a reader has both:
 
 ```sh
-go run ./dev/verify -out build/evidence/<branch>/<journey> <journey>.steps
+go run ./dev/verify -out build/evidence/<branch>/<journey> build/evidence/<branch>/<journey>/journey.steps
 ```
+
+A run empties its folder of what an earlier run wrote there, and leaves the `.steps` files.
 
 `go run ./dev/verify -h` lists the steps. The ones used most:
 
@@ -48,10 +51,15 @@ go run ./dev/verify -out build/evidence/<branch>/<journey> <journey>.steps
 | `type <text>`, `key cmd+enter` | Types into what has the focus, and presses keys |
 | `see <part>`, `gone <part>`, `wait <text>` | Waits up to 20 seconds for the window to show it, and fails if it does not |
 | `shot <name>`, `texts <name>`, `clipboard <name>` | Writes the window, its texts, or what was copied, to the evidence |
+| `items <name>` | Writes the items of the open menu. A `shot` does not show a menu |
+| `refused <step>` | Passes only if the step fails: `refused menu Copy as DBML` for a button that is disabled |
+| `forget` | Empties the clipboard, so that the next `clipboard` is what one action copied |
 | `saveas <name>` | Makes the next save dialog answer with that file of the evidence |
 
 - Name things by their text. A button with an icon alone is named by its tooltip, as `locales/en.json` has it.
 - End every action with a `see` of what it should cause. A `shot` right after a `click` may be of the window before the database answered.
+- `see` a text that only the new state has. With a second tab or an open tree, `see tables ·` is true already from the one before: write the whole of it, as `see 9 tables · 0 relations`.
+- The window has the texts of the tab in front alone, so a click on a button of a tab goes to that tab.
 - `click` goes to the first thing with that text. Where two share it, as the schema `blog` of the connection `blog`, use `where <text>` on something beside it to find the place, then `clickat <x> <y>`. Say why in a `#` line.
 - A connection is in its space. Click the space first: `click Shop`, `click Content`, or `click Connections` for those that name none.
 - A line that starts with `#` goes into the report as prose. Write what the steps under it prove, as a sentence a user would agree to.
@@ -71,7 +79,7 @@ What counts as proof:
 - **The user's path.** Reach the feature as a user does, through the tree, a menu or a key. A test that calls the function is not this.
 - **The action and its result.** A `shot` before and one after, or a `see` of the text that only the result shows.
 - **The side effect, not only the screen.** After an export, read the file. After an edit is committed, ask the database, with a query in the app or with `docker compose exec`. After a copy, read the `clipboard` file.
-- **What must not happen.** For a read-only connection, or a disabled item, show that the action is refused.
+- **What must not happen.** For a read-only connection, or a disabled item, show that the action is refused: `refused` for a click or a menu that must not go through, and `forget` then `clipboard` for a copy that must not happen. Never end a script with a step meant to fail, as its status would read as a failure.
 - **Both states where looks changed.** Run once with `dark` as the first step.
 
 Look at every picture yourself with the Read tool before reporting. A run that passed says the texts were there, not that the screen looks right.

@@ -34,29 +34,33 @@ const usage = `verify [flags] <script>
 
 A script holds one step on a line. A line that starts with # is a comment, and is kept in the report.
 
-  click <text>         click what shows that text, or has it as its label
+  click <text>         click what shows that text, or has it as its label, as a button with an icon alone has its tooltip
   rightclick <text>    open the menu of what shows that text
   clickat <x> <y>      click that point of the window, for what shares its text with something before it
   rightclickat <x> <y> open the menu of what is at that point
   where <text>         say in the report where the first thing that shows that text is
   menu <item> [> sub]  choose an item of the menu that is open
+  items <name>         write the items of the menu that is open to <name>.txt: a picture does not show a menu
   closemenu            close the menu that is open
   type <text>          type the text, with \n for a line break and \t for a tab
   key <keys>           press a key, as cmd+enter, shift+tab, escape or cmd+c
-  wait <text>          wait until a text of the window is exactly that
+  wait <text>          wait until a text of the window is exactly that, for 20 seconds at most
   see <part>           wait until a text of the window contains that
   gone <part>          wait until no text of the window contains that
+  refused <step>       pass only if that step fails, as a click on what is disabled does: refused menu Copy as DBML
   shot <name>          write the window to <name>.png
-  clipboard <name>     write what was copied to <name>.txt
+  clipboard <name>     write what was copied to <name>.txt, which is empty when nothing was
+  forget               empty the clipboard, so that the next clipboard shows what one action copied
   texts <name>         write every text of the window to <name>.txt
   saveas <name>        make the next dialog that asks where to save answer with that file of the evidence
-  dark | light         draw the window dark or light
+  dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
 A click goes to the first thing that shows the text. Where that is not the one meant, as a schema named as its connection is, use a point:
 a picture has two pixels for each point of the window.
 
-A step that fails ends the run with a picture and the texts of the window as it was, in failed.png and failed.txt.
+A step that fails ends the run with status 1, and with a picture and the texts of the window as it was, in failed.png and failed.txt.
+The folder of -out is emptied first when it holds the report of an earlier run.
 
 Flags:
 `
@@ -84,6 +88,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// What an earlier run wrote would read as evidence of this one. Any other folder is left as it is.
+	if _, err := os.Stat(filepath.Join(*out, "report.md")); err == nil {
+		if err := clear(*out); err != nil {
+			log.Fatal(err)
+		}
+	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		log.Fatal(err)
 	}
@@ -101,6 +111,23 @@ func main() {
 	if failed {
 		os.Exit(1)
 	}
+}
+
+// clear removes what a run writes from dir, and leaves the scripts kept beside it.
+func clear(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || strings.HasSuffix(entry.Name(), ".steps") {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type step struct {
@@ -242,6 +269,27 @@ func (s *session) do(st step) (note string, err error) {
 		if err = s.tt.ChooseMenuItem(path...); err != nil {
 			err = fmt.Errorf("%w. The menu has: %q", err, s.tt.Menu())
 		}
+	case "items":
+		items := s.tt.Menu()
+		if len(items) == 0 {
+			err = fmt.Errorf("no menu is open")
+			break
+		}
+		if err = os.WriteFile(filepath.Join(s.out, st.arg+".txt"), []byte(strings.Join(items, "\n")+"\n"), 0o644); err == nil {
+			note = fmt.Sprintf(" → %s", strings.Join(items, ", "))
+		}
+	case "refused":
+		verb, arg, _ := strings.Cut(st.arg, " ")
+		if verb == "refused" || verb == "see" || verb == "wait" || verb == "gone" {
+			return "", fmt.Errorf("%q cannot be refused: name a step that acts, as click or menu", verb)
+		}
+		_, inner := s.do(step{line: st.line, verb: verb, arg: strings.TrimSpace(arg)})
+		if inner == nil {
+			return "", fmt.Errorf("the step went through, and was to be refused")
+		}
+		note = fmt.Sprintf(" → refused: %v", inner)
+	case "forget":
+		s.tt.SetClipboard("")
 	case "closemenu":
 		s.tt.CloseMenu()
 	case "type":
