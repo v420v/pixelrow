@@ -3172,6 +3172,20 @@ func (msgs Messages) DumpDrop() string {
 	return Catalog.Format(msgs.locale, "dumpDrop", nil)
 }
 
+// DumpGzip says "Compress with gzip"
+// in the language the app shows.
+//
+// An option of a dump: the file is compressed, and its name ends in .gz.
+func DumpGzip() string { return In(i18n.Locale()).DumpGzip() }
+
+// DumpGzip says "Compress with gzip"
+// in the language of msgs.
+//
+// An option of a dump: the file is compressed, and its name ends in .gz.
+func (msgs Messages) DumpGzip() string {
+	return Catalog.Format(msgs.locale, "dumpGzip", nil)
+}
+
 // DumpStart says "Dump…"
 // in the language the app shows.
 //

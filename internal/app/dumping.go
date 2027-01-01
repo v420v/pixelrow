@@ -44,6 +44,8 @@ type dumpForm struct {
 	content tools.Content
 	drop    bool
 	extras  []bool
+	// gzip is set when the file is to be compressed, which a name ending in .gz does.
+	gzip bool
 
 	// tables are those of the schema, to choose from, and checked says which are chosen.
 	tables  []driver.Table
@@ -143,6 +145,7 @@ func (d *dumper) dialog(c *ui.Context) {
 				}
 				check(c, &f.extras[i], extra.Label)
 			}
+			check(c, &f.gzip, locales.DumpGzip())
 		})
 
 		if f.table == "" {
@@ -247,7 +250,7 @@ func (d *dumper) start() {
 		f.err = locales.DumpChooseTable()
 		return
 	}
-	path, err := d.saveFile(fileName(f.conf.Name+"-"+f.target()) + ".sql")
+	path, err := d.saveFile(f.fileName())
 	if err != nil {
 		f.err = err.Error()
 		return
@@ -255,6 +258,7 @@ func (d *dumper) start() {
 	if path == "" {
 		return
 	}
+	path = f.saved(path)
 	if d.programs == nil {
 		d.programs = map[string]string{}
 	}
@@ -273,6 +277,23 @@ func (d *dumper) start() {
 			n, err := d.run(f.tool, ctx, f.program, path, o, &written)
 			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
 		}, nil)
+}
+
+// fileName is the name the dump is suggested to be saved under.
+func (f *dumpForm) fileName() string {
+	name := fileName(f.conf.Name+"-"+f.target()) + ".sql"
+	if f.gzip {
+		name += ".gz"
+	}
+	return name
+}
+
+// saved is where the dump goes for the path the user chose: a dump to compress takes the ending that compresses it, if the user took it off.
+func (f *dumpForm) saved(path string) string {
+	if f.gzip && !strings.HasSuffix(strings.ToLower(path), ".gz") {
+		return path + ".gz"
+	}
+	return path
 }
 
 // fileName replaces what a file name cannot hold everywhere.

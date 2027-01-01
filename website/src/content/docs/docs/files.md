@@ -30,6 +30,14 @@ Some options are specific to one kind of database: triggers and stored procedure
 
 The dump is written by the database's own tool, so the file is the same as the one that tool would write if you ran it in a terminal.
 
+### Compress a dump
+
+To write a smaller file, check **Compress with gzip**. The save dialog then suggests a name that ends in `.sql.gz`.
+If you choose a name without `.gz`, PixelRow adds it.
+
+PixelRow compresses a dump when the file's name ends in `.gz`, so you can also type that ending yourself.
+To load the file again, use **Run SQL File…**, which decompresses it.
+
 ## Run a SQL file
 
 Right-click a connection and choose **Run SQL File…**. For MySQL, MariaDB, and TiDB, where a schema is a database, a schema's menu has it too.

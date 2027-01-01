@@ -119,6 +119,49 @@ func TestFileSize(t *testing.T) {
 	}
 }
 
+func TestDumpSuggestedName(t *testing.T) {
+	tests := []struct {
+		name string
+		form dumpForm
+		want string
+	}{
+		{name: "names the connection and the schema, as a SQL file", form: dumpForm{schema: "public"}, want: "local-public.sql"},
+		{name: "names the table of a dump of one table", form: dumpForm{schema: "public", table: "users"}, want: "local-public.users.sql"},
+		{name: "ends in .gz when the dump is to be compressed", form: dumpForm{schema: "public", gzip: true}, want: "local-public.sql.gz"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.form.conf.Name = "local"
+			if got := tt.form.fileName(); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDumpSavedPath(t *testing.T) {
+	tests := []struct {
+		name string
+		gzip bool
+		path string
+		want string
+	}{
+		{name: "saves where the user chose", path: "/tmp/shop.sql", want: "/tmp/shop.sql"},
+		{name: "keeps the ending of a dump to compress", gzip: true, path: "/tmp/shop.sql.gz", want: "/tmp/shop.sql.gz"},
+		{name: "adds .gz to a dump to compress whose name lost it", gzip: true, path: "/tmp/backup.sql", want: "/tmp/backup.sql.gz"},
+		{name: "takes an ending in capitals as it is", gzip: true, path: "/tmp/SHOP.SQL.GZ", want: "/tmp/SHOP.SQL.GZ"},
+		{name: "leaves a name ending in .gz that the user typed, which compresses the dump too", path: "/tmp/shop.sql.gz", want: "/tmp/shop.sql.gz"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := dumpForm{gzip: tt.gzip}
+			if got := f.saved(tt.path); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDumpFileName(t *testing.T) {
 	tests := []struct {
 		name string

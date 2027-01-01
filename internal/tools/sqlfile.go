@@ -128,7 +128,7 @@ func (c *Client) Run(ctx context.Context, program, path string, o RunOptions, re
 		read = new(atomic.Int64)
 	}
 	var in io.Reader = &countingReader{r: f, n: read}
-	if strings.HasSuffix(strings.ToLower(path), ".gz") {
+	if gzipped(path) {
 		gz, err := gzip.NewReader(in)
 		if err != nil {
 			return fmt.Errorf("%s is not a gzip file: %w", path, err)
