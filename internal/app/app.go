@@ -64,6 +64,9 @@ type App struct {
 	resizing bool
 	// front is the id of the tab last in front in each space, to come back to.
 	front map[string]int
+	// coming is the id of a tab shown while its space slid into view, to bring to the front there, or 0.
+	// Without it a tab that shows in every space, in front while the other space still showed, would stay in front.
+	coming int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
 	ids     int
 	queries int
@@ -71,6 +74,9 @@ type App struct {
 	tabsPath string
 	// unread holds the tabs of the last run that this one could not open because its connections could not be read, to keep for the next.
 	unread []config.Tab
+	// closed holds the tabs closed in this run, the last closed last, for reopen to bring back.
+	// It is kept in memory alone, so that a query the user closed is not written to disk.
+	closed []closedTab
 }
 
 // tab is one query pane, with a database session of its own on one connection.
@@ -90,7 +96,7 @@ type tab struct {
 	diagram *erDiagram
 	// view is 0 for the rows, 1 for the structure and 2 for the relations.
 	view int
-	// asleep is set for a tab kept from the last run that reads from its database to show anything, until the user connects it.
+	// asleep is set for a tab kept from the last run, or closed and opened again, that reads from its database to show anything, until the user connects it.
 	// Showing it would otherwise connect to a database the user did not open.
 	asleep bool
 	// pinned keeps the tab before those of its bar that are not, and out of what sweep closes.
@@ -192,6 +198,7 @@ func (a *App) View(c *ui.Context) {
 			a.newQuery(a.connections.selected)
 		}
 	})
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyT, a.reopen)
 	hidden := a.connections.hidden
 	// The window is one shell in the colors of the space that shows: the sidebar lies on it, and the tabs are a sheet set into it.
 	t := c.Theme()
@@ -353,7 +360,8 @@ func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 	}
 	room.Children(func() {
 		if len(a.bar) == 0 {
-			ui.Column(c).Fill().Center().Gap(t.Space(1.5)).Children(func() {
+			// The space has no bar to open the menu of, and its last tab may be the one to bring back.
+			ui.Column(c).Fill().Center().Gap(t.Space(1.5)).ContextMenu(func(m *ui.Menu) { a.reopenItem(m, &act) }).Children(func() {
 				ui.Text(c, locales.TabsEmpty()).FontSize(15).FontWeight(600)
 				ui.Text(c, locales.TabsEmptyHint()).FontSize(smallText).TextColor(t.TextMuted)
 			})
@@ -397,6 +405,8 @@ func (a *App) tabsView(c *ui.Context, t *ui.Theme) {
 		a.pin(act.pin, true)
 	case act.unpin != 0:
 		a.pin(act.unpin, false)
+	case act.reopen:
+		a.reopen()
 	case act.focus != 0:
 		if i := a.tabIndex(act.focus); i >= 0 {
 			a.active = i
@@ -510,6 +520,13 @@ type tabAction struct {
 	focus int
 	// pin is the id of a tab to pin, and unpin of one to let go, or 0.
 	pin, unpin int
+	reopen     bool
+}
+
+func (a *App) reopenItem(m *ui.Menu, act *tabAction) {
+	if m.Item(locales.TabsReopen()).Shortcut(ui.Cmd|ui.Shift, ui.KeyT).Disabled(!a.reopens()).Chosen() {
+		act.reopen = true
+	}
 }
 
 // draggedTab is the id of the tab a drag carries.
@@ -607,6 +624,7 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 					ui.Column(c).Width(a.inset).Height(barHeight).Shrink(0).DragWindow()
 				}
 				bar := ui.ScrollHorizontal(c).Grow(1).MinWidth(0).Scrollbars(false)
+				bar.ContextMenu(func(m *ui.Menu) { a.reopenItem(m, act) })
 				bar.Children(func() {
 					a.tabBar(c, r, still, act)
 				})
@@ -764,6 +782,7 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 				if m.Item(locales.TabsClose()).Chosen() {
 					act.close = i
 				}
+				a.reopenItem(m, act)
 			})
 			over := false
 			if still {
@@ -986,8 +1005,11 @@ func (a *App) addTab(conn, table, title string) *tab {
 // show brings tab i to the front, and into view the space it belongs to.
 func (a *App) show(i int) {
 	a.refocus = a.refocus || a.tabs[i].area != a.focus
-	a.active = i
+	a.active, a.coming = i, 0
 	if conf, ok := a.connections.conf(a.tabs[i].conn); ok {
+		if conf.Space != a.connections.space() {
+			a.coming = a.tabs[i].id
+		}
 		if a.front == nil {
 			a.front = map[string]int{}
 		}
@@ -1060,6 +1082,11 @@ func (a *App) arrange() *area {
 		return root
 	}
 
+	if i := a.tabIndex(a.coming); i < 0 {
+		a.coming = 0
+	} else if conf, ok := a.connections.conf(a.tabs[i].conn); ok && conf.Space == space {
+		a.active, a.coming = i, 0
+	}
 	a.active = min(a.active, len(a.tabs)-1)
 	shown := a.tabs[a.active]
 	if !slices.Contains(a.bar, shown) {
@@ -1199,6 +1226,7 @@ func (a *App) catalog(conn string) *catalog {
 
 func (a *App) closeTab(i int) {
 	closed, shown := a.tabs[i], a.tabs[a.active]
+	a.remember(i)
 	closed.pane.Close()
 	a.tabs = slices.Delete(a.tabs, i, i+1)
 	if shown != closed {

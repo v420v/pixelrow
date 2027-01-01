@@ -1339,26 +1339,26 @@ func (msgs Messages) TabsEmptyHint() string {
 // TabsAsleep says "Not connected"
 // in the language the app shows.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func TabsAsleep() string { return In(i18n.Locale()).TabsAsleep() }
 
 // TabsAsleep says "Not connected"
 // in the language of msgs.
 //
-// In place of a table or a diagram whose tab was kept from the last run,
-// until the user connects.
+// In place of a table or a diagram whose tab was kept from the last run, or
+// closed and opened again, until the user connects.
 func (msgs Messages) TabsAsleep() string {
 	return Catalog.Format(msgs.locale, "tabsAsleep", nil)
 }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language the app shows.
 //
 // Under tabsAsleep. connection is the name of a connection.
 func TabsAsleepHint(connection string) string { return In(i18n.Locale()).TabsAsleepHint(connection) }
 
-// TabsAsleepHint says "This tab is from the last time the app ran. Connect to {connection} to show it again."
+// TabsAsleepHint says "Connect to {connection} to show this tab again."
 // in the language of msgs.
 //
 // Under tabsAsleep. connection is the name of a connection.
@@ -1392,6 +1392,24 @@ func TabsClose() string { return In(i18n.Locale()).TabsClose() }
 // In the menu of a tab.
 func (msgs Messages) TabsClose() string {
 	return Catalog.Format(msgs.locale, "tabsClose", nil)
+}
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language the app shows.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func TabsReopen() string { return In(i18n.Locale()).TabsReopen() }
+
+// TabsReopen says "Reopen Closed Tab"
+// in the language of msgs.
+//
+// In the menu of a tab, of the bar of the tabs, and of a space with no tab
+// open. Opens again the tab closed last, and once more the one closed
+// before it.
+func (msgs Messages) TabsReopen() string {
+	return Catalog.Format(msgs.locale, "tabsReopen", nil)
 }
 
 // TabsSplitRight says "Split Right"
