@@ -3052,6 +3052,54 @@ func (msgs Messages) DiagramZoomIn() string {
 	return Catalog.Format(msgs.locale, "diagramZoomIn", nil)
 }
 
+// DiagramExport says "Export"
+// in the language the app shows.
+//
+// The button of a diagram that opens the menu of the ways to copy it as
+// text.
+func DiagramExport() string { return In(i18n.Locale()).DiagramExport() }
+
+// DiagramExport says "Export"
+// in the language of msgs.
+//
+// The button of a diagram that opens the menu of the ways to copy it as
+// text.
+func (msgs Messages) DiagramExport() string {
+	return Catalog.Format(msgs.locale, "diagramExport", nil)
+}
+
+// DiagramCopyMermaid says "Copy as Mermaid"
+// in the language the app shows.
+//
+// In the menu of a diagram's export button: copies the diagram as the text
+// of a Mermaid erDiagram. Mermaid is the name of a tool.
+func DiagramCopyMermaid() string { return In(i18n.Locale()).DiagramCopyMermaid() }
+
+// DiagramCopyMermaid says "Copy as Mermaid"
+// in the language of msgs.
+//
+// In the menu of a diagram's export button: copies the diagram as the text
+// of a Mermaid erDiagram. Mermaid is the name of a tool.
+func (msgs Messages) DiagramCopyMermaid() string {
+	return Catalog.Format(msgs.locale, "diagramCopyMermaid", nil)
+}
+
+// DiagramCopyDBML says "Copy as DBML"
+// in the language the app shows.
+//
+// In the menu of a diagram's export button: copies the diagram as DBML, a
+// language that describes a database.
+func DiagramCopyDBML() string { return In(i18n.Locale()).DiagramCopyDBML() }
+
+// DiagramCopyDBML says "Copy as DBML"
+// in the language of msgs.
+//
+// In the menu of a diagram's export button: copies the diagram as DBML, a
+// language that describes a database.
+func (msgs Messages) DiagramCopyDBML() string {
+	return Catalog.Format(msgs.locale, "diagramCopyDBML", nil)
+}
+
 // DiagramFit says "Fit Diagram"
 // in the language the app shows.
 //

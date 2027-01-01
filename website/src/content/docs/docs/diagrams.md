@@ -24,6 +24,22 @@ As you zoom out, the boxes drop their columns and then their names, since text t
 By default, a table shows only its key columns, with a count of the columns it hides.
 **All Columns** shows every column of every table.
 
+## Copy a diagram as text
+
+To use a diagram in a document or in another tool, click **Export** in the toolbar:
+
+- **Copy as Mermaid** copies the diagram as a [Mermaid](https://mermaid.js.org) `erDiagram`.
+- **Copy as DBML** copies it as [DBML](https://dbml.dbdiagram.io).
+
+The text has every column of every table, with its type and its primary key, whatever **All Columns** shows.
+Each foreign key is a relation from its table to the table it references.
+A foreign key to a table in another schema is left out, as it has no line in the diagram.
+
+Mermaid reads a column's name and type as one word of ASCII letters, digits and a few signs.
+PixelRow writes any other character as `_`, so `timestamp with time zone` becomes `timestamp_with_time_zone`.
+DBML keeps names and types as they are, in quotes where it needs them.
+DBML can't describe a table without columns, so **Copy as DBML** leaves such a table out.
+
 ## Summary
 
 The summary of the diagram counts its tables and its relations.

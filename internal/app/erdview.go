@@ -87,6 +87,7 @@ func (e *erDiagram) view(c *ui.Context) {
 			if ui.TextInput(c, &e.find).Placeholder(locales.DiagramFind()).Label(locales.DiagramFind()).Width(170).Height(24).FontSize(smallText).Changed() {
 				e.search()
 			}
+			e.exportButton(c)
 			toggleButton(c, iconFields, locales.DiagramAllColumns(), e.allColumns).OnClick(e.toggleColumns)
 			iconButton(c, iconMinus, locales.DiagramZoomOut()).OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1/1.3) })
 			iconButton(c, iconPlus, locales.DiagramZoomIn()).OnClick(func() { e.zoomAt(e.w/2, e.h/2, 1.3) })
@@ -100,6 +101,24 @@ func (e *erDiagram) view(c *ui.Context) {
 			ui.Text(c, locales.DiagramEmpty()).FontSize(smallText).TextColor(t.TextMuted).Padding(t.Space(4), t.Space(3))
 		case e.model != nil:
 			ui.Box(c).Grow(1).FillWidth().Label(locales.DiagramLabel(e.schema)).Draw(e.paint).HandleInput(e.input)
+		}
+	})
+}
+
+// exportButton builds the button that copies the diagram as text another tool draws it from.
+func (e *erDiagram) exportButton(c *ui.Context) {
+	b := iconButton(c, iconExport, locales.DiagramExport())
+	// After a load that failed, source is still what was read before, which the tab no longer shows.
+	if e.loading || e.err != nil || e.source == nil || len(e.source.Tables) == 0 {
+		b.Disabled(true)
+		return
+	}
+	b.Menu(func(m *ui.Menu) {
+		if m.Item(locales.DiagramCopyMermaid()).Chosen() {
+			c.WriteClipboard(mermaidText(e.source, e.schema))
+		}
+		if m.Item(locales.DiagramCopyDBML()).Chosen() {
+			c.WriteClipboard(dbmlText(e.source, e.schema))
 		}
 	})
 }
