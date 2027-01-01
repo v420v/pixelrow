@@ -17,7 +17,7 @@ func TestRowLimits(t *testing.T) {
 		p.table = nil
 		limits := config.Results{MaxRows: 200}
 		p.limits = &limits
-		p.start("SELECT * FROM users")
+		p.start("SELECT * FROM users", 0)
 		wait()
 		// Each rule starts from where the one before it left the pane.
 		t.Run("keeps as many rows as the config file names, and counts the rest", func(t *testing.T) {
@@ -32,7 +32,7 @@ func TestRowLimits(t *testing.T) {
 			}
 		})
 		t.Run("keeps the new number of rows from the next run on", func(t *testing.T) {
-			p.start("SELECT * FROM users")
+			p.start("SELECT * FROM users", 0)
 			wait()
 			if r := p.result; len(r.rows) != 300 || r.total != 700 {
 				t.Errorf("kept %d rows of %d, want 300 of 700", len(r.rows), r.total)
@@ -40,7 +40,7 @@ func TestRowLimits(t *testing.T) {
 		})
 		t.Run("keeps the app's own thousand when the config file names none any more", func(t *testing.T) {
 			limits.MaxRows = 0
-			p.start("SELECT * FROM users")
+			p.start("SELECT * FROM users", 0)
 			wait()
 			if r := p.result; len(r.rows) != 700 || r.total != 700 {
 				t.Errorf("kept %d rows of %d, want all 700", len(r.rows), r.total)

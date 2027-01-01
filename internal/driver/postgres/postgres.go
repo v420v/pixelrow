@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
@@ -703,14 +704,16 @@ func (c *conn) Exec(ctx context.Context, sql string, args ...driver.Value) (int6
 
 func (c *conn) Query(ctx context.Context, sql string) (driver.Results, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	return &results{ctx: ctx, cancel: cancel, mrr: c.pg.Exec(ctx, sql)}, nil
+	return &results{ctx: ctx, cancel: cancel, sql: sql, mrr: c.pg.Exec(ctx, sql)}, nil
 }
 
 type results struct {
 	ctx    context.Context
 	cancel context.CancelFunc
-	mrr    *pgconn.MultiResultReader
-	rr     *pgconn.ResultReader
+	// sql is the text that was sent, in which an error is placed.
+	sql string
+	mrr *pgconn.MultiResultReader
+	rr  *pgconn.ResultReader
 
 	cols   []driver.Column
 	row    []driver.Value
@@ -769,7 +772,7 @@ func (r *results) finish() {
 	r.rr = nil
 	r.tag = tag
 	if err != nil && r.err == nil {
-		r.err = wrapErr(r.ctx, err)
+		r.err = placed(wrapErr(r.ctx, err), r.sql)
 	}
 }
 
@@ -790,7 +793,7 @@ func (r *results) Close() error {
 	}
 	err := r.mrr.Close()
 	if err != nil && r.err == nil && !abandoned {
-		r.err = wrapErr(r.ctx, err)
+		r.err = placed(wrapErr(r.ctx, err), r.sql)
 	}
 	r.rr = nil
 	r.cancel()
@@ -814,6 +817,34 @@ func wrapErr(ctx context.Context, err error) error {
 		}
 	}
 	return err
+}
+
+// placed gives an error of a run of sql the position CockroachDB left out of it.
+// CockroachDB sends no position, and writes the place of a syntax error in the detail instead:
+// the statement up to the line of the error, and a caret under the byte of that line the error is at.
+// Where the detail is not written so, or its statement is not found in sql, the error stays without a place.
+func placed(err error, sql string) error {
+	e, ok := errors.AsType[*driver.Error](err)
+	if !ok || e.Position != 0 {
+		return err
+	}
+	text, ok := strings.CutPrefix(e.Detail, "source SQL:\n")
+	end := strings.LastIndexByte(text, '\n')
+	if !ok || end < 0 {
+		return err
+	}
+	shown, caret := text[:end], text[end+1:]
+	col := strings.IndexByte(caret, '^')
+	at := strings.Index(sql, shown)
+	if col < 0 || strings.Trim(caret, " ^") != "" || at < 0 || shown == "" {
+		return err
+	}
+	at += strings.LastIndexByte(shown, '\n') + 1 + col
+	if at > len(sql) {
+		return err
+	}
+	e.Position = utf8.RuneCountInString(sql[:at]) + 1
+	return e
 }
 
 var typeMap = pgtype.NewMap()

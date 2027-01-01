@@ -58,6 +58,11 @@ type QueryPane struct {
 		selected bool
 		color    ui.Color
 	}
+	// failed is the mark in the editor of where the last run went wrong, and the version of the text it was made for.
+	failed struct {
+		marked  bool
+		version uint64
+	}
 
 	// open connects to the database. It is called on the first run and after the connection is lost.
 	open func(ctx context.Context) (driver.Conn, error)
@@ -279,6 +284,10 @@ func (p *QueryPane) View(c *ui.Context) {
 	}
 	if p.table == nil {
 		p.markTarget(t.Accent.Alpha(0.09))
+	}
+	// The editor would move the mark with an edit, and the place of an error is of the text that ran.
+	if p.failed.marked && p.failed.version != p.editor.Buffer.Version() {
+		p.clearError()
 	}
 	switch {
 	case p.aside:
@@ -544,12 +553,12 @@ func (p *QueryPane) statusView(c *ui.Context) {
 // run executes the selected text, or the statement the caret is in when nothing is selected.
 func (p *QueryPane) run() {
 	if sel := p.editor.Selection(); sel.Start() != sel.End() {
-		p.start(p.editor.Buffer.Slice(sel.Start(), sel.End()))
+		p.start(p.editor.Buffer.Slice(sel.Start(), sel.End()), sel.Start())
 		return
 	}
 	sql := p.editor.Buffer.String()
 	if at, ok := statementAt(p.statements(sql), sql, p.editor.Cursor()); ok {
-		p.start(sql[at.Start:at.End])
+		p.start(sql[at.Start:at.End], at.Start)
 	}
 }
 
@@ -563,7 +572,7 @@ func (p *QueryPane) statements(sql string) []driver.Span {
 }
 
 func (p *QueryPane) runAll() {
-	p.start(p.editor.Buffer.String())
+	p.start(p.editor.Buffer.String(), 0)
 }
 
 // markTarget tints the statement that run would execute, where the text holds several and it is not plain which.
@@ -583,16 +592,21 @@ func (p *QueryPane) markTarget(color ui.Color) {
 	}
 }
 
-// start runs sql, which the user wrote in the editor, shows its results and keeps it in the history.
-func (p *QueryPane) start(sql string) {
+// start runs sql, which the user wrote in the editor from the byte from on, shows its results and keeps it in the history.
+func (p *QueryPane) start(sql string, from int) {
 	if p.busy() || p.unsaved() || strings.TrimSpace(sql) == "" {
 		return
 	}
+	p.clearError()
+	version := p.editor.Buffer.Version()
 
 	at := time.Now()
 	// Taken here, as the limits belong to the UI thread.
 	keep := p.rowLimit()
-	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) { p.record(sql, at, r) })
+	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
+		p.record(sql, at, r)
+		p.markError(r.err, sql, from, version)
+	})
 }
 
 // Reload reads the rows of the pane's table again from the first, under the condition its field holds and in the order it has.

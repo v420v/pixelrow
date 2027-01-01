@@ -39,6 +39,7 @@ The status line shows how many rows were read and how long the query took, or wh
 - Running several statements gives one tab per result: **Result 1**, **Result 2**, and so on.
 - The app keeps the first 1,000 rows of a result, and tells you if the query returned more: **Showing first 1,000 of 52,340 rows**. To keep more or fewer, set [`max_rows`](../config-file/#results) in the config file.
 - A database error is shown as the database reported it, with its detail and hint when it provides them.
+- When the database reports where an error is, the editor underlines the word there. Hover over it to read the message. The underline goes away when you edit the text or run again. PostgreSQL reports the place of most errors, and CockroachDB of syntax errors. MySQL, MariaDB, TiDB and SQLite report none.
 
 Click a header to sort the rows by that column, and click again to sort descending. `NULL` comes after every value, or before every value when descending.
 To sort by more than one column, hold <kbd>Shift</kbd> or <kbd>⌘</kbd> and click another header.

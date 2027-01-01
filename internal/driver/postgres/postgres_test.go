@@ -495,3 +495,87 @@ func TestSequences(t *testing.T) {
 		})
 	}
 }
+
+func TestErrorPlaces(t *testing.T) {
+	// source is the detail CockroachDB writes for a syntax error: the statement up to the line of the error, and a caret under it.
+	source := func(lines ...string) string {
+		text := "source SQL:"
+		for _, line := range lines {
+			text += "\n" + line
+		}
+		return text
+	}
+	tests := []struct {
+		name string
+		sql  string
+		err  error
+		// want is the position of the error, counted in characters of sql from 1, and 0 for none.
+		want int
+	}{
+		{
+			name: "keeps the position PostgreSQL sends",
+			sql:  "SELECT * FORM t",
+			err:  &driver.Error{Position: 10},
+			want: 10,
+		},
+		{
+			name: "reads the place of a syntax error of CockroachDB from the caret under its statement",
+			sql:  "SELECT * FORM customers",
+			err:  &driver.Error{Detail: source("SELECT * FORM customers", "         ^")},
+			want: 10,
+		},
+		{
+			name: "counts from the start of the text sent, not of the statement that failed",
+			sql:  "SELECT 1;\nSELECT * FORM customers;\nSELECT 3",
+			err:  &driver.Error{Detail: source("SELECT * FORM customers", "         ^")},
+			want: 20,
+		},
+		{
+			name: "places the caret in the last line of a statement of several",
+			sql:  "SELECT 1;\nSELECT a,\n  b FORM t;\nSELECT 3",
+			err:  &driver.Error{Detail: source("SELECT a,", "  b FORM t", "         ^")},
+			want: 30,
+		},
+		{
+			name: "counts characters, where the caret counts bytes",
+			sql:  "SELECT '日本語' FORM t",
+			err:  &driver.Error{Detail: source("SELECT '日本語' FORM t", "                        ^")},
+			want: 19,
+		},
+		{
+			name: "places an error at the end of the text one past its last character",
+			sql:  "SELECT * FROM",
+			err:  &driver.Error{Detail: source("SELECT * FROM", "             ^")},
+			want: 14,
+		},
+		{
+			name: "leaves an error without a place when its detail is of another kind",
+			sql:  "SELECT 1/0",
+			err:  &driver.Error{Detail: "the divisor is 0"},
+		},
+		{
+			name: "leaves an error without a place when its statement is not in the text sent",
+			sql:  "SELECT 1",
+			err:  &driver.Error{Detail: source("SELECT * FORM customers", "         ^")},
+		},
+		{
+			name: "leaves an error without a place when no caret is under its statement",
+			sql:  "SELECT * FORM customers",
+			err:  &driver.Error{Detail: source("SELECT * FORM customers", "see the manual")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e, ok := errors.AsType[*driver.Error](placed(tt.err, tt.sql))
+			if !ok || e.Position != tt.want {
+				t.Errorf("got position %d want %d", e.Position, tt.want)
+			}
+		})
+	}
+	t.Run("leaves an error that no database sent as it is", func(t *testing.T) {
+		err := errors.New("connection refused")
+		if got := placed(err, "SELECT 1"); got != err {
+			t.Errorf("got %v", got)
+		}
+	})
+}
