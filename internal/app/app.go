@@ -64,6 +64,9 @@ type App struct {
 	resizing bool
 	// front is the id of the tab last in front in each space, to come back to.
 	front map[string]int
+	// coming is the id of a tab shown while its space slid into view, to bring to the front there, or 0.
+	// Without it a tab that shows in every space, in front while the other space still showed, would stay in front.
+	coming int
 	// ids counts the tabs opened, and queries those opened as blank queries, to tell them apart.
 	ids     int
 	queries int
@@ -517,8 +520,7 @@ type tabAction struct {
 	focus int
 	// pin is the id of a tab to pin, and unpin of one to let go, or 0.
 	pin, unpin int
-	// reopen is set to bring back the tab closed last.
-	reopen bool
+	reopen     bool
 }
 
 func (a *App) reopenItem(m *ui.Menu, act *tabAction) {
@@ -1003,8 +1005,11 @@ func (a *App) addTab(conn, table, title string) *tab {
 // show brings tab i to the front, and into view the space it belongs to.
 func (a *App) show(i int) {
 	a.refocus = a.refocus || a.tabs[i].area != a.focus
-	a.active = i
+	a.active, a.coming = i, 0
 	if conf, ok := a.connections.conf(a.tabs[i].conn); ok {
+		if conf.Space != a.connections.space() {
+			a.coming = a.tabs[i].id
+		}
 		if a.front == nil {
 			a.front = map[string]int{}
 		}
@@ -1077,6 +1082,11 @@ func (a *App) arrange() *area {
 		return root
 	}
 
+	if i := a.tabIndex(a.coming); i < 0 {
+		a.coming = 0
+	} else if conf, ok := a.connections.conf(a.tabs[i].conn); ok && conf.Space == space {
+		a.active, a.coming = i, 0
+	}
 	a.active = min(a.active, len(a.tabs)-1)
 	shown := a.tabs[a.active]
 	if !slices.Contains(a.bar, shown) {

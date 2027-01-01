@@ -156,7 +156,7 @@ func (a *App) returns(k config.Tab) bool {
 	return ok && (k.Diagram || a.drivers[conf.Kind] != nil)
 }
 
-// restored adds the tab k was kept of, in front and asleep, or returns nil when returns says it cannot.
+// restored adds the tab k was kept of, in front, and asleep when it is a table or a diagram, or returns nil when returns says it cannot.
 func (a *App) restored(k config.Tab) *tab {
 	if !a.returns(k) {
 		return nil
@@ -198,7 +198,7 @@ func (a *App) asleepView(c *ui.Context, tb *tab) {
 	})
 }
 
-// closedLimit is how many closed tabs the app remembers: enough to undo a Close Tabs, and few enough that the text of old queries does not stay in memory for the whole run.
+// closedLimit is how many closed tabs the app remembers: few enough that the text of old queries does not stay in memory for the whole run.
 const closedLimit = 20
 
 type closedTab struct {

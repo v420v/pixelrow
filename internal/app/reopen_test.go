@@ -416,6 +416,24 @@ func TestReopeningClosedTabs(t *testing.T) {
 			t.Errorf("got %d tabs, want the query of shop with its text", len(w.a.tabs))
 		}
 	})
+	t.Run("brings a tab of another space back in front of a tab whose connection left the config file", func(t *testing.T) {
+		const plain = "[connections.plain]\nhost = \"h\"\n"
+		w := start(t)
+		write(t, shop+blog+plain)
+		w.a.connections.reload()
+		w.a.newQuery("plain")
+		w.settle()
+		w.a.closeTab(w.a.active)
+		w.a.newQuery("shop")
+		w.settle()
+		write(t, blog+plain)
+		w.a.connections.reload()
+		w.settle()
+		key(w)
+		if tb, space := front(w), w.a.connections.space(); tb.conn != "plain" || space != "" {
+			t.Errorf("got the query of %q in front in the space %q, want that of plain in its space", tb.conn, space)
+		}
+	})
 	t.Run("passes over a table and a diagram whose connection left the config file, for the tab closed before them", func(t *testing.T) {
 		w := start(t)
 		w.a.newQuery("blog")
