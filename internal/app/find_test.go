@@ -22,6 +22,16 @@ func TestFindAndReplace(t *testing.T) {
 		return p, tester
 	}
 
+	// replacing opens the bar with its replacement by the key of the platform the test runs on.
+	// Cmd+Option+F is the key on macOS alone, where Cmd is not Ctrl, and Ctrl+H the key elsewhere.
+	replacing := func(tester *ui.Tester) {
+		if ui.Cmd == ui.Super {
+			tester.Key(ui.Cmd|ui.Alt, ui.KeyF)
+			return
+		}
+		tester.Key(ui.Ctrl, ui.KeyH)
+	}
+
 	// replacement puts the focus in the field of the replacement, which is left of the button that replaces every match.
 	// The field shares its label with two buttons of the bar, so it is clicked by its place.
 	replacement := func(t *testing.T, tester *ui.Tester) {
@@ -40,7 +50,7 @@ func TestFindAndReplace(t *testing.T) {
 
 	t.Run("keeps the text as it is when the bar is clicked beside its fields and a key is typed", func(t *testing.T) {
 		p, tester := opened(t)
-		tester.Key(ui.Cmd|ui.Alt, ui.KeyF)
+		replacing(tester)
 		tester.Type("name")
 		tester.Frame()
 		bar, ok := tester.Find("Find")
@@ -153,7 +163,7 @@ func TestFindAndReplace(t *testing.T) {
 	})
 	t.Run("replaces every match with Replace All, and one undo brings the text back", func(t *testing.T) {
 		p, tester := opened(t)
-		tester.Key(ui.Cmd|ui.Alt, ui.KeyF)
+		replacing(tester)
 		tester.Type("name")
 		tester.Frame()
 		replacement(t, tester)
@@ -181,7 +191,7 @@ func TestFindAndReplace(t *testing.T) {
 	})
 	t.Run("replaces the match selected alone with Replace", func(t *testing.T) {
 		p, tester := opened(t)
-		tester.Key(ui.Cmd|ui.Alt, ui.KeyF)
+		replacing(tester)
 		tester.Type("name")
 		tester.Frame()
 		replacement(t, tester)
