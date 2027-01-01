@@ -32,6 +32,10 @@ type App struct {
 	jobs         *jobs
 	sidebarWidth float32
 
+	notifier *notifier
+	// started is when the app started, which tells its notifications from those of an earlier run.
+	started time.Time
+
 	// histories holds the queries run by hand since the app started, by connection.
 	histories map[string]*history
 	// catalogs holds the tables known for completion, by connection.
@@ -135,6 +139,12 @@ type Options struct {
 	SetTheme func(theme string)
 	// Askpass is the path of a program that calls tools.Askpass, for ssh to get passphrases from: the app's own executable.
 	Askpass string
+	// Notify asks the system to show a notification, and nil shows none. It is called on the UI thread, which it must not keep waiting.
+	Notify func(n Notification)
+	// InFront tells whether the app is the one in front, whose user sees work end without a notification, and nil notifies as if it never were.
+	InFront func() bool
+	// Now is the clock that work is timed by, and nil is time.Now.
+	Now func() time.Time
 }
 
 // Secrets is a credential store of the system, as tools.Store is.
@@ -162,8 +172,14 @@ func New(o Options) *App {
 		onLanguage:   o.SetLanguage,
 		onTheme:      o.SetTheme,
 		// A config file that cannot be read leaves no spaces, and the sidebar still has a page to say so on.
-		spaces: spacesOf(nil),
+		spaces:      spacesOf(nil),
+		notifyAfter: notifyAfter,
 	}
+	a.notifier = &notifier{send: o.Notify, front: o.InFront, now: o.Now, after: &a.connections.notifyAfter}
+	if a.notifier.now == nil {
+		a.notifier.now = time.Now
+	}
+	a.started = a.notifier.now()
 	a.jobs = &jobs{update: o.Update}
 	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
 	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
@@ -172,8 +188,8 @@ func New(o Options) *App {
 	if o.ImportHome != "" {
 		a.connections.onImport = a.importer.ask
 	}
-	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run}
-	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile, run: (*tools.Client).Run}
+	a.dumper = &dumper{connections: a.connections, update: o.Update, jobs: a.jobs, saveFile: o.SaveFile, run: (*tools.Dumper).Run, notifier: a.notifier}
+	a.fileRunner = &fileRunner{connections: a.connections, jobs: a.jobs, chooseFile: o.ChooseFile, run: (*tools.Client).Run, notifier: a.notifier}
 	a.connections.onDump = a.dumper.ask
 	a.connections.onDiagram = a.openDiagram
 	a.connections.onRoutine = a.openRoutine
@@ -1004,6 +1020,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane.font = &a.connections.font
 	pane.limits = &a.connections.limits
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
+	pane.notifier, pane.note = a.notifier, a.noteID(a.ids)
 	if a.histories == nil {
 		a.histories = map[string]*history{}
 	}

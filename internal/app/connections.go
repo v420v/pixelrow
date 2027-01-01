@@ -65,6 +65,8 @@ type connections struct {
 	font ui.Font
 	// limits are how many rows the panes read, as the config file last gave them. A zero field is for the pane to fill.
 	limits config.Results
+	// notifyAfter is how long work runs for before its end is notified of, as the config file last gave it, and 0 notifies of nothing.
+	notifyAfter time.Duration
 	// onLanguage, if not nil, is called with the language the config file names, as the catalogs have it, or "" for none.
 	onLanguage func(tag string)
 	// language is what onLanguage was last called with, once languageSet.
@@ -788,6 +790,10 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 	}
 	s.font = editorFont(file.Editor)
 	s.limits = file.Results
+	s.notifyAfter = notifyAfter
+	if file.NotifyAfter > 0 || file.NoNotify {
+		s.notifyAfter = time.Duration(file.NotifyAfter) * time.Second
+	}
 
 	names := map[string]bool{}
 	for _, conf := range mine {

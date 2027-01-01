@@ -74,6 +74,15 @@ func main() {
 		}
 		// Without a home folder there is nowhere to look for the connections of other apps, and the app offers no import.
 		home, _ := os.UserHomeDir()
+		// Left nil where the system shows no notifications, as for an app that does not run from its bundle on macOS.
+		var notify func(n app.Notification)
+		if mygo.NotificationsSupported() {
+			notify = func(n app.Notification) {
+				note := mygo.NewNotification(mygo.NotificationOptions{ID: n.ID, Title: n.Title, Body: n.Body})
+				// Show waits while the system asks the user whether the app may notify, and what it returns is dropped: a refusal is theirs to make without a word from the app.
+				go note.Show()
+			}
+		}
 		a := app.New(app.Options{
 			Drivers:    drivers,
 			ConfigPath: path,
@@ -86,6 +95,8 @@ func main() {
 			Update:     update,
 			OpenFile:   mygo.Shell.OpenPath,
 			Askpass:    executable,
+			Notify:     notify,
+			InFront:    mygo.App.IsActive,
 			// The config file is where the language is chosen, so what the toolkit keeps from the last run is replaced at every start.
 			SetLanguage: mygo.App.SetLocale,
 			SetTheme:    func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },
@@ -110,6 +121,14 @@ func main() {
 			Width:                1280,
 			Height:               800,
 			Content:              ui.View(a.View),
+		})
+		mygo.App.OnNotificationClick(func(id string) {
+			update(func() { a.Notified(id) })
+			if win.IsMinimized() {
+				win.Restore()
+			}
+			win.Show()
+			mygo.App.Focus()
 		})
 	})
 	if err := mygo.App.Run(); err != nil {

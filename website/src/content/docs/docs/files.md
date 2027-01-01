@@ -6,6 +6,11 @@ description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a
 Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files or `pg_dump` archives.
 Only one dump, SQL file, or export runs at a time. While it runs, it is shown at the bottom of the sidebar with a button to cancel it.
 
+When a dump or a SQL file that ran for at least 10 seconds ends while another app is in front, PixelRow shows a system notification.
+Its title is the connection's name, and its text is `Dump finished:` with the file's name, `SQL file finished`, or that it failed, with the first line of the error.
+PixelRow shows none for an export, or for a dump or a SQL file you canceled.
+To change the number of seconds, or to turn notifications off, set [`notify_after`](../config-file/#notify_after) in the config file.
+
 ## Export rows
 
 **Export**, below a result, writes its rows to a file: **Export as CSV…**, **Export as JSON…**, **Export as TSV…**, **Export as Markdown…**, or **Export as INSERT…**.
