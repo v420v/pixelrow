@@ -286,6 +286,10 @@ func (s *session) launch() {
 			fmt.Fprintf(&s.report, "- the app opened `%s` in its own program\n", filepath.Base(path))
 			return nil
 		},
+		// No system shows them: the report says what the app sent. With no window, the app is never the one in front.
+		Notify: func(n app.Notification) {
+			fmt.Fprintf(&s.report, "- the app sent the notification `%s`: `%s`\n", n.Title, n.Body)
+		},
 	})
 	s.tt = ui.NewTesterWith(s.app.View, int(s.w), int(s.h), ui.TesterOptions{})
 	s.tt.SetScale(scale)

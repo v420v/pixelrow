@@ -148,6 +148,10 @@ const template = `# Connections of PixelRow.
 # false keeps none, and removes that file.
 # restore_tabs = false
 
+# The app notifies you when a query, a dump or a SQL file that ran for this many seconds ends while another app is in front.
+# 0 turns the notifications off.
+# notify_after = 10
+
 # [connections.local]
 # kind = "postgres"        # or "mysql", "mariadb", "tidb", "cockroach", "redis" or "sqlite"
 # host = "127.0.0.1"
@@ -295,8 +299,12 @@ type File struct {
 	Theme string
 	// ForgetTabs is set when the app is to keep no tabs from one run to the next, by restore_tabs = false.
 	ForgetTabs bool
-	Editor     Editor
-	Results    Results
+	// NotifyAfter is how many seconds work runs for before the app notifies of its end, or 0 for the app's own.
+	NotifyAfter int
+	// NoNotify is set when the app is to notify of nothing, by notify_after = 0.
+	NoNotify bool
+	Editor   Editor
+	Results  Results
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -328,6 +336,7 @@ func Load(path string) (File, error) {
 		Language    string                `toml:"language"`
 		Theme       string                `toml:"theme"`
 		RestoreTabs *bool                 `toml:"restore_tabs"`
+		NotifyAfter *int                  `toml:"notify_after"`
 		Connections map[string]Connection `toml:"connections"`
 		Tools       map[string]string     `toml:"tools"`
 		Spaces      map[string]struct {
@@ -363,6 +372,12 @@ func Load(path string) (File, error) {
 	case "", "system":
 	default:
 		return File{}, fmt.Errorf("unknown theme %q: write one of light, dark, system", theme)
+	}
+	if n := file.NotifyAfter; n != nil {
+		if *n < 0 {
+			return File{}, fmt.Errorf("notify_after has an invalid number of seconds %d: write 0 for no notifications, or a number above it", *n)
+		}
+		out.NotifyAfter, out.NoNotify = *n, *n == 0
 	}
 	out.Editor.Font = strings.TrimSpace(file.Editor.Font)
 	if size := file.Editor.Size; size != nil {

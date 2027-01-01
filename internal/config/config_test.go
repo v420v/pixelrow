@@ -168,6 +168,11 @@ func TestReadingTheConfigFile(t *testing.T) {
 				want: "editor has an invalid size NaN: write one from 8 to 40",
 			},
 			{
+				name: "refuses a negative number of seconds to notify after",
+				text: "notify_after = -1\n",
+				want: "notify_after has an invalid number of seconds -1: write 0 for no notifications, or a number above it",
+			},
+			{
 				name: "refuses fewer rows of a result than are of use",
 				text: "[results]\nmax_rows = 99\n",
 				want: "results has an invalid max_rows 99: write one from 100 to 100000",
@@ -558,6 +563,39 @@ func TestReadingTheConfigFile(t *testing.T) {
 				got, err := Load(write(t, tt.text))
 				if err != nil || got.ForgetTabs != tt.want {
 					t.Errorf("got %v, %v, want %v", got.ForgetTabs, err, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("for its notifications", func(t *testing.T) {
+		tests := []struct {
+			name string
+			text string
+			// after is 0 for the seconds the app decides itself.
+			after int
+			none  bool
+		}{
+			{
+				name: "leaves the seconds to notify after to the app when the file names none",
+				text: "[connections.a]\nhost = \"h\"\n",
+			},
+			{
+				name:  "takes the seconds to notify after that the file names",
+				text:  "notify_after = 3\n",
+				after: 3,
+			},
+			{
+				name: "notifies of nothing when notify_after is 0",
+				text: "notify_after = 0\n",
+				none: true,
+			},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := Load(write(t, tt.text))
+				if err != nil || got.NotifyAfter != tt.after || got.NoNotify != tt.none {
+					t.Errorf("got %d, %v, %v, want %d, %v", got.NotifyAfter, got.NoNotify, err, tt.after, tt.none)
 				}
 			})
 		}

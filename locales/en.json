@@ -571,5 +571,17 @@
   "findReplace": "Replace",
   "@findReplace": {"description": "The button of the find bar that replaces the match selected."},
   "findReplaceAll": "Replace All",
-  "@findReplaceAll": {"description": "The button of the find bar that replaces every match."}
+  "@findReplaceAll": {"description": "The button of the find bar that replaces every match."},
+  "notifyQueryDone": "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}",
+  "@notifyQueryDone": {"description": "The text of a system notification, under the name of the connection, for a query that ended while another app was in front. s stands for seconds.", "placeholders": {"seconds": {"type": "int"}}},
+  "notifyQueryFailed": "Query failed: {reason}",
+  "@notifyQueryFailed": {"description": "The text of a system notification, for a query that failed. The reason is the first line of the error.", "placeholders": {"reason": {"type": "String"}}},
+  "notifyDumpDone": "Dump finished: {file}",
+  "@notifyDumpDone": {"description": "The text of a system notification, for a dump that was written to the file of this name.", "placeholders": {"file": {"type": "String"}}},
+  "notifyDumpFailed": "Dump failed: {reason}",
+  "@notifyDumpFailed": {"description": "The text of a system notification, for a dump that failed. The reason is the first line of the error.", "placeholders": {"reason": {"type": "String"}}},
+  "notifySqlFileDone": "SQL file finished",
+  "@notifySqlFileDone": {"description": "The text of a system notification, for a SQL file that was run to its end."},
+  "notifySqlFileFailed": "SQL file failed: {reason}",
+  "@notifySqlFileFailed": {"description": "The text of a system notification, for a SQL file whose run failed. The reason is the first line of the error.", "placeholders": {"reason": {"type": "String"}}}
 }

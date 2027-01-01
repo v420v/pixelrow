@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -21,7 +22,8 @@ type fileRunner struct {
 	// chooseFile asks for a file to open, and returns "" when the user cancels.
 	chooseFile func() (string, error)
 	// run is (*tools.Client).Run, which a test replaces so as to start no program.
-	run func(client *tools.Client, ctx context.Context, program, path string, o tools.RunOptions, read *atomic.Int64) error
+	run      func(client *tools.Client, ctx context.Context, program, path string, o tools.RunOptions, read *atomic.Int64) error
+	notifier *notifier
 
 	// asking is set while the dialog shows, and form holds what it edits.
 	asking bool
@@ -167,6 +169,12 @@ func (r *fileRunner) start() {
 	if o.SingleTransaction {
 		canceled = locales.SqlFileCanceledUndone(name)
 	}
+	w := work{
+		conn:   f.conf.Name,
+		began:  r.notifier.clock(),
+		done:   func(time.Duration) string { return locales.NotifySqlFileDone() },
+		failed: locales.NotifySqlFileFailed,
+	}
 	var read atomic.Int64
 	started := r.jobs.start(locales.SqlFileRunning(name),
 		func() (string, float64) {
@@ -184,8 +192,11 @@ func (r *fileRunner) start() {
 			err := r.run(f.client, ctx, f.program, f.path, o, &read)
 			return locales.SqlFileDone(name, f.conf.Name), f.path, err
 		},
-		// Whatever the outcome, the file may have created or dropped tables.
-		func(error) { r.connections.refresh(f.conf.Name) })
+		func(err error) {
+			// Whatever the outcome, the file may have created or dropped tables.
+			r.connections.refresh(f.conf.Name)
+			r.notifier.ended(w, err)
+		})
 	if !started {
 		f.err = locales.JobBusy()
 		return

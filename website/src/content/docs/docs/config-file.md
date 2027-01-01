@@ -58,6 +58,16 @@ Like `language`, it must go above the first table.
 restore_tabs = false
 ```
 
+## `notify_after`
+
+How many seconds a query, a dump, or a SQL file must run before PixelRow [notifies you](../queries/#notifications) that it ended. Defaults to `10`.
+With `0`, PixelRow shows no notifications. A negative number is an error.
+Like `language`, it must go above the first table.
+
+```toml
+notify_after = 30
+```
+
 ## `[connections.<name>]`
 
 One table per connection. Quote names that contain spaces: `[connections."My DB"]`.

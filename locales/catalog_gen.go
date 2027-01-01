@@ -4289,3 +4289,99 @@ func FindReplaceAll() string { return In(i18n.Locale()).FindReplaceAll() }
 func (msgs Messages) FindReplaceAll() string {
 	return Catalog.Format(msgs.locale, "findReplaceAll", nil)
 }
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language the app shows.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func NotifyQueryDone(seconds int) string { return In(i18n.Locale()).NotifyQueryDone(seconds) }
+
+// NotifyQueryDone says "{seconds, plural, one {Query finished in # s} other {Query finished in # s}}"
+// in the language of msgs.
+//
+// The text of a system notification, under the name of the connection, for
+// a query that ended while another app was in front. s stands for seconds.
+func (msgs Messages) NotifyQueryDone(seconds int) string {
+	return Catalog.Format(msgs.locale, "notifyQueryDone", map[string]any{"seconds": seconds})
+}
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func NotifyQueryFailed(reason string) string { return In(i18n.Locale()).NotifyQueryFailed(reason) }
+
+// NotifyQueryFailed says "Query failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a query that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyQueryFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyQueryFailed", map[string]any{"reason": reason})
+}
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func NotifyDumpDone(file string) string { return In(i18n.Locale()).NotifyDumpDone(file) }
+
+// NotifyDumpDone says "Dump finished: {file}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that was written to the
+// file of this name.
+func (msgs Messages) NotifyDumpDone(file string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpDone", map[string]any{"file": file})
+}
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func NotifyDumpFailed(reason string) string { return In(i18n.Locale()).NotifyDumpFailed(reason) }
+
+// NotifyDumpFailed says "Dump failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a dump that failed. The reason is
+// the first line of the error.
+func (msgs Messages) NotifyDumpFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifyDumpFailed", map[string]any{"reason": reason})
+}
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func NotifySqlFileDone() string { return In(i18n.Locale()).NotifySqlFileDone() }
+
+// NotifySqlFileDone says "SQL file finished"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file that was run to its
+// end.
+func (msgs Messages) NotifySqlFileDone() string {
+	return Catalog.Format(msgs.locale, "notifySqlFileDone", nil)
+}
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language the app shows.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func NotifySqlFileFailed(reason string) string { return In(i18n.Locale()).NotifySqlFileFailed(reason) }
+
+// NotifySqlFileFailed says "SQL file failed: {reason}"
+// in the language of msgs.
+//
+// The text of a system notification, for a SQL file whose run failed. The
+// reason is the first line of the error.
+func (msgs Messages) NotifySqlFileFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "notifySqlFileFailed", map[string]any{"reason": reason})
+}

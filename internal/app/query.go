@@ -72,6 +72,9 @@ type QueryPane struct {
 	saveFile func(name string) (string, error)
 	// jobs runs an export, as the one long task the app runs at a time.
 	jobs *jobs
+	// notifier is told of the end of a query run by hand, under note, the ID of the pane's notifications.
+	notifier *notifier
+	note     string
 
 	// table is the table the pane was opened for, whose rows can be edited, or nil for a blank query.
 	table *tableRef
@@ -611,9 +614,14 @@ func (p *QueryPane) start(sql string, from int) {
 	at := time.Now()
 	// Taken here, as the limits belong to the UI thread.
 	keep := p.rowLimit()
+	w := work{conn: p.Connection, began: p.notifier.clock(), id: p.note, done: queryDone, failed: locales.NotifyQueryFailed}
 	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
 		p.record(sql, at, r)
 		p.markError(r.err, sql, from, version)
+		// A pane that is closing belongs to a tab that is gone, which a click on a notification could not show.
+		if !p.closing {
+			p.notifier.ended(w, r.err)
+		}
 	})
 }
 

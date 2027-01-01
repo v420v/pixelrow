@@ -285,5 +285,11 @@
   "findToggleReplace": "置換の表示を切り替え",
   "findClose": "閉じる",
   "findReplace": "置換",
-  "findReplaceAll": "すべて置換"
+  "findReplaceAll": "すべて置換",
+  "notifyQueryDone": "{seconds, plural, other {クエリが # 秒で完了しました}}",
+  "notifyQueryFailed": "クエリが失敗しました: {reason}",
+  "notifyDumpDone": "ダンプが完了しました: {file}",
+  "notifyDumpFailed": "ダンプが失敗しました: {reason}",
+  "notifySqlFileDone": "SQL ファイルの実行が完了しました",
+  "notifySqlFileFailed": "SQL ファイルの実行が失敗しました: {reason}"
 }
