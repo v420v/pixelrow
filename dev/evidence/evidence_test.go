@@ -25,11 +25,11 @@ func TestSigning(t *testing.T) {
 }
 
 func TestComment(t *testing.T) {
-	const report = "- `shot chosen`\n\n  ![chosen](chosen.png)\n\n- `saveas customers.csv` → [customers.csv](customers.csv)\n- `keep connections.toml` → [connections.toml](connections.toml)\n- `shot chosen`\n\n  ![again](chosen.png)\n- see [the docs](https://example.com/a.png)\n"
+	const report = "- `shot chosen`\n\n  ![chosen](chosen.png)\n\n- `saveas customers.csv` → [customers.csv](customers.csv)\n- `keep connections.toml` → [connections.toml](connections.toml)\n- `shot chosen`\n\n  ![again](chosen.png)\n- see [the docs](https://example.com/a.png)\n  ![after save](after save.png)\n"
 	urls := map[string]string{"chosen.png": "https://e.example/pr-1/run/chosen-0a1b2c3d.png"}
 
 	t.Run("uploads each picture of the report once, and no other file", func(t *testing.T) {
-		if got, want := shown(report), []string{"chosen.png"}; !slices.Equal(got, want) {
+		if got, want := shown(report), []string{"chosen.png", "after save.png"}; !slices.Equal(got, want) {
 			t.Errorf("got %q want %q", got, want)
 		}
 	})
@@ -44,6 +44,7 @@ func TestComment(t *testing.T) {
 		{name: "names the file of connections without a link, as it holds passwords", want: "→ `connections.toml`\n"},
 		{name: "leaves no link to a file beside the report", want: "](c", gone: true},
 		{name: "keeps a link that leads elsewhere", want: "[the docs](https://example.com/a.png)"},
+		{name: "names a picture that was not uploaded without a link, whatever its name", want: "`after save.png`"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -104,7 +104,9 @@ go run ./dev/evidence -pr <number> build/evidence/<name> | gh pr comment <number
 ```
 
 It uploads `report.md` and the pictures the report shows to a bucket anyone can read, and nothing else of the folder.
-So a run to post shows the data of `dev/db` alone, and no password typed into a field that shows it.
+The report has the text of every step, so what a `type` step typed is published, also where the field shows dots.
+So a run to post shows the data of `dev/db` alone, and types no password but those of `dev/pixelrow/config.toml`.
+Name the folder and each `shot` with letters, digits, dots, dashes and underscores alone.
 The bucket and its keys are in `~/.config/pixelrow-dev/.env`, which the user writes: never read it, print it or write to it.
 Where it is not there, the command says what is missing: report that, and leave the pictures in `build/evidence`.
 

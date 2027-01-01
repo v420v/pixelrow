@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,10 +28,11 @@ const usage = `evidence uploads the pictures and the report of a run of dev/veri
 
 It uploads report.md and the pictures the report shows, and nothing else: no export, no dump, no database
 and no connections.toml, whose links in the comment become plain names.
-Anyone can read what it uploads, so a run to upload shows the data of dev/db alone.
+Anyone can read what it uploads, and the report has the text of every step, what a step typed included.
+So a run to upload shows the data of dev/db alone, and types no password but those of dev/pixelrow/config.toml.
 
-The bucket and its keys are read from ~/.config/pixelrow-dev/.env, or from $XDG_CONFIG_HOME/pixelrow-dev/.env,
-a file that only its owner may read (chmod 600), with a line for each:
+The bucket and its keys are read from ~/.config/pixelrow-dev/.env, a file outside the repository
+that only its owner may read (chmod 600), with a line for each:
 
   R2_ACCOUNT_ID=          the account of Cloudflare the bucket is in
   R2_ACCESS_KEY_ID=       a token of R2 that may write objects of this bucket alone
@@ -63,11 +63,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("%v. Name a folder that dev/verify wrote, as build/evidence/<name>", err)
 	}
-	b, err := settings()
+	abs, err := filepath.Abs(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	abs, err := filepath.Abs(dir)
+	if !plain.MatchString(filepath.Base(abs)) {
+		log.Fatalf("the folder %q cannot be part of an address: name it with letters, digits, dots, dashes and underscores alone", filepath.Base(abs))
+	}
+	b, err := settings()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -75,6 +78,9 @@ func main() {
 
 	urls := map[string]string{}
 	for _, name := range shown(string(report)) {
+		if !plain.MatchString(name) {
+			log.Fatalf("the picture %q cannot be part of an address: name it in its shot step with letters, digits, dots, dashes and underscores alone", name)
+		}
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -92,6 +98,10 @@ func main() {
 		urls[name] = b.public + "/" + key
 	}
 	comment := rewrite(string(report), urls)
+	// A failure or a panic of the run names files by their whole path, which says who ran it.
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		comment = strings.ReplaceAll(comment, home, "~")
+	}
 	if err := b.put(prefix+"/report.md", "text/markdown; charset=utf-8", []byte(comment)); err != nil {
 		log.Fatal(err)
 	}
@@ -99,8 +109,11 @@ func main() {
 	fmt.Fprintf(os.Stderr, "uploaded %d pictures and the report to %s/%s/\n", len(urls), b.public, prefix)
 }
 
-// link matches a link or a picture of Markdown whose target is a file beside the report.
-var link = regexp.MustCompile(`(!?)\[([^\]]*)\]\(([A-Za-z0-9._-]+)\)`)
+// link matches a link or a picture of Markdown whose target is a file beside the report: no folder and no scheme.
+var link = regexp.MustCompile(`(!?)\[([^\]]*)\]\(([^()/:]+)\)`)
+
+// plain matches a name that an address takes as it is, so that what is signed is what is sent.
+var plain = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // shown lists the pictures a report shows, each once, in the order they come.
 func shown(report string) []string {
@@ -141,7 +154,8 @@ func settings() (bucket, error) {
 	if err != nil {
 		return bucket{}, err
 	}
-	file := filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "pixelrow-dev", ".env")
+	// XDG_CONFIG_HOME is not read, as a dev run of the app sets it to a folder of the repository, where the keys must not be.
+	file := filepath.Join(home, ".config", "pixelrow-dev", ".env")
 	values := map[string]string{}
 	info, err := os.Stat(file)
 	switch {
