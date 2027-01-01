@@ -6,6 +6,7 @@ A query tab has an editor, and shows the result of the statement the caret is in
 
 - Running: **Cmd+Enter** runs the statement under the caret.
 - The line under the result: `1 row · 32 ms`.
+- The results of **Run All**: a tab for each, **Result 1**, **Result 2**, whose line has the time of its own statement, or on PostgreSQL and CockroachDB that of the whole run. In a run of several statements, the one that failed has its time beside its error, and a statement run alone has its error alone. **History** has the time of the whole run.
 - An error: the result shows what the database said, and the editor underlines the word where the database placed it.
 - **History**: the button of the toolbar, or **Cmd+Shift+Y**, which opens and closes it.
 - The tabs: **Cmd+W** closes the tab in front unless it is pinned, and **Cmd+Shift+]** and **Cmd+Shift+[**, or **Ctrl+Tab** and **Ctrl+Shift+Tab**, go to the next and the previous tab of the pane.
@@ -37,6 +38,8 @@ see 1 row ·
 - The underline of an error is painted, so no text of the window says it is there: a `shot` is the proof, and one after an edit or a run that succeeds shows it gone.
 - PostgreSQL places most errors, CockroachDB (`ledger`) syntax errors alone, and MySQL, MariaDB, TiDB and SQLite none. `SELECT 1/0` has no place anywhere.
 - **Run** sends the statement the caret is in. After `type` the caret is at the end, in the last statement: `key up` moves it to a line above. `key cmd+shift+enter` runs every statement.
+- The times of a run differ from one run to the next, so `see` cannot name one whole. On `blog`, give each statement a sleep of its own length, as `SELECT SLEEP(1); SELECT SLEEP(2)`, and `see 1 row · 1.` and `see 1 row · 2.` in the tab of each: a time of a second or more shows as `1.04 s`. Write the times down with `texts`, to add them up against the one of **History**.
+- PostgreSQL answers a text of several statements once it has run the last, so on `shop` every result of `SELECT pg_sleep(1); SELECT pg_sleep(2)` shows about `3.0`.
 
 - A count of a thousand or more has a separator: `see 2,500 rows ·`.
 - A result keeps 1,000 rows, and says `Showing first 1,000 of 5,000 rows` past that. `SELECT * FROM orders` on `shop` returns 5,000.

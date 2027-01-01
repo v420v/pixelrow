@@ -36,6 +36,8 @@ func TestHistory(t *testing.T) {
 		tests := []struct {
 			name   string
 			result *result
+			// took is the time of the whole run.
+			took time.Duration
 			// outcome is what the history says came of the query.
 			outcome string
 			failed  bool
@@ -43,12 +45,20 @@ func TestHistory(t *testing.T) {
 			{
 				name:    "says how many rows were read and how long it took",
 				result:  &result{columns: []ui.TableColumn{{Title: "id"}}, rows: make([][]driver.Value, 3), total: 3, elapsed: 5 * time.Millisecond},
+				took:    5 * time.Millisecond,
 				outcome: "3 rows · 5 ms",
 			},
 			{
 				name:    "says what a command did and how long it took",
 				result:  &result{command: "UPDATE 2", elapsed: 5 * time.Millisecond},
+				took:    5 * time.Millisecond,
 				outcome: "UPDATE 2 · 5 ms",
+			},
+			{
+				name:    "says how long the whole run took, where it ended at one statement of several",
+				result:  &result{command: "UPDATE 2", elapsed: 5 * time.Millisecond},
+				took:    40 * time.Millisecond,
+				outcome: "UPDATE 2 · 40 ms",
 			},
 			{
 				name:    "keeps the first line of an error",
@@ -66,7 +76,7 @@ func TestHistory(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				p := &QueryPane{history: &history{}}
-				p.record("  SELECT 1;\n", at, tt.result)
+				p.record("  SELECT 1;\n", at, tt.result, tt.took)
 				got := p.history.entries[0]
 				if got.sql != "SELECT 1;" || got.at != at || got.outcome != tt.outcome || got.failed != tt.failed {
 					t.Errorf("got %+v, want outcome %q, failed %v", got, tt.outcome, tt.failed)
@@ -75,7 +85,7 @@ func TestHistory(t *testing.T) {
 		}
 		t.Run("keeps nothing in a pane without a history", func(t *testing.T) {
 			// It does not mind: there is nothing to compare, only nothing to break.
-			(&QueryPane{}).record("SELECT 1", at, &result{})
+			(&QueryPane{}).record("SELECT 1", at, &result{}, 0)
 		})
 	})
 
@@ -100,7 +110,7 @@ func TestHistory(t *testing.T) {
 		}) {
 			return
 		}
-		first.record("SELECT *\n  FROM orders", time.Now(), &result{command: "SELECT 9", elapsed: time.Millisecond})
+		first.record("SELECT *\n  FROM orders", time.Now(), &result{command: "SELECT 9", elapsed: time.Millisecond}, time.Millisecond)
 
 		a.show(1)
 		tester.Frame()

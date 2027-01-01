@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -119,8 +120,14 @@ type result struct {
 	// total counts the rows read of a result, including those that were not kept.
 	total   int
 	command string
+	// elapsed is what reading the result took.
+	// In a run of several, it starts where the result before it ended, unless the server held the results back: it is then the time of the run.
 	elapsed time.Duration
-	err     error
+	// run is the time of the whole run that gave the result.
+	run time.Duration
+	err error
+	// several is set on the result a run of several statements ended at, whose error shows with its time.
+	several bool
 
 	// query is what was asked of the pane's table to get the rows, with its keys, or nil for the result of a query written by hand.
 	query *driver.Query
@@ -539,7 +546,12 @@ func (p *QueryPane) statusView(c *ui.Context) {
 		case r == nil:
 			ui.Text(c, locales.QueryReady()).TextColor(t.TextMuted)
 		case r.err != nil:
-			ui.Text(c, errorText(r.err)).TextColor(t.Danger).Selectable()
+			text := ui.Text(c, errorText(r.err)).TextColor(t.Danger).Selectable()
+			if r.several {
+				// A long error gives way, so that the time stays in the window.
+				text.MinWidth(0)
+				ui.Text(c, formatElapsed(r.elapsed)).TextColor(t.TextMuted).Shrink(0)
+			}
 		default:
 			if r.loading {
 				ui.Spinner(c)
@@ -628,11 +640,13 @@ func (p *QueryPane) start(sql string, from int) {
 	version := p.editor.Buffer.Version()
 
 	at := time.Now()
+	several := len(p.statements(sql)) > 1
 	// Taken here, as the limits belong to the UI thread.
 	keep := p.rowLimit()
 	w := work{conn: p.Connection, began: p.notifier.clock(), id: p.note, done: queryDone, failed: locales.NotifyQueryFailed}
 	p.begin(func(ctx context.Context) []*result { return p.execute(ctx, sql, keep) }, func(r *result) {
-		p.record(sql, at, r)
+		r.several = several
+		p.record(sql, at, r, r.run)
 		p.markError(r.err, sql, from, version)
 		// A pane that is closing belongs to a tab that is gone, which a click on a notification could not show.
 		if !p.closing {
@@ -803,14 +817,20 @@ func (p *QueryPane) cancelRun() {
 }
 
 // execute returns the result of each statement of sql, and at least one.
-// The error of a run that failed is in the last, and the time of the whole run in each.
+// The error of a run that failed is in the last.
 func (p *QueryPane) execute(ctx context.Context, sql string, keep int) []*result {
-	start := time.Now()
-	rs, err := p.read(ctx, sql, keep)
-	r := rs[len(rs)-1]
-	r.err = err
+	rs, batched, err := p.read(ctx, sql, keep)
+	rs[len(rs)-1].err = err
+	var run time.Duration
 	for _, r := range rs {
-		r.elapsed = time.Since(start)
+		run += r.elapsed
+	}
+	for _, r := range rs {
+		r.run = run
+		// When a result arrived says nothing of its statement where the server held them back, so each shows the time of the run.
+		if batched {
+			r.elapsed = run
+		}
 	}
 	p.dropDeadConn(err)
 	return rs
@@ -898,18 +918,31 @@ func (p *QueryPane) readTable(ctx context.Context, q driver.Query, editable bool
 	return r, nil
 }
 
-func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, error) {
+// read times each result as it reads it, from the end of the one before it, or from the start of the run for the first.
+// Where the text goes to the server in one piece, that is when a statement's result arrived, not how long the server took over it.
+// batched is set where even that says nothing, as the server held the results back to the end of the run.
+func (p *QueryPane) read(ctx context.Context, sql string, keep int) (rs []*result, batched bool, err error) {
+	mark := time.Now()
+	lap := func() time.Duration {
+		was := mark
+		mark = time.Now()
+		return mark.Sub(was)
+	}
 	r := &result{sql: sql, row: -1}
 	if err := p.connect(ctx); err != nil {
-		return []*result{r}, err
+		r.elapsed = lap()
+		return []*result{r}, false, err
 	}
 	res, err := p.conn.Query(ctx, sql)
 	if err != nil {
-		return []*result{r}, err
+		r.elapsed = lap()
+		return []*result{r}, false, err
 	}
 	// Rows scanned out of a database at a cost each are not read on to be counted: reading stops at what a result keeps.
 	scan, _ := res.(driver.Scanning)
-	var rs []*result
+	if b, ok := res.(driver.Batched); ok {
+		batched = b.Batched()
+	}
 	for res.NextResultSet() {
 		r := &result{sql: sql, row: -1}
 		r.setColumns(res.Columns())
@@ -925,6 +958,7 @@ func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, 
 		}
 		r.command = res.Command()
 		r.plan = planOf(p.drv, r)
+		r.elapsed = lap()
 		rs = append(rs, r)
 	}
 	err = res.Close()
@@ -932,7 +966,9 @@ func (p *QueryPane) read(ctx context.Context, sql string, keep int) ([]*result, 
 	if err != nil || len(rs) == 0 {
 		rs = append(rs, r)
 	}
-	return rs, err
+	// What ending the run took goes to its last result, so that the times add up to that of the run.
+	rs[len(rs)-1].elapsed += lap()
+	return rs, batched, err
 }
 
 func finish(res driver.Results) (command string, err error) {
@@ -977,25 +1013,24 @@ func (p *QueryPane) alive() bool {
 }
 
 func (r *result) summary() string {
-	var s string
+	return r.outcome() + " · " + formatElapsed(r.elapsed)
+}
+
+func (r *result) outcome() string {
 	switch {
 	case len(r.columns) == 0:
-		s = r.command
-		if s == "" {
-			s = locales.ResultDone()
-		}
+		return cmp.Or(r.command, locales.ResultDone())
 	case r.planned():
-		s = locales.PlanSteps(r.plan.steps)
+		return locales.PlanSteps(r.plan.steps)
 	case r.total > len(r.rows):
-		s = locales.ResultShowingFirst(len(r.rows), r.total)
+		return locales.ResultShowingFirst(len(r.rows), r.total)
 	case r.more:
-		s = locales.ResultRowsOrMore(len(r.rows))
+		return locales.ResultRowsOrMore(len(r.rows))
 	case r.stopped:
-		s = locales.ResultStopped(len(r.rows))
+		return locales.ResultStopped(len(r.rows))
 	default:
-		s = locales.ResultRows(len(r.rows))
+		return locales.ResultRows(len(r.rows))
 	}
-	return s + " · " + formatElapsed(r.elapsed)
 }
 
 func errorText(err error) string {

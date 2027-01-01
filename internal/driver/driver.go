@@ -327,6 +327,12 @@ type Scanning interface {
 	Scanning() bool
 }
 
+// Batched is what Results implement when the server may hold the results of a text of several statements back until the last has run, as PostgreSQL does.
+type Batched interface {
+	// Batched reports whether the results are held back so: when one arrives then says nothing of how long its statement took.
+	Batched() bool
+}
+
 // Activity is what a Conn implements when its server lists its sessions and stops them for another.
 type Activity interface {
 	// Sessions returns the sessions of the server that the user of this one may see, this one among them.

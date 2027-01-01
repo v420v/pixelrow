@@ -783,6 +783,9 @@ type results struct {
 	closed bool
 }
 
+// The server answers a text of several statements once it has run the last, unless the rows fill what it sends at a time.
+func (r *results) Batched() bool { return true }
+
 func (r *results) NextResultSet() bool {
 	if r.closed || r.err != nil {
 		return false
