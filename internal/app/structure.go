@@ -33,6 +33,8 @@ type structure struct {
 	ddl     *editor.State
 	// font is the font of the DDL, read as it is built, or nil for the toolkit's own.
 	font *ui.Font
+	// keymap has the keys the DDL leaves to the actions of the app, or is nil for those the actions have by themselves.
+	keymap *keymap
 }
 
 func (s *structure) view(c *ui.Context) {
@@ -149,7 +151,7 @@ func (s *structure) infoView(c *ui.Context) {
 
 	if s.ddl != nil {
 		heading(c, "DDL").Margin(t.Space(4), 0, 0, 0)
-		code(c, s.ddl, s.font).FillWidth()
+		code(c, s.ddl, s.font, s.keymap.orDefault().editor).FillWidth()
 	}
 }
 

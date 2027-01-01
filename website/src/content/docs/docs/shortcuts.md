@@ -5,6 +5,9 @@ description: Every keyboard shortcut in PixelRow.
 
 On Windows and Linux, press <kbd>Ctrl</kbd> where this page shows <kbd>⌘</kbd>.
 
+The keys on this page are the defaults.
+To change the key of an action, set it in the [`[keys]`](../config-file/#keys) table of the config file. That section lists the actions you can change.
+
 ## Anywhere
 
 | Keys | What it does |
@@ -50,6 +53,19 @@ On Windows and Linux, <kbd>Option</kbd> is <kbd>Alt</kbd>.
 | <kbd>Enter</kbd>, while editing | Confirms the new value. In the value panel, it starts a new line |
 | <kbd>Esc</kbd>, while editing | Cancels the edit. With a calendar open, it closes the calendar first |
 | <kbd>⌘</kbd><kbd>S</kbd> | Commits the changes to the table |
+
+## Keys the editor gives up
+
+A key of an action does the action while the keyboard is in an editor, and the editor's own command on that key doesn't run.
+With the default keys, the editor gives up these commands:
+
+| Keys | The editor's command |
+| --- | --- |
+| <kbd>⌘</kbd><kbd>Enter</kbd> | Opens a line below |
+| <kbd>⌘</kbd><kbd>Shift</kbd><kbd>Enter</kbd> | Opens a line above |
+| <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>[</kbd> and <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>]</kbd>, on Windows and Linux | Fold and unfold the lines at the caret |
+
+When you give an action another key in [`[keys]`](../config-file/#keys), the editor gives up its command on that key, and has back the command on the key the action had.
 
 ## In any result
 

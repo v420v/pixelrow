@@ -323,22 +323,15 @@ func (a *App) View(c *ui.Context) {
 // Those of a query and of a table are the pane's own, as only the pane with the focus takes them.
 // A text field other than an editor takes the arrows with any modifier, and the keys it edits with, before the window sees them: the keys of the spaces and of the history wait for the keyboard to leave it.
 func (a *App) shortcuts(c *ui.Context) {
-	c.OnWindowShortcut(ui.Cmd, ui.KeyT, func() {
-		if a.connections.selected != "" {
-			a.newQuery(a.connections.selected)
+	keys := a.connections.keys.orDefault()
+	for _, act := range actions {
+		if act.window == nil {
+			continue
 		}
-	})
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyT, a.reopen)
-	c.OnWindowShortcut(ui.Cmd, ui.KeyW, a.closeShown)
-	next, previous := func() { a.stepTab(1) }, func() { a.stepTab(-1) }
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyBracketRight, next)
-	c.OnWindowShortcut(ui.Ctrl, ui.KeyTab, next)
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyBracketLeft, previous)
-	c.OnWindowShortcut(ui.Ctrl|ui.Shift, ui.KeyTab, previous)
-	c.OnWindowShortcut(ui.Cmd|ui.Alt, ui.KeyRight, func() { a.connections.step(1) })
-	c.OnWindowShortcut(ui.Cmd|ui.Alt, ui.KeyLeft, func() { a.connections.step(-1) })
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyF, a.connections.focusSearch)
-	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyR, a.connections.reloadAsked)
+		for _, k := range keys.of[act.name] {
+			c.OnWindowShortcut(k.mods, k.key, func() { act.window(a) })
+		}
+	}
 }
 
 // sidebarGlide is how long the sidebar takes to slide in and out, as areaGlide is for the areas.
@@ -588,7 +581,11 @@ type tabAction struct {
 }
 
 func (a *App) reopenItem(m *ui.Menu, act *tabAction) {
-	if m.Item(locales.TabsReopen()).Shortcut(ui.Cmd|ui.Shift, ui.KeyT).Disabled(!a.reopens()).Chosen() {
+	item := m.Item(locales.TabsReopen())
+	if k, ok := a.connections.keys.first("reopen_tab"); ok {
+		item.Shortcut(k.mods, k.key)
+	}
+	if item.Disabled(!a.reopens()).Chosen() {
 		act.reopen = true
 	}
 }
@@ -950,6 +947,7 @@ func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab
 		schema: schema,
 		table:  table,
 		font:   &a.connections.font,
+		keymap: &a.connections.keys,
 	}
 	tb.relations = &relations{
 		dial:   tb.structure.dial,
@@ -1107,6 +1105,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
 	pane.Connection = conn
 	pane.font = &a.connections.font
+	pane.keys = &a.connections.keys
 	pane.limits = &a.connections.limits
 	pane.saveFile, pane.jobs = a.saveFile, a.jobs
 	pane.notifier, pane.note = a.notifier, a.noteID(a.ids)
