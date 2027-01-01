@@ -1186,7 +1186,6 @@ func (s *connections) endpoint(ctx context.Context, conf config.Connection) (hos
 	return "127.0.0.1", t.port, nil
 }
 
-// tunnelTo opens the tunnel that the sessions of conf share, and returns it with the port of its local end.
 func (s *connections) tunnelTo(ctx context.Context, conf config.Connection) (passage, int, error) {
 	if s.tunnel != nil {
 		return s.tunnel(ctx, conf)

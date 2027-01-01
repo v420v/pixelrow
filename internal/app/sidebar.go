@@ -85,7 +85,6 @@ type treeActions struct {
 	readOnly bool
 }
 
-// otherDatabase is a database of the server that is not the connection's own.
 type otherDatabase struct {
 	name string
 	open bool
