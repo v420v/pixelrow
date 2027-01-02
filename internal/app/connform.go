@@ -32,6 +32,8 @@ type connEditor struct {
 	jobs *jobs
 	// chooseFile asks for a file to open, and returns "" when the user cancels.
 	chooseFile func() (string, error)
+	// saved is the queries saved by name, which follow a connection renamed and go with one deleted.
+	saved *savedQueries
 
 	// editing is set while the form shows, and form holds what it edits.
 	editing bool
@@ -311,6 +313,9 @@ func (e *connEditor) save() {
 			if e.form == f {
 				e.editing = false
 			}
+			if old != "" && old != conf.Name {
+				e.moved(conf.Name, e.saved.carry(old, conf.Name))
+			}
 			// A secret that was typed or removed leaves the conf as it was, which apply would keep connected.
 			for _, n := range s.nodes {
 				if changed && old != "" && n.conf.Name == old {
@@ -344,8 +349,16 @@ func (e *connEditor) confirmDelete() {
 				return
 			}
 			e.deleting = false
+			e.moved(name, e.saved.drop(name))
 		})
 	}()
+}
+
+// moved tells, at the foot of the sidebar, why the saved queries of the connection name did not follow what was done to it, if err says so.
+func (e *connEditor) moved(name string, err error) {
+	if err != nil {
+		e.jobs.last = &jobOutcome{text: locales.SavedNotWritten(name, err.Error()), detail: err.Error(), failed: true}
+	}
 }
 
 // written reads the files again after a save or a deletion that ended with err, off the UI thread.
@@ -599,6 +612,9 @@ func (e *connEditor) deleteDialog(c *ui.Context) {
 		// Without a keychain the password is in connections.toml, and goes with the connection.
 		if e.connections.secrets != nil {
 			ui.Text(c, locales.ConnDeleteBody()).TextColor(t.TextMuted)
+		}
+		if n := len(e.saved.byConn[e.doomed]); n > 0 {
+			ui.Text(c, locales.ConnDeleteQueries(n)).TextColor(t.TextMuted)
 		}
 		if e.deleteErr != "" {
 			ui.Text(c, e.deleteErr).TextColor(t.Danger).Selectable()

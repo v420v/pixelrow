@@ -38,6 +38,8 @@ type App struct {
 
 	// histories holds the queries run by hand since the app started, by connection.
 	histories map[string]*history
+	// saved holds the queries saved by name, which the tabs of a connection share.
+	saved *savedQueries
 	// catalogs holds the tables known for completion, by connection.
 	catalogs map[string]*catalog
 
@@ -124,6 +126,8 @@ type Options struct {
 	TabsPath string
 	// FoldsPath is the file the folded groups of the sidebar are kept in from one run to the next, and "" keeps none.
 	FoldsPath string
+	// QueriesPath is the file the queries saved by name are kept in, and "" keeps them until the app quits alone.
+	QueriesPath string
 	// Secrets keeps the secrets of the connections made in the app, and nil keeps them in the file of DataPath.
 	Secrets Secrets
 	// Update runs a function on the UI thread and redraws, as Window.Update does.
@@ -185,7 +189,8 @@ func New(o Options) *App {
 	}
 	a.started = a.notifier.now()
 	a.jobs = &jobs{update: o.Update}
-	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile}
+	a.saved = loadSaved(o.QueriesPath)
+	a.editor = &connEditor{connections: a.connections, update: o.Update, jobs: a.jobs, chooseFile: o.ChooseFile, saved: a.saved}
 	a.connections.onAdd, a.connections.onEdit, a.connections.onDelete = a.editor.add, a.editor.edit, a.editor.remove
 	a.connections.onDuplicate = a.editor.duplicate
 	a.importer = &importer{editor: a.editor, home: o.ImportHome, apps: o.ImportApps, sources: migrate.Sources()}
@@ -1116,6 +1121,7 @@ func (a *App) addTab(conn, table, title string) *tab {
 		a.histories[conn] = &history{}
 	}
 	pane.history = a.histories[conn]
+	pane.saved = a.saved
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {

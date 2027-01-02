@@ -67,9 +67,10 @@ A script holds one step on a line. A line that starts with # is a comment, and i
                        home .pgpass build/evidence/run/pgpass. The run has a home folder of its own, which starts empty
   keep <file>          copy a file of the run into the evidence: notes.db, the SQLite database as the run left it,
                        connections.toml, the connections made in the run, with their passwords,
-                       or groups.json, the groups of the sidebar the app kept folded as it last quit
+                       groups.json, the groups of the sidebar the app kept folded as it last quit,
+                       or queries.json, the queries saved by name in the run
   relaunch             quit the app and start it again on the files of the run, as the next launch does:
-                       what it keeps from one run to the next is the folded groups of the sidebar, and no tab
+                       what it keeps from one run to the next is the folded groups of the sidebar and the saved queries, and no tab
   dark | light         draw the window dark or light from that step on
   size <w> <h>         give the window that size
 
@@ -278,7 +279,9 @@ func (s *session) launch() {
 		DataPath: filepath.Join(s.dir, "connections.toml"),
 		// No file of tabs: a tab kept from one launch to the next would show in every step after a relaunch.
 		FoldsPath: filepath.Join(s.dir, "groups.json"),
-		Update:    func(fn func()) { s.updates <- fn },
+		// The queries saved in a run are there after a relaunch, and go with the run.
+		QueriesPath: filepath.Join(s.dir, "queries.json"),
+		Update:      func(fn func()) { s.updates <- fn },
 		SaveFile: func(name string) (string, error) {
 			path := s.saveAs
 			s.saveAs = ""
@@ -484,8 +487,8 @@ func (s *session) do(st step) (note string, err error) {
 			err = os.WriteFile(filepath.Join(s.dir, "home", name), text, 0o600)
 		}
 	case "keep":
-		if !slices.Contains([]string{"notes.db", "connections.toml", "groups.json"}, st.arg) {
-			return "", fmt.Errorf("%q is no file of the run to keep: write notes.db, connections.toml or groups.json", st.arg)
+		if !slices.Contains([]string{"notes.db", "connections.toml", "groups.json", "queries.json"}, st.arg) {
+			return "", fmt.Errorf("%q is no file of the run to keep: write notes.db, connections.toml, groups.json or queries.json", st.arg)
 		}
 		var data []byte
 		if data, err = os.ReadFile(filepath.Join(s.dir, st.arg)); err == nil {

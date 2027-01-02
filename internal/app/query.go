@@ -46,6 +46,12 @@ type QueryPane struct {
 	// history, if not nil, is where the queries run by hand are kept, shared by the tabs of the connection.
 	history     *history
 	historyOpen bool
+	// saved, if not nil, is the queries saved by name, of which the pane shows those of its connection, as every tab of it does.
+	saved     *savedQueries
+	savedOpen bool
+	// savedName is the name of the saved query the pane last took its text from, or saved to, which the next save suggests, or "".
+	savedName string
+	savedAsk  savedAsk
 	// Trailing builds what goes at the end of the toolbar, as the switch between the views of a table.
 	Trailing func(c *ui.Context)
 	// Complete offers completions for the caret at offset of text through show, which it can call later, on the UI thread.
@@ -340,8 +346,9 @@ func (p *QueryPane) View(c *ui.Context) {
 				ui.Text(c, p.Address).FontSize(smallText).TextColor(t.TextMuted).SingleLine()
 			}
 			ui.Spacer(c)
-			// The history holds the queries written by hand, which the tab of a table has none of.
+			// The history and the saved queries hold queries written by hand, which the tab of a table has none of.
 			if p.table == nil {
+				p.savedButton(c)
 				p.historyButton(c)
 			}
 			if p.Trailing != nil {

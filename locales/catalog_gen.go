@@ -890,6 +890,22 @@ func (msgs Messages) ConnDeleteBody() string {
 	return Catalog.Format(msgs.locale, "connDeleteBody", nil)
 }
 
+// ConnDeleteQueries says "{count, plural, one {Its # saved query is deleted too.} other {Its # saved queries are deleted too.}}"
+// in the language the app shows.
+//
+// In the dialog that asks to confirm deleting a connection, when the
+// connection has saved queries, with how many.
+func ConnDeleteQueries(count int) string { return In(i18n.Locale()).ConnDeleteQueries(count) }
+
+// ConnDeleteQueries says "{count, plural, one {Its # saved query is deleted too.} other {Its # saved queries are deleted too.}}"
+// in the language of msgs.
+//
+// In the dialog that asks to confirm deleting a connection, when the
+// connection has saved queries, with how many.
+func (msgs Messages) ConnDeleteQueries(count int) string {
+	return Catalog.Format(msgs.locale, "connDeleteQueries", map[string]any{"count": count})
+}
+
 // ConnDeleteConfirm says "Delete"
 // in the language the app shows.
 //
@@ -3998,6 +4014,320 @@ func HistoryEmpty() string { return In(i18n.Locale()).HistoryEmpty() }
 // In place of the history, while it has nothing.
 func (msgs Messages) HistoryEmpty() string {
 	return Catalog.Format(msgs.locale, "historyEmpty", nil)
+}
+
+// SavedTitle says "Saved"
+// in the language the app shows.
+//
+// The button of a query's toolbar that shows the queries saved by name for
+// the connection.
+func SavedTitle() string { return In(i18n.Locale()).SavedTitle() }
+
+// SavedTitle says "Saved"
+// in the language of msgs.
+//
+// The button of a query's toolbar that shows the queries saved by name for
+// the connection.
+func (msgs Messages) SavedTitle() string {
+	return Catalog.Format(msgs.locale, "savedTitle", nil)
+}
+
+// SavedTip says "Queries saved by name for this connection"
+// in the language the app shows.
+//
+// The tooltip of the Saved button.
+func SavedTip() string { return In(i18n.Locale()).SavedTip() }
+
+// SavedTip says "Queries saved by name for this connection"
+// in the language of msgs.
+//
+// The tooltip of the Saved button.
+func (msgs Messages) SavedTip() string {
+	return Catalog.Format(msgs.locale, "savedTip", nil)
+}
+
+// SavedSave says "Save Query…"
+// in the language the app shows.
+//
+// At the top of the list of saved queries, the button that asks for a name
+// to save the editor's text under.
+func SavedSave() string { return In(i18n.Locale()).SavedSave() }
+
+// SavedSave says "Save Query…"
+// in the language of msgs.
+//
+// At the top of the list of saved queries, the button that asks for a name
+// to save the editor's text under.
+func (msgs Messages) SavedSave() string {
+	return Catalog.Format(msgs.locale, "savedSave", nil)
+}
+
+// SavedEmpty says "No query is saved for this connection yet. Click Save Query… to keep the editor's text under a name."
+// in the language the app shows.
+//
+// In place of the list of saved queries, while the connection has none.
+// Save Query… is the button above it.
+func SavedEmpty() string { return In(i18n.Locale()).SavedEmpty() }
+
+// SavedEmpty says "No query is saved for this connection yet. Click Save Query… to keep the editor's text under a name."
+// in the language of msgs.
+//
+// In place of the list of saved queries, while the connection has none.
+// Save Query… is the button above it.
+func (msgs Messages) SavedEmpty() string {
+	return Catalog.Format(msgs.locale, "savedEmpty", nil)
+}
+
+// SavedBroken says "The saved queries could not be read, so nothing is saved until the file is fixed: {error}"
+// in the language the app shows.
+//
+// In place of the list of saved queries, and in the dialogs that would
+// change them, when their file has a mistake. The error is in English and
+// names the file.
+func SavedBroken(error string) string { return In(i18n.Locale()).SavedBroken(error) }
+
+// SavedBroken says "The saved queries could not be read, so nothing is saved until the file is fixed: {error}"
+// in the language of msgs.
+//
+// In place of the list of saved queries, and in the dialogs that would
+// change them, when their file has a mistake. The error is in English and
+// names the file.
+func (msgs Messages) SavedBroken(error string) string {
+	return Catalog.Format(msgs.locale, "savedBroken", map[string]any{"error": error})
+}
+
+// SavedSaveTitle says "Save Query"
+// in the language the app shows.
+//
+// The title of the dialog that asks for the name to save a query under.
+func SavedSaveTitle() string { return In(i18n.Locale()).SavedSaveTitle() }
+
+// SavedSaveTitle says "Save Query"
+// in the language of msgs.
+//
+// The title of the dialog that asks for the name to save a query under.
+func (msgs Messages) SavedSaveTitle() string {
+	return Catalog.Format(msgs.locale, "savedSaveTitle", nil)
+}
+
+// SavedName says "Name"
+// in the language the app shows.
+//
+// The label of the field where the name of a saved query is typed.
+func SavedName() string { return In(i18n.Locale()).SavedName() }
+
+// SavedName says "Name"
+// in the language of msgs.
+//
+// The label of the field where the name of a saved query is typed.
+func (msgs Messages) SavedName() string {
+	return Catalog.Format(msgs.locale, "savedName", nil)
+}
+
+// SavedNeedsName says "Type a name for the query"
+// in the language the app shows.
+//
+// Under the field of the name, when the name is empty or spaces alone.
+func SavedNeedsName() string { return In(i18n.Locale()).SavedNeedsName() }
+
+// SavedNeedsName says "Type a name for the query"
+// in the language of msgs.
+//
+// Under the field of the name, when the name is empty or spaces alone.
+func (msgs Messages) SavedNeedsName() string {
+	return Catalog.Format(msgs.locale, "savedNeedsName", nil)
+}
+
+// SavedNameTaken says "This connection already has a saved query named {name}. Type another name."
+// in the language the app shows.
+//
+// Under the field of the name, when a saved query is renamed to the name of
+// another.
+func SavedNameTaken(name string) string { return In(i18n.Locale()).SavedNameTaken(name) }
+
+// SavedNameTaken says "This connection already has a saved query named {name}. Type another name."
+// in the language of msgs.
+//
+// Under the field of the name, when a saved query is renamed to the name of
+// another.
+func (msgs Messages) SavedNameTaken(name string) string {
+	return Catalog.Format(msgs.locale, "savedNameTaken", map[string]any{"name": name})
+}
+
+// SavedConfirm says "Save"
+// in the language the app shows.
+//
+// The button that saves the query under the name typed.
+func SavedConfirm() string { return In(i18n.Locale()).SavedConfirm() }
+
+// SavedConfirm says "Save"
+// in the language of msgs.
+//
+// The button that saves the query under the name typed.
+func (msgs Messages) SavedConfirm() string {
+	return Catalog.Format(msgs.locale, "savedConfirm", nil)
+}
+
+// SavedReplaceTitle says "Replace {name}?"
+// in the language the app shows.
+//
+// The title of the dialog that asks to confirm saving under the name of a
+// saved query that is there.
+func SavedReplaceTitle(name string) string { return In(i18n.Locale()).SavedReplaceTitle(name) }
+
+// SavedReplaceTitle says "Replace {name}?"
+// in the language of msgs.
+//
+// The title of the dialog that asks to confirm saving under the name of a
+// saved query that is there.
+func (msgs Messages) SavedReplaceTitle(name string) string {
+	return Catalog.Format(msgs.locale, "savedReplaceTitle", map[string]any{"name": name})
+}
+
+// SavedReplaceBody says "This connection already has a saved query with that name. The editor's text takes the place of its text."
+// in the language the app shows.
+//
+// The text of the dialog that asks to confirm replacing a saved query.
+func SavedReplaceBody() string { return In(i18n.Locale()).SavedReplaceBody() }
+
+// SavedReplaceBody says "This connection already has a saved query with that name. The editor's text takes the place of its text."
+// in the language of msgs.
+//
+// The text of the dialog that asks to confirm replacing a saved query.
+func (msgs Messages) SavedReplaceBody() string {
+	return Catalog.Format(msgs.locale, "savedReplaceBody", nil)
+}
+
+// SavedReplace says "Replace"
+// in the language the app shows.
+//
+// The button that replaces the text of the saved query.
+func SavedReplace() string { return In(i18n.Locale()).SavedReplace() }
+
+// SavedReplace says "Replace"
+// in the language of msgs.
+//
+// The button that replaces the text of the saved query.
+func (msgs Messages) SavedReplace() string {
+	return Catalog.Format(msgs.locale, "savedReplace", nil)
+}
+
+// SavedRename says "Rename…"
+// in the language the app shows.
+//
+// The item of a saved query's context menu that asks for a new name.
+func SavedRename() string { return In(i18n.Locale()).SavedRename() }
+
+// SavedRename says "Rename…"
+// in the language of msgs.
+//
+// The item of a saved query's context menu that asks for a new name.
+func (msgs Messages) SavedRename() string {
+	return Catalog.Format(msgs.locale, "savedRename", nil)
+}
+
+// SavedRenameTitle says "Rename {name}"
+// in the language the app shows.
+//
+// The title of the dialog that asks for the new name of a saved query.
+func SavedRenameTitle(name string) string { return In(i18n.Locale()).SavedRenameTitle(name) }
+
+// SavedRenameTitle says "Rename {name}"
+// in the language of msgs.
+//
+// The title of the dialog that asks for the new name of a saved query.
+func (msgs Messages) SavedRenameTitle(name string) string {
+	return Catalog.Format(msgs.locale, "savedRenameTitle", map[string]any{"name": name})
+}
+
+// SavedRenameConfirm says "Rename"
+// in the language the app shows.
+//
+// The button that gives the saved query the name typed.
+func SavedRenameConfirm() string { return In(i18n.Locale()).SavedRenameConfirm() }
+
+// SavedRenameConfirm says "Rename"
+// in the language of msgs.
+//
+// The button that gives the saved query the name typed.
+func (msgs Messages) SavedRenameConfirm() string {
+	return Catalog.Format(msgs.locale, "savedRenameConfirm", nil)
+}
+
+// SavedDelete says "Delete…"
+// in the language the app shows.
+//
+// The item of a saved query's context menu that asks to delete it.
+func SavedDelete() string { return In(i18n.Locale()).SavedDelete() }
+
+// SavedDelete says "Delete…"
+// in the language of msgs.
+//
+// The item of a saved query's context menu that asks to delete it.
+func (msgs Messages) SavedDelete() string {
+	return Catalog.Format(msgs.locale, "savedDelete", nil)
+}
+
+// SavedDeleteTitle says "Delete {name}?"
+// in the language the app shows.
+//
+// The title of the dialog that asks to confirm deleting a saved query.
+func SavedDeleteTitle(name string) string { return In(i18n.Locale()).SavedDeleteTitle(name) }
+
+// SavedDeleteTitle says "Delete {name}?"
+// in the language of msgs.
+//
+// The title of the dialog that asks to confirm deleting a saved query.
+func (msgs Messages) SavedDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "savedDeleteTitle", map[string]any{"name": name})
+}
+
+// SavedDeleteBody says "You can't bring a deleted saved query back."
+// in the language the app shows.
+//
+// The text of the dialog that asks to confirm deleting a saved query.
+func SavedDeleteBody() string { return In(i18n.Locale()).SavedDeleteBody() }
+
+// SavedDeleteBody says "You can't bring a deleted saved query back."
+// in the language of msgs.
+//
+// The text of the dialog that asks to confirm deleting a saved query.
+func (msgs Messages) SavedDeleteBody() string {
+	return Catalog.Format(msgs.locale, "savedDeleteBody", nil)
+}
+
+// SavedDeleteConfirm says "Delete"
+// in the language the app shows.
+//
+// The button that deletes the saved query.
+func SavedDeleteConfirm() string { return In(i18n.Locale()).SavedDeleteConfirm() }
+
+// SavedDeleteConfirm says "Delete"
+// in the language of msgs.
+//
+// The button that deletes the saved query.
+func (msgs Messages) SavedDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "savedDeleteConfirm", nil)
+}
+
+// SavedNotWritten says "The saved queries of {name} could not be written: {error}"
+// in the language the app shows.
+//
+// At the foot of the sidebar, after a connection was renamed or deleted,
+// when its saved queries could not be carried to the new name or removed in
+// their file. The error is in English.
+func SavedNotWritten(name string, error string) string {
+	return In(i18n.Locale()).SavedNotWritten(name, error)
+}
+
+// SavedNotWritten says "The saved queries of {name} could not be written: {error}"
+// in the language of msgs.
+//
+// At the foot of the sidebar, after a connection was renamed or deleted,
+// when its saved queries could not be carried to the new name or removed in
+// their file. The error is in English.
+func (msgs Messages) SavedNotWritten(name string, error string) string {
+	return Catalog.Format(msgs.locale, "savedNotWritten", map[string]any{"name": name, "error": error})
 }
 
 // SidebarImport says "Import Connections"

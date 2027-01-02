@@ -9,6 +9,7 @@ A query tab has an editor, and shows the result of the statement the caret is in
 - The results of **Run All**: a tab for each, **Result 1**, **Result 2**, whose line has the time of its own statement, or on PostgreSQL and CockroachDB that of the whole run. In a run of several statements, the one that failed has its time beside its error, and a statement run alone has its error alone. **History** has the time of the whole run.
 - An error: the result shows what the database said, and the editor underlines the word where the database placed it.
 - **History**: the button of the toolbar, or **Cmd+Shift+Y**, which opens and closes it.
+- **Saved**: the button of the toolbar beside **History**, which lists the queries saved by name for the connection. **Save Query…** at its top asks for a name, and the menu of a row has **Rename…** and **Delete…**.
 - The tabs: **Cmd+W** closes the tab in front unless it is pinned, and **Cmd+Shift+]** and **Cmd+Shift+[**, or **Ctrl+Tab** and **Ctrl+Shift+Tab**, go to the next and the previous tab of the pane.
 - A notification: a query that ran for `notify_after` seconds, 10 unless the config file says another number, is told to the system as it ends while the app is not in front.
 
@@ -30,6 +31,46 @@ see 1 row ·
 
 `texts <name>` after it writes the cells of the result, to read the values from.
 
+A query saved, chosen in another tab, renamed and deleted:
+
+```
+rightclick shop
+menu New Query
+type SELECT count(*) AS n FROM orders
+key escape
+click Saved
+click Save Query…
+type Order count
+click Save
+click Saved
+see Order count
+shot saved The query is in Saved under its name, with its first line
+keep queries.json
+click Saved
+rightclick shop
+menu New Query
+click Saved
+click Order count
+shot chosen The second tab of shop has the text of the saved query, and no result
+click Saved
+rightclick Order count
+menu Rename…
+key cmd+a
+type Orders in May
+click Rename
+click Saved
+see Orders in May
+shot renamed The saved query has its new name
+rightclick Orders in May
+menu Delete…
+see Delete Orders in May?
+shot asking The app asks before it deletes
+click Delete
+click Saved
+see No query is saved for this connection yet
+shot deleted The list is empty again
+```
+
 ## Gotchas
 
 - `dev/verify` has no system to notify and is never in front: `report.md` has a line for each notification the app sent, ``the app sent the notification `shop`: `Query finished in 2 s` ``, and none where it sent none. Lower the limit with a `config` step, of a file with `notify_after = 1` above the connections, and a `click Reload`, rather than wait ten seconds. A `see` waits 20 seconds at most, so keep `pg_sleep` under that.
@@ -48,5 +89,11 @@ see 1 row ·
 - The editor has the focus in a new tab, so `type` goes to it. After a click elsewhere it does not.
 - The keys of the tabs are `key cmd+w`, `key cmd+shift+]`, `key cmd+shift+[`, `key ctrl+tab` and `key ctrl+shift+tab`. A tab that left the front is `gone` by a text only it has, as its result: the titles of the tabs in the bar all stay in the window.
 - `key cmd+shift+y` opens the history, which shows `No query has run on this connection yet` or the queries run. The same key closes it.
+- `click Saved` opens the list and the same step closes it. Saving, choosing a query, and choosing an item of a row's menu close it, so a `see` of the list needs a `click Saved` before it. The list is drawn in the window, so a `shot` shows it, and a row's menu is the system's, so `items <name>` writes it.
+- The field of the name has the keyboard as its dialog opens, with the caret after the name it suggests: `type` adds to that name, without the spaces a step ends or starts with. `key cmd+a` before `type` replaces it.
+- The buttons of the dialogs are `click Save`, `click Replace`, `click Rename`, `click Delete` and `click Cancel`. A saved query named as one of them, or as another text of the window, would take the click: give it a name nothing else shows.
+- **Save Query…** is disabled in a new tab, whose editor is empty. `dev/verify` does not refuse a click on a disabled button: the click goes through and opens nothing. The proof is a `shot` after it, with the button dimmed and no dialog.
+- `relaunch` keeps the saved queries, and no tab: open a query on the connection again, then `click Saved`. `keep queries.json` copies the file, which is not there before the first save.
+- A `queries.json` that is not valid JSON cannot be put in the folder of a run: no step writes that file. The tests of `internal/app` state that rule.
 - `type` with `\n` writes several lines. The completions may open while typing: `key escape` closes them.
 - A statement that writes on a read-only connection is refused, which is the result to prove there.
