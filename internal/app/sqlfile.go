@@ -176,31 +176,29 @@ func (r *fileRunner) start() {
 		failed: locales.NotifySqlFileFailed,
 	}
 	var read atomic.Int64
-	started := r.jobs.start(locales.SqlFileRunning(name),
-		func() (string, float64) {
+	r.jobs.start(task{
+		label: locales.SqlFileRunning(name),
+		progress: func() (string, float64) {
 			n := read.Load()
 			if f.size == 0 {
 				return formatBytes(n), -1
 			}
 			return locales.SqlFileProgress(formatBytes(n), formatBytes(f.size)), float64(n) / float64(f.size)
 		},
-		canceled,
-		func(ctx context.Context) (string, string, error) {
+		canceled: canceled,
+		run: func(ctx context.Context) (string, string, error) {
 			if err := r.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
 			err := r.run(f.client, ctx, f.program, f.path, o, &read)
 			return locales.SqlFileDone(name, f.conf.Name), f.path, err
 		},
-		func(err error) {
+		done: func(err error) {
 			// Whatever the outcome, the file may have created or dropped tables.
 			r.connections.refresh(f.conf.Name)
 			r.notifier.ended(w, err)
-		})
-	if !started {
-		f.err = locales.JobBusy()
-		return
-	}
+		},
+	})
 	if r.programs == nil {
 		r.programs = map[string]string{}
 	}

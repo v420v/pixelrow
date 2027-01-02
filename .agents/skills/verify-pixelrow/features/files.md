@@ -6,6 +6,8 @@
 
 - **Export as CSV…**, **Export as JSON…**.
 - The message once it is done: `Exported 500 rows to customers.csv`.
+- **Export** stays enabled while a dump, a SQL file or another export runs, and each has a row of its own at the foot of the sidebar.
+- An export to a file that a running dump or export still writes does not start, and shows as a row in red: `A running dump or export is already writing <file>.`
 
 ## How to get to it (user POV)
 
@@ -24,7 +26,30 @@ see Exported 500 rows to customers.csv
 
 The file is in the evidence folder. Read it: the first line is the names of the columns.
 
+To see two exports at once, start the second while the first still reads. `showcase.many_rows` of shop has 250,000 rows, so its export lasts long enough to start another in the tab of a second table:
+
+```
+click many_rows
+see 100+ rows ·
+saveas many_rows.csv
+click Export
+menu Export as CSV…
+see Exporting to many_rows.csv
+click customers
+see 100+ rows ·
+saveas customers.csv
+click Export
+menu Export as CSV…
+see Exported 500 rows to customers.csv
+see Exporting to many_rows.csv
+shot two-rows
+```
+
+With a dump as the second task, the steps are in [dumps.md](dumps.md).
+
 ## Gotchas
+
+- The rows are at the foot of the sidebar, whichever tab is in front. `click Cancel` and `click Dismiss` go to the first row that has one.
 
 - Without `saveas` before it, the dialog is canceled and nothing is written.
 - An export reads every row of the table, not only the page in view, so the count is the table's.

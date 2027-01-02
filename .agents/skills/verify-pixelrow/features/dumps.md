@@ -10,6 +10,8 @@
 - On PostgreSQL alone, **Format**: **SQL**, the default, and **Custom (for pg_restore)**, which takes **Drop each object before creating it**, **Owners and privileges** and **Compress with gzip** out of the dialog.
 - **Run SQL File…** in the menu of a connection restores such an archive with `pg_restore`, whatever the file is named. Its dialog then names `pg_restore` in place of `psql`, and has **Drop each object before creating it** and **Owners and privileges** under the two options of a SQL file.
 - The message once it is done: `Dumped blog.tags to tags.sql`, with the size of the file.
+- Several dumps, SQL files and exports run at once, each in a row of its own at the foot of the sidebar, with its own **Cancel** and, once it ended, its own **Dismiss**.
+- A dump to a file that a running dump or export still writes does not start: the dialog stays and says `A running dump or export is already writing <file>.`
 
 ## How to get to it (user POV)
 
@@ -73,8 +75,32 @@ see is an archive of pg_dump and not a SQL file
 `refused click Run` does not pass there: the click on the dimmed button goes through and starts nothing, so prove it by the dialog that stays and a `shot`.
 On a read-only connection **Run SQL File…** is in the menu and disabled: `refused menu Run SQL File…`.
 
+To see two rows at once, start a dump while something slow still runs. An export of `showcase.many_rows` of shop writes 250,000 rows, which gives the time for it (see [files.md](files.md) for the export):
+
+```
+click many_rows
+see 100+ rows ·
+saveas many_rows.csv
+click Export
+menu Export as CSV…
+see Exporting to many_rows.csv
+rightclick categories
+menu Dump Table…
+saveas categories.sql
+click Dump…
+see Dumped public.categories to categories.sql
+see Exporting to many_rows.csv
+shot two-rows The dump ended in its own row while the export still runs in its row
+see rows to many_rows.csv
+shot two-outcomes Each of the two has its own outcome and its own Dismiss
+```
+
+Two dumps of small tables both end before a `shot` shows them running, so that pair shows the two outcomes alone.
+For the refusal, `saveas many_rows.csv` again before `click Dump…` while the export runs, then `see A running dump or export is already writing many_rows.csv`.
+
 ## Gotchas
 
+- `click Cancel` and `click Dismiss` go to the first row that has one. For another row, `where <text of the row>` and then `clickat` on the button at its right end.
 - Without `saveas` before `click Dump…`, the dialog is canceled and nothing is written.
 - The dump runs the program of this machine: `mysqldump` for MySQL and MariaDB, `sqlite3` for SQLite, `pg_dump` for PostgreSQL, and `pg_restore` for an archive. Where one is missing the step fails, and that kind of database is not driven: say so.
 - Two dumps by `mysqldump` differ in their last line, `-- Dump completed on …`. Two by `sqlite3` are the same byte for byte.

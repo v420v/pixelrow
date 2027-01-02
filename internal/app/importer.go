@@ -209,7 +209,7 @@ func (i *importer) save() {
 			if bare > 0 {
 				text += " " + locales.ImportPasswordsMissing(bare)
 			}
-			e.jobs.last = &jobOutcome{text: text, detail: text}
+			e.jobs.tell(text, text, false)
 		})
 	}()
 }

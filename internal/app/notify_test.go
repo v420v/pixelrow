@@ -144,13 +144,13 @@ func (n *notifying) query(conn string, o outcome) {
 func (n *notifying) job(start func(), o outcome) {
 	n.t.Helper()
 	start()
-	if n.a.jobs.running == nil {
+	if !n.a.jobs.busy() {
 		n.t.Fatal("nothing was started")
 	}
 	if o.canceled {
-		n.a.jobs.running.cancel()
+		n.a.jobs.rows[0].cancel()
 	}
-	n.settle(func() bool { return n.a.jobs.running != nil })
+	n.settle(n.a.jobs.busy)
 }
 
 // dump dumps the table users of the connection a.

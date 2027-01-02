@@ -16,7 +16,7 @@ import (
 	"github.com/v420v/pixelrow/locales"
 )
 
-// dumper asks what to dump, runs one dump at a time with the database's own tool, and shows how it goes at the foot of the sidebar.
+// dumper asks what to dump, runs each dump with the database's own tool, and shows how it goes at the foot of the sidebar.
 type dumper struct {
 	connections *connections
 	update      func(fn func())
@@ -247,10 +247,6 @@ func (f *dumpForm) options() (tools.DumpOptions, bool) {
 
 func (d *dumper) start() {
 	f := d.form
-	if d.jobs.running != nil {
-		f.err = locales.JobBusy()
-		return
-	}
 	f.program = strings.TrimSpace(f.program)
 	if _, err := tools.Find(f.tool.Name, f.program); err != nil || f.program == "" {
 		f.err = locales.ToolEnterPathOf(f.tool.Name)
@@ -273,12 +269,6 @@ func (d *dumper) start() {
 		return
 	}
 	path = f.saved(path)
-	if d.programs == nil {
-		d.programs = map[string]string{}
-	}
-	d.programs[f.tool.Name] = f.program
-
-	d.asking = false
 	label := f.target()
 	w := work{
 		conn:   f.conf.Name,
@@ -287,16 +277,29 @@ func (d *dumper) start() {
 		failed: locales.NotifyDumpFailed,
 	}
 	var written atomic.Int64
-	d.jobs.start(locales.DumpRunning(label),
-		func() (string, float64) { return formatBytes(written.Load()), -1 },
-		locales.DumpCanceled(label),
-		func(ctx context.Context) (string, string, error) {
+	started := d.jobs.start(task{
+		label:    locales.DumpRunning(label),
+		progress: func() (string, float64) { return formatBytes(written.Load()), -1 },
+		path:     path,
+		canceled: locales.DumpCanceled(label),
+		run: func(ctx context.Context) (string, string, error) {
 			if err := d.connections.reach(ctx, f.conf, &o.Target); err != nil {
 				return "", "", err
 			}
 			n, err := d.run(f.tool, ctx, f.program, path, o, &written)
 			return locales.DumpDone(label, filepath.Base(path), formatBytes(n)), path, err
-		}, func(err error) { d.notifier.ended(w, err) })
+		},
+		done: func(err error) { d.notifier.ended(w, err) },
+	})
+	if !started {
+		f.err = locales.JobWritesFile(filepath.Base(path))
+		return
+	}
+	if d.programs == nil {
+		d.programs = map[string]string{}
+	}
+	d.programs[f.tool.Name] = f.program
+	d.asking = false
 }
 
 // fileName is the name the dump is suggested to be saved under.

@@ -52,7 +52,7 @@ func kindsApp(t *testing.T) (a *App, settle func()) {
 	})
 	return a, func() {
 		t.Helper()
-		for a.jobs.running != nil {
+		for a.jobs.busy() {
 			select {
 			case fn := <-updates:
 				fn()

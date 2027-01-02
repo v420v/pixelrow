@@ -62,7 +62,10 @@ type connections struct {
 	onDelete    func(conn string)
 	// onImport opens the dialog that takes over the connections of another database client, and nil offers none.
 	onImport func()
-	footer   func(c *ui.Context)
+	// footer builds what shows under the tree in no more than height, or in what it needs while height is 0.
+	footer func(c *ui.Context, height float32)
+	// box is the whole sidebar, whose height as it was last laid out bounds the footer.
+	box ui.Handle
 	// scrolls holds where the tree of each space is scrolled to, by its name.
 	// It is kept here and not by the tree, which is built anew as the sidebar hides and shows.
 	scrolls map[string]*ui.ScrollState
@@ -364,7 +367,7 @@ func (s *connections) view(c *ui.Context) {
 
 	// What the tree and the buttons mark with a fill lets the color of the shell under the panel through.
 	// A themed panel paints its theme's background unless told what to paint.
-	panel := ui.Themed(c, glass(c)).Fill().Background(ui.Transparent)
+	panel := ui.Themed(c, glass(c)).Fill().Background(ui.Transparent).Bind(&s.box)
 	panel.Children(func() {
 		// The part of the title bar over the sidebar, which the shell's colors run up into.
 		titleStrip(c)
@@ -422,7 +425,8 @@ func (s *connections) view(c *ui.Context) {
 			}
 		})
 		s.dots(c)
-		s.footer(c)
+		// A third, so that the tree stays in view however many tasks run.
+		s.footer(c, s.box.Bounds(c).H/3)
 		if s.fileErr != nil {
 			ui.Divider(c)
 			ui.Text(c, locales.SidebarConfigOpenFailed(s.fileErr.Error())).TextColor(t.Danger).FontSize(11).Padding(t.Space(2))

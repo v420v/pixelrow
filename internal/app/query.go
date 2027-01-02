@@ -71,7 +71,7 @@ type QueryPane struct {
 	update func(fn func())
 	// saveFile asks where to save a file named name, and returns "" when the user cancels. Without it the pane offers no export.
 	saveFile func(name string) (string, error)
-	// jobs runs an export, as the one long task the app runs at a time.
+	// jobs runs an export, as a task of the app.
 	jobs *jobs
 	// notifier is told of the end of a query run by hand, under note, the ID of the pane's notifications.
 	notifier *notifier
