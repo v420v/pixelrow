@@ -63,6 +63,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		queries, err := config.QueriesPath()
+		if err != nil {
+			log.Fatal(err)
+		}
 		service, err := config.SecretsService(data)
 		if err != nil {
 			log.Fatal(err)
@@ -99,19 +103,20 @@ func main() {
 			}
 		}
 		a := app.New(app.Options{
-			Drivers:    drivers,
-			ConfigPath: path,
-			DataPath:   data,
-			TabsPath:   tabs,
-			FoldsPath:  folds,
-			Secrets:    secrets,
-			ImportHome: home,
-			ImportApps: []string{"/Applications", filepath.Join(home, "Applications")},
-			Update:     update,
-			OpenFile:   mygo.Shell.OpenPath,
-			Askpass:    executable,
-			Notify:     notify,
-			InFront:    mygo.App.IsActive,
+			Drivers:     drivers,
+			ConfigPath:  path,
+			DataPath:    data,
+			TabsPath:    tabs,
+			FoldsPath:   folds,
+			QueriesPath: queries,
+			Secrets:     secrets,
+			ImportHome:  home,
+			ImportApps:  []string{"/Applications", filepath.Join(home, "Applications")},
+			Update:      update,
+			OpenFile:    mygo.Shell.OpenPath,
+			Askpass:     executable,
+			Notify:      notify,
+			InFront:     mygo.App.IsActive,
 			// The config file is where the language is chosen, so what the toolkit keeps from the last run is replaced at every start.
 			SetLanguage: mygo.App.SetLocale,
 			SetTheme:    func(theme string) { mygo.Theme.SetSource(mygo.ThemeSource(theme)) },

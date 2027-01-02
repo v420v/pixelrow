@@ -165,6 +165,43 @@ Choosing one puts it in the editor without running it.
 The history is shared by the tabs of a connection, and holds the last 200 queries.
 It is kept in memory until the app quits and is never written to disk, since a query can contain sensitive values.
 
+## Save a query
+
+**Saved** lists the queries you saved by name for the connection, ordered by name, each with the first line of its text.
+Every query tab of the connection shows the same list. A table's tab has no **Saved**.
+
+To save the query in the editor:
+
+1. Click **Saved** in the query's toolbar.
+2. Click **Save Query…**.
+3. Type a name and click **Save**.
+
+PixelRow saves the editor's whole text, not the selection. **Save Query…** is disabled while the editor is empty.
+The dialog suggests the name of the saved query the tab last used, so you can save a changed text under the same name.
+Names are unique within a connection. If the name is taken, PixelRow asks first, and **Replace** replaces the saved text.
+
+To use a saved query, click it in the list. PixelRow puts its text in the editor without running it.
+PixelRow never runs a saved query on its own.
+
+To rename or delete a saved query, right-click it and choose **Rename…** or **Delete…**.
+**Delete…** asks you to confirm, because you can't bring a deleted saved query back.
+
+Saved queries differ from [**History**](#history) in two ways:
+
+- **History** fills as you run queries and is gone when you quit. PixelRow saves a query only when you ask, and keeps it until you delete it.
+- **History** is never written to disk. Saved queries are.
+
+PixelRow writes the saved queries to `queries.json`, in the folder of [`connections.toml`](../connections/#where-they-are-saved), with permissions `0600`.
+It writes the file each time you save, rename or delete one.
+The file holds each query's text as you wrote it, so a value typed into a saved query is written to disk along with it.
+[`restore_tabs = false`](../config-file/#restore_tabs) does not remove the file.
+
+If PixelRow can't read `queries.json`, **Saved** shows the error with the file's path, and nothing can be saved until you fix the file.
+PixelRow doesn't overwrite a file it couldn't read.
+
+A saved query belongs to its connection's name: see [what renaming and deleting a connection do](../connections/#add-edit-and-delete-a-connection).
+A tab that was open before you renamed or deleted its connection can't save a query. Open a new query on the connection to save there.
+
 ## Show tabs side by side
 
 To see two tabs at once, drag a tab down from the tab bar and drop it on the tab that is showing.

@@ -19,6 +19,13 @@ Click **+** (**New Connection**) above the sidebar. The form has these fields:
 
 Right-click a connection and choose **Edit…** or **Delete…**. When you edit, leave **Password** empty to keep the saved one, or click the trash button (**Remove**) beside it to remove it on save. Click it again to keep it after all. Deleting asks you to confirm.
 
+[Saved queries](../queries/#save-a-query) belong to a connection's name:
+
+- When you rename a connection in the form, its saved queries move to the new name.
+- When you delete a connection, PixelRow deletes its saved queries too. The dialog says how many.
+- A copy made with **Duplicate…** starts with no saved queries.
+- PixelRow keeps the saved queries of a connection you remove from `config.toml`. They show again for a connection with that name.
+
 ### Duplicate a connection
 
 To make a connection like one you already have, right-click it and choose **Duplicate…**.
@@ -68,6 +75,14 @@ Their passwords, SSH passphrases and SSH passwords go to your system's password 
 When `XDG_DATA_HOME` points elsewhere than `~/.local/share`, they go under the service `PixelRow (<path of connections.toml>)` instead, so that a second copy of the app, such as one run for development, keeps its secrets apart.
 On other systems they are written into `connections.toml`.
 On macOS, Windows and Linux, a password written by hand into `connections.toml` is not used, and the next save drops it.
+
+PixelRow keeps three more files in the same folder, each with permissions `0600`:
+
+| File | Holds |
+| --- | --- |
+| `tabs.json` | The [open tabs](../queries/#tabs-on-the-next-launch) and the text of their queries |
+| `groups.json` | The [folded groups](#group-connections) of the sidebar |
+| `queries.json` | The [saved queries](../queries/#save-a-query) of every connection, by the connection's name |
 
 ### The keyring on Linux
 

@@ -52,6 +52,7 @@ theme = "dark"
 
 Whether the app opens the [tabs of the last launch](../queries/#tabs-on-the-next-launch) again. Defaults to `true`.
 With `false`, the app saves no tabs, and removes `tabs.json` when it next quits or launches, whichever comes first.
+It keeps your [saved queries](../queries/#save-a-query) and their file, `queries.json`.
 Like `language`, it must go above the first table.
 
 ```toml

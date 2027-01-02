@@ -62,7 +62,7 @@ A run removes what an earlier run wrote to its folder, and leaves what else is k
 | `saveagain <name>` | Makes the next save dialog answer with a file an earlier `saveas` named, for what the app must refuse or must write over it |
 | `config <path>` | Replaces the config file of the run with that file, for **Reload** to read |
 | `home <name> <path>` | Copies that file into the home folder of the run under that name, with permissions `0600`: `home .pgpass build/evidence/<name>/pgpass`. The run has a home folder of its own, which starts empty, so the app never reads your `~/.pgpass` or `~/.my.cnf` |
-| `keep notes.db`, `keep connections.toml`, `keep groups.json` | Copies the run's SQLite database, the connections made in the run, or the groups the app kept folded as it last quit, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
+| `keep notes.db`, `keep connections.toml`, `keep groups.json`, `keep queries.json` | Copies the run's SQLite database, the connections made in the run, the groups the app kept folded as it last quit, or the queries saved by name in the run, into the evidence. `connections.toml` holds the passwords typed in the run: never post it |
 | `relaunch` | Quits the app and starts it again on the files of the run, as the next launch does. The folded groups of the sidebar come back, and no tab does |
 | `choose <path>` | Makes the next dialog that opens a file answer with that file |
 
