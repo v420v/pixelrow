@@ -99,7 +99,7 @@ func (p *QueryPane) inspectorView(c *ui.Context, r *result) {
 		} else {
 			// The key gives each value an editor of its own, with its own scroll and selection.
 			c.Key(in.text)
-			code(c, in.text, p.font).Fill()
+			code(c, in.text, p.font, p.keys.orDefault().editor).Fill()
 		}
 		hairline(c)
 		ui.Row(c).FillWidth().MinHeight(rowHeight).Shrink(0).Padding(t.Space(0.5), t.Space(3)).AlignItems(ui.Center).Children(func() {
@@ -112,7 +112,7 @@ func (p *QueryPane) docView(c *ui.Context, r *result, d *docEdit) {
 	t := c.Theme()
 	// The key gives each edit an editor of its own, which takes the keyboard as it opens.
 	c.Key(d.text)
-	text := code(c, d.text, p.font).Fill().AutoFocus()
+	text := code(c, d.text, p.font, p.keys.orDefault().editor).Fill().AutoFocus()
 	if d.focus {
 		d.focus = false
 		text.Focus()

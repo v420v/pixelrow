@@ -17,6 +17,7 @@ The page of the website that describes the feature is the longer text: `website/
 | Tabs: closing and reopening | [tabs.md](tabs.md) | none yet |
 | Activity: the sessions of a server | [activity.md](activity.md) | `journeys/activity.steps` |
 | Locks: the lock waits of a server | [locks.md](locks.md) | `journeys/locks.steps` |
+| Keys: changing the keyboard shortcuts | [keys.md](keys.md) | none yet |
 
 Not mapped yet: the connection dialog, importing from other clients, SQL files, SSH tunnels, read-only connections, spaces and their colors, the keys of the config file.
 Add the file when a change touches one.

@@ -302,8 +302,6 @@ func newDocEdit(v driver.Value) *docEdit {
 	return &docEdit{
 		text: &editor.State{
 			Buffer: buf, Label: locales.ResultValue(), SoftWrap: true, LineNumbers: editor.LineNumbersOff, NoFolding: true, NoScrollPastEnd: true,
-			// Cmd+Enter applies the text instead of opening a line below.
-			Bindings: []editor.Binding{{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand}},
 		},
 		version: buf.Version(),
 	}
@@ -376,7 +374,7 @@ func (p *QueryPane) closeValue(r *result) {
 	}
 }
 
-// enter is Cmd+Enter in the tab of a table: it applies the text of the value panel while that edits a cell, and reads the rows again otherwise.
+// enter is the action run in the tab of a table: it applies the text of the value panel while that edits a cell, and reads the rows again otherwise.
 func (p *QueryPane) enter() {
 	if r := p.result; r != nil && r.edits != nil && r.edits.doc != nil {
 		p.applyDoc(r)
@@ -392,7 +390,7 @@ func (p *QueryPane) docKeys(r *result, d *docEdit) {
 			return false
 		}
 		switch {
-		case ev.Key == ui.KeyEnter && ev.Mods == ui.Cmd:
+		case p.keys.has("run", ev.Mods, ev.Key):
 			p.applyDoc(r)
 			return true
 		case ev.Key == ui.KeyEscape && ev.Mods == 0:

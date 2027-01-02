@@ -48,7 +48,7 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   items <name>         write the items of the menu that is open to <name>.txt: a picture does not show a menu
   closemenu            close the menu that is open
   type <text>          type the text, with \n for a line break and \t for a tab
-  key <keys>           press a key, as cmd+enter, shift+tab, escape, cmd+c or cmd+shift+]
+  key <keys>           press a key, written as the [keys] table of the config file writes one: cmd+enter, shift+tab, escape, cmd+shift+]
   wait <text>          wait until a text of the window is exactly that, for 20 seconds at most
   see <part>           wait until a text of the window contains that
   gone <part>          wait until no text of the window contains that
@@ -441,7 +441,7 @@ func (s *session) do(st step) (note string, err error) {
 	case "key":
 		var mods ui.Modifiers
 		var key ui.Key
-		if mods, key, err = parseKey(st.arg); err == nil {
+		if mods, key, err = app.ParseKey(st.arg); err == nil {
 			s.tt.Key(mods, key)
 		}
 	case "wait":
@@ -611,52 +611,4 @@ func (s *session) shot(file string) error {
 
 func (s *session) texts(file string) error {
 	return os.WriteFile(filepath.Join(s.out, file), []byte(strings.Join(s.tt.Texts(), "\n")+"\n"), 0o644)
-}
-
-var keys = map[string]ui.Key{
-	"enter": ui.KeyEnter, "escape": ui.KeyEscape, "backspace": ui.KeyBackspace, "tab": ui.KeyTab, "space": ui.KeySpace, "delete": ui.KeyDelete,
-	"home": ui.KeyHome, "end": ui.KeyEnd, "pageup": ui.KeyPageUp, "pagedown": ui.KeyPageDown,
-	"left": ui.KeyLeft, "right": ui.KeyRight, "up": ui.KeyUp, "down": ui.KeyDown,
-	"[": ui.KeyBracketLeft, "]": ui.KeyBracketRight,
-}
-
-// parseKey reads keys written as cmd+shift+f: modifiers, then one key, which is a name of keys, a letter or a digit.
-func parseKey(text string) (ui.Modifiers, ui.Key, error) {
-	var mods ui.Modifiers
-	parts := strings.Split(strings.ToLower(text), "+")
-	for _, part := range parts[:len(parts)-1] {
-		switch part {
-		case "cmd":
-			mods |= ui.Cmd
-		case "shift":
-			mods |= ui.Shift
-		case "alt":
-			mods |= ui.Alt
-		case "ctrl":
-			mods |= ui.Ctrl
-		default:
-			return 0, 0, fmt.Errorf("no modifier is named %q: write cmd, shift, alt or ctrl", part)
-		}
-	}
-	name := parts[len(parts)-1]
-	if key, ok := keys[name]; ok {
-		return mods, key, nil
-	}
-	if len(name) == 1 {
-		switch c := name[0]; {
-		case c >= 'a' && c <= 'z':
-			return mods, ui.KeyA + ui.Key(c-'a'), nil
-		case c >= '0' && c <= '9':
-			return mods, ui.Key0 + ui.Key(c-'0'), nil
-		}
-	}
-	return 0, 0, fmt.Errorf("no key is named %q: write a letter, a digit or one of %s", name, strconv.Quote(strings.Join(keyNames(), " ")))
-}
-
-func keyNames() []string {
-	names := make([]string, 0, len(keys))
-	for name := range keys {
-		names = append(names, name)
-	}
-	return names
 }

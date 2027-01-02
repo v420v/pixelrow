@@ -228,6 +228,24 @@ const template = `# Connections of PixelRow.
 # pg_restore = "/opt/homebrew/opt/libpq/bin/pg_restore"
 # psql = "/opt/homebrew/opt/libpq/bin/psql"
 # sqlite3 = "/opt/homebrew/opt/sqlite/bin/sqlite3"
+
+# The keys of the app. An action takes one key, or several in an array, and [] leaves it without one.
+# A key is modifiers (cmd, shift, alt, ctrl) and one key, joined with +. cmd is Ctrl on Windows and Linux.
+# These are the keys an action has when this table does not name it.
+# [keys]
+# new_query = "cmd+t"
+# reopen_tab = "cmd+shift+t"
+# close_tab = "cmd+w"
+# next_tab = ["cmd+shift+]", "ctrl+tab"]
+# previous_tab = ["cmd+shift+[", "ctrl+shift+tab"]
+# next_space = "cmd+alt+right"
+# previous_space = "cmd+alt+left"
+# search = "cmd+shift+f"
+# reload = "cmd+shift+r"
+# run = "cmd+enter"
+# run_all = "cmd+shift+enter"
+# commit = "cmd+s"
+# history = "cmd+shift+y"
 `
 
 func Path() (string, error) {
@@ -311,6 +329,9 @@ type File struct {
 	NoNotify bool
 	Editor   Editor
 	Results  Results
+	// Keys is the [keys] table as the file writes it: the keys of each action it names, and none for an action it gives an empty array.
+	// Whether they can be given is for CheckKeys to say, with the actions of the app, which this package does not know.
+	Keys map[string][]string
 }
 
 // knownTools are the programs a [tools] table can place.
@@ -357,6 +378,7 @@ func Load(path string) (File, error) {
 			MaxRows  *int `toml:"max_rows"`
 			PageRows *int `toml:"page_rows"`
 		} `toml:"results"`
+		Keys keyTable `toml:"keys"`
 	}
 	md, err := toml.Decode(string(data), &file)
 	if err != nil {
@@ -371,7 +393,7 @@ func Load(path string) (File, error) {
 		}
 	}
 
-	out := File{Tools: file.Tools, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
+	out := File{Tools: file.Tools, Keys: file.Keys, Language: strings.TrimSpace(file.Language), ForgetTabs: file.RestoreTabs != nil && !*file.RestoreTabs}
 	switch theme := strings.TrimSpace(file.Theme); theme {
 	case "light", "dark":
 		out.Theme = theme
