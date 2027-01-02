@@ -2241,29 +2241,33 @@ func (msgs Messages) JobFailed(label string, reason string) string {
 // JobDismiss says "Dismiss"
 // in the language the app shows.
 //
-// The button that takes away what the last dump, SQL file or export said.
+// The button that takes away what a dump, SQL file or export said.
 func JobDismiss() string { return In(i18n.Locale()).JobDismiss() }
 
 // JobDismiss says "Dismiss"
 // in the language of msgs.
 //
-// The button that takes away what the last dump, SQL file or export said.
+// The button that takes away what a dump, SQL file or export said.
 func (msgs Messages) JobDismiss() string {
 	return Catalog.Format(msgs.locale, "jobDismiss", nil)
 }
 
-// JobBusy says "Another dump or SQL file is still running."
+// JobWritesFile says "A running dump or export is already writing {file}. Wait for it to end, or choose another file."
 // in the language the app shows.
 //
-// In a dialog, when what it asks cannot start yet.
-func JobBusy() string { return In(i18n.Locale()).JobBusy() }
+// In the dialog of a dump, or at the foot of the sidebar for an export,
+// when it did not start because a task that still runs writes the file the
+// user chose. {file} is the name of that file.
+func JobWritesFile(file string) string { return In(i18n.Locale()).JobWritesFile(file) }
 
-// JobBusy says "Another dump or SQL file is still running."
+// JobWritesFile says "A running dump or export is already writing {file}. Wait for it to end, or choose another file."
 // in the language of msgs.
 //
-// In a dialog, when what it asks cannot start yet.
-func (msgs Messages) JobBusy() string {
-	return Catalog.Format(msgs.locale, "jobBusy", nil)
+// In the dialog of a dump, or at the foot of the sidebar for an export,
+// when it did not start because a task that still runs writes the file the
+// user chose. {file} is the name of that file.
+func (msgs Messages) JobWritesFile(file string) string {
+	return Catalog.Format(msgs.locale, "jobWritesFile", map[string]any{"file": file})
 }
 
 // FollowOpen says "Open {table} where {condition}"
@@ -2712,20 +2716,6 @@ func ExportExport() string { return In(i18n.Locale()).ExportExport() }
 // The button under a result that writes all its rows to a file.
 func (msgs Messages) ExportExport() string {
 	return Catalog.Format(msgs.locale, "exportExport", nil)
-}
-
-// ExportBusyTip says "Wait for the running dump, SQL file or export to end"
-// in the language the app shows.
-//
-// The tooltip of the export button while it cannot be used.
-func ExportBusyTip() string { return In(i18n.Locale()).ExportBusyTip() }
-
-// ExportBusyTip says "Wait for the running dump, SQL file or export to end"
-// in the language of msgs.
-//
-// The tooltip of the export button while it cannot be used.
-func (msgs Messages) ExportBusyTip() string {
-	return Catalog.Format(msgs.locale, "exportBusyTip", nil)
 }
 
 // ExportAsCSV says "Export as CSV…"

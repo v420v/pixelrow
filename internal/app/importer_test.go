@@ -198,8 +198,8 @@ func TestImportingConnections(t *testing.T) {
 			if e.tester.HasText(locales.ImportFromTitle("DBeaver")) {
 				t.Error("the dialog is still open")
 			}
-			if last := e.a.jobs.last; last == nil || last.text != tt.told {
-				t.Errorf("the sidebar tells %+v want %q", last, tt.told)
+			if !shows(e.tester, tt.told) {
+				t.Errorf("the sidebar tells %q want %q", e.tester.Texts(), tt.told)
 			}
 			if n := e.dials.opened.Load(); n != 0 {
 				t.Errorf("the import connected %d times, and must connect to nothing", n)

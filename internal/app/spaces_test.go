@@ -147,7 +147,7 @@ func TestSpaces(t *testing.T) {
 		const width, height = 260, 400
 		s := &connections{
 			drivers: map[string]driver.Driver{"postgres": testDriver{}},
-			footer:  func(*ui.Context) {},
+			footer:  func(*ui.Context, float32) {},
 			// No tabs are behind this sidebar for its broom to close.
 			onSweep:  func() {},
 			canSweep: func() bool { return false },

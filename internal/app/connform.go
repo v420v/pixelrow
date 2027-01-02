@@ -366,9 +366,8 @@ func (e *connEditor) written(err error, name string, left error, done func(err e
 		if err == nil {
 			e.connections.apply(file, mine, mineErr, rErr)
 		}
-		// A dump running at the time takes the footer, and its outcome replaces this one.
 		if left != nil {
-			e.jobs.last = &jobOutcome{text: locales.ConnSecretsLeft(name, left.Error()), detail: left.Error(), failed: true}
+			e.jobs.tell(locales.ConnSecretsLeft(name, left.Error()), left.Error(), true)
 		}
 	})
 }

@@ -479,12 +479,7 @@ func (r *result) copyItems(c *ui.Context, m *ui.Menu, rows, cols []int) {
 
 // exportButton builds the button that writes every row of the result to a file.
 func (p *QueryPane) exportButton(c *ui.Context) {
-	b := iconButton(c, iconExport, locales.ExportExport())
-	if p.jobs.running != nil {
-		b.Disabled(true).Tooltip(locales.ExportBusyTip())
-		return
-	}
-	b.Menu(func(m *ui.Menu) {
+	iconButton(c, iconExport, locales.ExportExport()).Menu(func(m *ui.Menu) {
 		every := make([]int, len(p.result.cols))
 		for i := range every {
 			every[i] = i
@@ -514,7 +509,7 @@ func (p *QueryPane) exportButton(c *ui.Context) {
 // export asks for a file and writes every row of the result shown to it, as a task of the app.
 func (p *QueryPane) export(f format) {
 	r := p.result
-	if r == nil || len(r.cols) == 0 || p.jobs.running != nil || f == formatInsert && r.into == nil {
+	if r == nil || len(r.cols) == 0 || f == formatInsert && r.into == nil {
 		return
 	}
 	name := p.Connection + "-query"
@@ -523,7 +518,7 @@ func (p *QueryPane) export(f format) {
 	}
 	path, err := p.saveFile(fileName(name) + "." + f.extension())
 	if err != nil {
-		p.jobs.last = &jobOutcome{text: locales.ExportFailed(err.Error()), failed: true}
+		p.jobs.tell(locales.ExportFailed(err.Error()), "", true)
 		return
 	}
 	if path == "" {
@@ -532,10 +527,12 @@ func (p *QueryPane) export(f format) {
 	read, kept, total := p.exportRows(r)
 	file := filepath.Base(path)
 	var written atomic.Int64
-	p.jobs.start(locales.ExportRunning(file),
-		func() (string, float64) { return locales.ResultRows(int(written.Load())), -1 },
-		locales.ExportCanceled(file),
-		func(ctx context.Context) (string, string, error) {
+	started := p.jobs.start(task{
+		label:    locales.ExportRunning(file),
+		progress: func() (string, float64) { return locales.ResultRows(int(written.Load())), -1 },
+		path:     path,
+		canceled: locales.ExportCanceled(file),
+		run: func(ctx context.Context) (string, string, error) {
 			err := writeFile(path, func(w io.Writer) error {
 				return read(ctx, r.rowWriter(w, f, true), &written)
 			})
@@ -544,7 +541,11 @@ func (p *QueryPane) export(f format) {
 				text = locales.ExportDoneFirst(kept, total, file)
 			}
 			return text, path, err
-		}, nil)
+		},
+	})
+	if !started {
+		p.jobs.tell(locales.JobWritesFile(file), path, true)
+	}
 }
 
 // exportRows returns what writes every row of r's query to a rowWriter, counting them in written as it goes.

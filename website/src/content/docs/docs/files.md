@@ -4,7 +4,15 @@ description: Write rows to CSV, JSON, TSV, Markdown or INSERT statements, dump a
 ---
 
 Rows can be exported as CSV, JSON, TSV, Markdown or `INSERT` statements, and schemas can be dumped to and loaded from SQL files or `pg_dump` archives.
-Only one dump, SQL file, or export runs at a time. While it runs, it is shown at the bottom of the sidebar with a button to cancel it.
+Dumps, SQL files, and exports run at the same time, on one connection or on several.
+The bottom of the sidebar shows a row for each one, in the order you started them: what runs, its progress, and a **Cancel** button that stops that one alone.
+
+When one ends, its row shows the outcome until you click **Dismiss**.
+If it failed, the row shows the first line of the error. Hover over the row to read the whole error.
+The rows take up to a third of the sidebar's height, and scroll when there are more.
+
+PixelRow doesn't start a dump or an export to a file that a running dump or export is still writing.
+Wait for that one to end, or choose another file.
 
 When a dump or a SQL file that ran for at least 10 seconds ends while another app is in front, PixelRow shows a system notification.
 Its title is the connection's name, and its text is `Dump finished:` with the file's name, `SQL file finished`, or that it failed, with the first line of the error.

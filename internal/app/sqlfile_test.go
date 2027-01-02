@@ -172,7 +172,7 @@ func TestRunningAFile(t *testing.T) {
 				_ = tester.Click(locales.QueryRun())
 				tester.Frame()
 				a.fileRunner.start()
-				if a.jobs.running != nil || *program != "" {
+				if a.jobs.busy() || *program != "" {
 					t.Errorf("a run started, of %q", *program)
 				}
 			})
@@ -185,7 +185,7 @@ func TestRunningAFile(t *testing.T) {
 			chosen(t, a, "shop.dump", archiveData)
 			program, _ := ranWith(a)
 			a.fileRunner.ask("locked", "")
-			if a.fileRunner.asking || a.fileRunner.form != nil || a.jobs.running != nil || *program != "" {
+			if a.fileRunner.asking || a.fileRunner.form != nil || a.jobs.busy() || *program != "" {
 				t.Errorf("the dialog shows: %v, and %q ran", a.fileRunner.asking, *program)
 			}
 			// The same archive is taken on the connection beside it, so that the case does not pass for a reason of its own.
