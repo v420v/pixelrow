@@ -650,7 +650,7 @@ func TestOtherDatabases(t *testing.T) {
 			// Any file that exists stands for the program, which the fake run never starts.
 			f.program = w.a.connections.path
 			w.a.dumper.start()
-			w.until(t, "the end of the dump", func() bool { return w.a.jobs.running == nil })
+			w.until(t, "the end of the dump", func() bool { return !w.a.jobs.busy() })
 			return got
 		}
 		t.Run("dumps a table of another database from that database", func(t *testing.T) {
@@ -676,7 +676,7 @@ func TestOtherDatabases(t *testing.T) {
 			}
 			w.a.fileRunner.form.program = w.a.connections.path
 			w.a.fileRunner.start()
-			w.until(t, "the end of the file", func() bool { return w.a.jobs.running == nil })
+			w.until(t, "the end of the file", func() bool { return !w.a.jobs.busy() })
 			if options.Database != "archive" {
 				t.Errorf("the file ran on %q, want archive", options.Database)
 			}

@@ -138,7 +138,7 @@ func (n *tasking) dump(table, file string) bool {
 	n.t.Helper()
 	d := n.a.dumper
 	n.save = file
-	d.ask("a", "public", table)
+	d.ask("a", "", "public", table)
 	// Any file that exists stands for the program, which the fake run never starts.
 	d.form.program = n.a.connections.path
 	d.start()
@@ -166,7 +166,7 @@ func (n *tasking) runFile(conn, name string) {
 // table opens the table users of the connection a in a tab, with more rows than its first page.
 func (n *tasking) table() *QueryPane {
 	n.t.Helper()
-	tb := n.a.tableTab("a", "public", "users", "", testDriver{})
+	tb := n.a.tableTab("a", "", "public", "users", "", testDriver{})
 	tb.pane.open = func(context.Context) (driver.Conn, error) {
 		return tableConn{rows: 250, queries: new([]string)}, nil
 	}
