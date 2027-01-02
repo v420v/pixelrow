@@ -94,6 +94,10 @@ shot deleted The list is empty again
 - The buttons of the dialogs are `click Save`, `click Replace`, `click Rename`, `click Delete` and `click Cancel`. A saved query named as one of them, or as another text of the window, would take the click: give it a name nothing else shows.
 - **Save Query…** is disabled in a new tab, whose editor is empty. `dev/verify` does not refuse a click on a disabled button: the click goes through and opens nothing. The proof is a `shot` after it, with the button dimmed and no dialog.
 - `relaunch` keeps the saved queries, and no tab: open a query on the connection again, then `click Saved`. `keep queries.json` copies the file, which is not there before the first save.
+- After `click Saved` closes the list, the editor does not have the keyboard: `clickat 700 300` in the editor before the next `type`.
+- **Cancel** in the dialog that asks to replace closes the dialog and the list.
+- `keep queries.json` is written once in a run, so a state before the last is proved by the first line the list shows under a name.
+- After **Edit…** renames a connection it is disconnected, and a tab opened before keeps the old name. Its **Saved** says `The connection <old name> is no longer in the config file`, with **Save Query…** dimmed. Click the connection and open a new query to see the queries that followed it.
 - A `queries.json` that is not valid JSON cannot be put in the folder of a run: no step writes that file. The tests of `internal/app` state that rule.
 - `type` with `\n` writes several lines. The completions may open while typing: `key escape` closes them.
 - A statement that writes on a read-only connection is refused, which is the result to prove there.

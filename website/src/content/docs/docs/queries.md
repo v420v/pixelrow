@@ -200,6 +200,7 @@ If PixelRow can't read `queries.json`, **Saved** shows the error with the file's
 PixelRow doesn't overwrite a file it couldn't read.
 
 A saved query belongs to its connection's name: see [what renaming and deleting a connection do](../connections/#add-edit-and-delete-a-connection).
+A tab that was open before you renamed or deleted its connection can't save a query. Open a new query on the connection to save there.
 
 ## Show tabs side by side
 

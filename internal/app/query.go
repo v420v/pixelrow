@@ -52,6 +52,9 @@ type QueryPane struct {
 	// savedName is the name of the saved query the pane last took its text from, or saved to, which the next save suggests, or "".
 	savedName string
 	savedAsk  savedAsk
+	// gone, if not nil, reports that the pane's connection is no longer in the config file.
+	// Such a pane saves no query: it would be kept under a name no connection has.
+	gone func() bool
 	// Trailing builds what goes at the end of the toolbar, as the switch between the views of a table.
 	Trailing func(c *ui.Context)
 	// Complete offers completions for the caret at offset of text through show, which it can call later, on the UI thread.

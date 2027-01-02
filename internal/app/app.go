@@ -1122,6 +1122,10 @@ func (a *App) addTab(conn, table, title string) *tab {
 	}
 	pane.history = a.histories[conn]
 	pane.saved = a.saved
+	pane.gone = func() bool {
+		_, ok := a.connections.conf(conn)
+		return !ok
+	}
 	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
 	a.mark(pane, conf)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {

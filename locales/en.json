@@ -544,6 +544,8 @@
   "@savedSave": {"description": "At the top of the list of saved queries, the button that asks for a name to save the editor's text under."},
   "savedEmpty": "No query is saved for this connection yet. Click Save Query… to keep the editor's text under a name.",
   "@savedEmpty": {"description": "In place of the list of saved queries, while the connection has none. Save Query… is the button above it."},
+  "savedGone": "The connection {name} is no longer in the config file, so this tab saves no query. Open a query on a connection in the sidebar.",
+  "@savedGone": {"description": "In place of the saved queries, in a tab whose connection was renamed or deleted. {name} is the name the connection had.", "placeholders": {"name": {"type": "String"}}},
   "savedBroken": "The saved queries could not be read, so nothing is saved until the file is fixed: {error}",
   "@savedBroken": {"description": "In place of the list of saved queries, and in the dialogs that would change them, when their file has a mistake. The error is in English and names the file.", "placeholders": {"error": {"type": "String", "example": "~/.local/share/pixelrow/queries.json is not the JSON the app writes"}}},
   "savedSaveTitle": "Save Query",

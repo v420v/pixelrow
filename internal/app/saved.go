@@ -161,13 +161,16 @@ func (p *QueryPane) savedView(c *ui.Context) {
 	ui.Column(c).Width(440).Padding(t.Space(1)).Gap(t.Space(1)).Children(func() {
 		// The whole text is what is saved, so a text of spaces alone has nothing to save.
 		empty := strings.TrimSpace(p.editor.Buffer.String()) == ""
+		gone := p.gone != nil && p.gone()
 		ui.Row(c).Padding(t.Space(1)).Children(func() {
-			button(c, locales.SavedSave()).Disabled(empty).OnClick(func() { ask(savedAsk{what: askSave, name: p.savedName}) })
+			button(c, locales.SavedSave()).Disabled(empty || gone).OnClick(func() { ask(savedAsk{what: askSave, name: p.savedName}) })
 		})
 		list := p.saved.byConn[p.Connection]
 		switch {
 		case p.saved.err != nil:
 			ui.Text(c, locales.SavedBroken(p.saved.err.Error())).FontSize(smallText).TextColor(t.Danger).Selectable().Padding(t.Space(2))
+		case gone && len(list) == 0:
+			ui.Text(c, locales.SavedGone(p.Connection)).FontSize(smallText).TextColor(t.TextMuted).Padding(t.Space(2))
 		case len(list) == 0:
 			ui.Text(c, locales.SavedEmpty()).FontSize(smallText).TextColor(t.TextMuted).Padding(t.Space(2))
 		default:

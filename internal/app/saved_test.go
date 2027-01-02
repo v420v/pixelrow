@@ -461,6 +461,59 @@ func TestSavedQueries(t *testing.T) {
 				t.Errorf("queries.json still holds %+v", got)
 			}
 		})
+		t.Run("are not saved from a tab whose connection was renamed or deleted, which the list says", func(t *testing.T) {
+			for _, tt := range []struct {
+				name string
+				// change renames or deletes the connection made, as the user does.
+				change func(e *editorTest)
+				want   map[string][]config.Query
+			}{
+				{
+					name: "a tab opened before its connection was renamed saves nothing under the old name",
+					change: func(e *editorTest) {
+						if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
+							t.Fatal(err)
+						}
+						e.fill(locales.ConnFormName(), "-renamed")
+						e.click(locales.ConnFormSave())
+					},
+					want: map[string][]config.Query{"made-renamed": kept},
+				},
+				{
+					name: "a tab opened before its connection was deleted saves nothing",
+					change: func(e *editorTest) {
+						if err := e.menu("made", locales.SidebarDeleteConnection()); err != nil {
+							t.Fatal(err)
+						}
+						e.click(locales.ConnDeleteConfirm())
+					},
+					want: map[string][]config.Query{},
+				},
+			} {
+				t.Run(tt.name, func(t *testing.T) {
+					e, saved := made(t)
+					e.a.newQuery("made")
+					p := e.a.tabs[e.a.active].pane
+					p.SetText("SELECT 1")
+					e.tester.Frame()
+					tt.change(e)
+					e.next()
+					e.click(locales.SavedTitle())
+					if want := locales.SavedGone("made"); !e.tester.HasText(want) {
+						t.Errorf("the list shows %q, want %q", e.tester.Texts(), want)
+					}
+					_ = e.tester.Click(locales.SavedSave())
+					e.tester.Frame()
+					if p.savedAsk.open {
+						t.Error("Save Query… asks for a name in a tab whose connection is gone")
+					}
+					// A file left with no query reads as no map at all.
+					if got := file(t, saved); len(got)+len(tt.want) > 0 && !reflect.DeepEqual(got, tt.want) {
+						t.Errorf("queries.json holds %+v, want %+v", got, tt.want)
+					}
+				})
+			}
+		})
 		t.Run("are not copied to a duplicate of the connection", func(t *testing.T) {
 			e, saved := made(t)
 			if err := e.menu("made", locales.SidebarDuplicateConnection()); err != nil {

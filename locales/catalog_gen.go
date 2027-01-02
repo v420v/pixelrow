@@ -4078,6 +4078,22 @@ func (msgs Messages) SavedEmpty() string {
 	return Catalog.Format(msgs.locale, "savedEmpty", nil)
 }
 
+// SavedGone says "The connection {name} is no longer in the config file, so this tab saves no query. Open a query on a connection in th…"
+// in the language the app shows.
+//
+// In place of the saved queries, in a tab whose connection was renamed or
+// deleted. {name} is the name the connection had.
+func SavedGone(name string) string { return In(i18n.Locale()).SavedGone(name) }
+
+// SavedGone says "The connection {name} is no longer in the config file, so this tab saves no query. Open a query on a connection in th…"
+// in the language of msgs.
+//
+// In place of the saved queries, in a tab whose connection was renamed or
+// deleted. {name} is the name the connection had.
+func (msgs Messages) SavedGone(name string) string {
+	return Catalog.Format(msgs.locale, "savedGone", map[string]any{"name": name})
+}
+
 // SavedBroken says "The saved queries could not be read, so nothing is saved until the file is fixed: {error}"
 // in the language the app shows.
 //
