@@ -145,6 +145,28 @@ This view shows the table's columns with their types, defaults, and keys, along 
 
 To read a view's definition, click the view in the sidebar and open **Structure**. Its DDL is the statement that defines the view.
 
+### Size
+
+On PostgreSQL, MySQL, MariaDB, and TiDB, the view starts with **Size**, which has four figures:
+
+| Figure | Meaning |
+| --- | --- |
+| **Rows** | The database's estimate of the row count, written with `~`, such as `~250,000` |
+| **Data** | The bytes the table's rows use |
+| **Indexes** | The bytes the table's indexes use |
+| **Total** | **Data** plus **Indexes** |
+
+The list of indexes has a **Size** column with the size of each index.
+
+- **Rows** is an estimate. PixelRow doesn't count the rows, and it doesn't run `ANALYZE` to update the figures.
+- A figure the database doesn't have shows `—`. PostgreSQL has no row estimate for a table that was never analyzed.
+- PixelRow reads the sizes when it reads the structure. To read them again, click **Reload Structure**.
+- If the sizes can't be read, **Size** shows the error, and the rest of the view is unchanged.
+- A view stores no rows, so it has no **Size**. A materialized view has one.
+- A [read-only](../read-only/) connection shows the sizes too.
+
+What each database reports is on the [Databases](../databases/) page.
+
 ## Relations
 
 This view is a small diagram of the tables this one references and the tables that reference it. Click a table's name to open that table's **Relations** view.

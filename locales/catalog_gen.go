@@ -2888,6 +2888,72 @@ func (msgs Messages) StructureNone() string {
 	return Catalog.Format(msgs.locale, "structureNone", nil)
 }
 
+// StructureSize says "Size"
+// in the language the app shows.
+//
+// A heading of the structure view, shown in capitals, over how much a table
+// takes on disk, and the title of the column that gives the size of an
+// index.
+func StructureSize() string { return In(i18n.Locale()).StructureSize() }
+
+// StructureSize says "Size"
+// in the language of msgs.
+//
+// A heading of the structure view, shown in capitals, over how much a table
+// takes on disk, and the title of the column that gives the size of an
+// index.
+func (msgs Messages) StructureSize() string {
+	return Catalog.Format(msgs.locale, "structureSize", nil)
+}
+
+// StructureRows says "Rows"
+// in the language the app shows.
+//
+// A figure under the heading Size of the structure view: how many rows the
+// database estimates the table has.
+func StructureRows() string { return In(i18n.Locale()).StructureRows() }
+
+// StructureRows says "Rows"
+// in the language of msgs.
+//
+// A figure under the heading Size of the structure view: how many rows the
+// database estimates the table has.
+func (msgs Messages) StructureRows() string {
+	return Catalog.Format(msgs.locale, "structureRows", nil)
+}
+
+// StructureData says "Data"
+// in the language the app shows.
+//
+// A figure under the heading Size of the structure view: the bytes the rows
+// of the table take.
+func StructureData() string { return In(i18n.Locale()).StructureData() }
+
+// StructureData says "Data"
+// in the language of msgs.
+//
+// A figure under the heading Size of the structure view: the bytes the rows
+// of the table take.
+func (msgs Messages) StructureData() string {
+	return Catalog.Format(msgs.locale, "structureData", nil)
+}
+
+// StructureTotal says "Total"
+// in the language the app shows.
+//
+// A figure under the heading Size of the structure view: the bytes of the
+// data and of the indexes together.
+func StructureTotal() string { return In(i18n.Locale()).StructureTotal() }
+
+// StructureTotal says "Total"
+// in the language of msgs.
+//
+// A figure under the heading Size of the structure view: the bytes of the
+// data and of the indexes together.
+func (msgs Messages) StructureTotal() string {
+	return Catalog.Format(msgs.locale, "structureTotal", nil)
+}
+
 // StructureColumns says "Columns"
 // in the language the app shows.
 //
@@ -2907,13 +2973,15 @@ func (msgs Messages) StructureColumns() string {
 // StructureIndexes says "Indexes"
 // in the language the app shows.
 //
-// A heading of the structure view, shown in capitals.
+// A heading of the structure view, shown in capitals, and a figure under
+// the heading Size: the bytes the indexes of the table take.
 func StructureIndexes() string { return In(i18n.Locale()).StructureIndexes() }
 
 // StructureIndexes says "Indexes"
 // in the language of msgs.
 //
-// A heading of the structure view, shown in capitals.
+// A heading of the structure view, shown in capitals, and a figure under
+// the heading Size: the bytes the indexes of the table take.
 func (msgs Messages) StructureIndexes() string {
 	return Catalog.Format(msgs.locale, "structureIndexes", nil)
 }

@@ -529,3 +529,11 @@ CREATE TRIGGER "Announce Mixed Case" AFTER UPDATE OF "select" ON showcase."Mixed
 FOR EACH ROW WHEN (OLD."select" IS DISTINCT FROM NEW."select") EXECUTE FUNCTION showcase.announce();
 
 ANALYZE;
+
+-- Made after the ANALYZE above, and kept from the autovacuum that would analyze it, so that the server has no estimate of its rows.
+CREATE TABLE showcase.never_analyzed (
+    id   integer PRIMARY KEY,
+    note text NOT NULL
+) WITH (autovacuum_enabled = false);
+INSERT INTO showcase.never_analyzed
+SELECT n, 'note ' || n FROM generate_series(1, 300) AS n;

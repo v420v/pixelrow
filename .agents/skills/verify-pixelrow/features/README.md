@@ -46,6 +46,7 @@ Tables for the awkward cases:
 | Names that need quoting | `showcase."Mixed Case Table"` of `shop`, with the columns `select`, `with space` and `日本語の列` |
 | No primary key | `showcase.no_primary_key` of `shop` |
 | Many rows | `showcase.many_rows`: 250,000 in `shop`, 200,000 in `blog`. `orders` of `shop` has 5,000, and `customers` 500 |
+| A table the server has no estimate of the rows of | `showcase.never_analyzed` of `shop`, made after the seed's `ANALYZE` |
 | A generated column | `order_items.line_total` of `shop`, `posts.word_count` of `blog`, `notes.word_count` of `notes` |
 | A key of two columns without a default | `order_items` of `shop` |
 | A column without a type, holding a blob in its first row | `settings.value` of `notes` |
