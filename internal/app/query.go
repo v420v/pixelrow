@@ -87,6 +87,8 @@ type QueryPane struct {
 	wide float32
 	// font is the font of the pane's editors, read as each is built, or nil for the toolkit's own.
 	font *ui.Font
+	// keys are the keys of the pane's actions, read as it is built, or nil for those the actions have by themselves.
+	keys *keymap
 	// limits are how many rows the pane reads, read as each run starts, so that a result already shown keeps what it has.
 	// nil, or a zero field, is maxRows and tablePage.
 	limits *config.Results
@@ -171,12 +173,6 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 			Buffer:      buf,
 			Label:       "SQL",
 			Placeholder: "SELECT …",
-
-			// Cmd+Enter and Cmd+Shift+Enter run the query instead of opening a line below or above.
-			Bindings: []editor.Binding{
-				{Mods: ui.Cmd, Key: ui.KeyEnter, Command: editor.NoCommand},
-				{Mods: ui.Cmd | ui.Shift, Key: ui.KeyEnter, Command: editor.NoCommand},
-			},
 		},
 	}
 	p.editor.OnCompletion = func(r editor.CompletionRequest) { p.offer(r.Offset) }
@@ -190,7 +186,9 @@ func NewQueryPane(drv driver.Driver, open func(ctx context.Context) (driver.Conn
 }
 
 // The zero fields of font, as a nil font, leave the toolkit's own.
-func code(c *ui.Context, st *editor.State, font *ui.Font) ui.Element {
+// bindings are given on every build, as the keys a keymap takes from the editors change when the config file is read again.
+func code(c *ui.Context, st *editor.State, font *ui.Font, bindings []editor.Binding) ui.Element {
+	st.Bindings = bindings
 	if font != nil {
 		st.Font = *font
 	}
@@ -219,8 +217,6 @@ func (p *QueryPane) SetTable(t *tableRef, cond string) {
 	e := p.editor
 	e.Label, e.Placeholder = locales.TableFilter(), locales.TableFilter()
 	e.LineNumbers, e.NoFolding, e.NoActiveLine, e.NoScrollbars, e.FitContent = editor.LineNumbersOff, true, true, true, true
-	// A field of one line has no room for the bars that find a text or go to a line.
-	e.Bindings = append(e.Bindings, noBars...)
 	// Enter reads the rows, unless it chooses a completion. Shift+Enter still opens a line, for a long condition.
 	dot := e.OnInput
 	e.OnInput = func(ev ui.InputEvent) bool {
@@ -306,16 +302,16 @@ func (p *QueryPane) View(c *ui.Context) {
 	if p.failed.marked && p.failed.version != p.editor.Buffer.Version() {
 		p.clearError()
 	}
-	switch {
-	case p.aside:
-	case p.table != nil:
-		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.enter)
-		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
-	default:
-		c.OnWindowShortcut(ui.Cmd, ui.KeyEnter, p.run)
-		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyEnter, p.runAll)
-		c.OnWindowShortcut(ui.Cmd, ui.KeyS, p.commit)
-		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyY, p.toggleHistory)
+	keys := p.keys.orDefault()
+	for _, act := range actions {
+		if p.aside || act.pane == nil {
+			continue
+		}
+		if fn := act.pane(p); fn != nil {
+			for _, k := range keys.of[act.name] {
+				c.OnWindowShortcut(k.mods, k.key, fn)
+			}
+		}
 	}
 
 	ui.Column(c).Fill().Children(func() {
@@ -361,7 +357,7 @@ func (p *QueryPane) View(c *ui.Context) {
 		} else {
 			hairline(c)
 			split(c, func(first, second func()) ui.Element { return ui.SplitVerticalPercent(c, &p.split, first, second) }, func() {
-				ed := code(c, p.editor, p.font).Fill()
+				ed := code(c, p.editor, p.font, keys.editor).Fill()
 				p.wide = ed.Bounds().W
 				switch {
 				case p.grab:
@@ -399,7 +395,8 @@ func (p *QueryPane) filterView(c *ui.Context) {
 		// The completions say that they show by being built, in the editor below.
 		p.table.suggesting = false
 		pill.Background(t.Text.Alpha(shade)).Gap(t.Space(2)).Children(func() {
-			code(c, p.editor, p.font).Grow(1).MinWidth(0)
+			// A field of one line has no room for the bars that find a text or go to a line.
+			code(c, p.editor, p.font, p.keys.orDefault().field).Grow(1).MinWidth(0)
 			p.queryButton(c)
 		})
 	})
@@ -422,13 +419,13 @@ func (p *QueryPane) queryButton(c *ui.Context) {
 			}
 			buf := editor.NewBuffer(sql)
 			buf.SetLanguage(editor.LanguageNamed("SQL"))
-			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff, Bindings: noBars}
+			tr.query = &editor.State{Buffer: buf, Label: locales.TableQuery(), ReadOnly: true, FitContent: true, SoftWrap: true, NoActiveLine: true, NoFolding: true, LineNumbers: editor.LineNumbersOff}
 		}
 	})
 	ui.Popover(c, b, &tr.queryOpen, func() {
 		ui.Row(c).Width(520).Padding(t.Space(2)).Gap(t.Space(2)).AlignItems(ui.Start).Children(func() {
 			ui.Scroll(c).Grow(1).MinWidth(0).MaxHeight(320).Children(func() {
-				code(c, tr.query, p.font).FillWidth()
+				code(c, tr.query, p.font, p.keys.orDefault().field).FillWidth()
 			})
 			iconButton(c, iconCopy, locales.TableQueryCopy()).OnClick(func() { c.WriteClipboard(tr.query.Buffer.String()) })
 		})

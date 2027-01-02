@@ -1,15 +1,20 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/v420v/pixelrow/internal/config"
 	"github.com/v420v/pixelrow/internal/driver"
 	"github.com/v420v/pixelrow/locales"
 )
@@ -495,4 +500,414 @@ func TestKeyboardShortcuts(t *testing.T) {
 			}
 		})
 	})
+
+	t.Run("changing the keys in the config file", func(t *testing.T) {
+		added := threeSpaces + "[connections.added]\nhost = \"h\"\nspace = \"Shop\"\n"
+		// keyed returns a window on a file with the lines of keys in its [keys] table, with two queries of shop open, the second in front with the keyboard.
+		keyed := func(t *testing.T, keys string) *keysWindow {
+			t.Helper()
+			w := newKeysWindow(t, threeSpaces+"[keys]\n"+keys)
+			if err := w.a.connections.loadErr; err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				w.a.newQuery("shop")
+			}
+			for _, tb := range w.a.tabs {
+				// A database that cannot be reached ends a run with an error, which is all these rules need of one.
+				tb.pane.open = func(context.Context) (driver.Conn, error) { return nil, errors.New("no database") }
+			}
+			w.settle()
+			w.inEditor()
+			return w
+		}
+		front := func(w *keysWindow) *tab { return w.a.tabs[w.a.active] }
+		// ran returns the query the tab in front ran last, and "" when it ran none to its end.
+		ran := func(w *keysWindow) string {
+			if h := front(w).pane.history; len(h.entries) > 0 {
+				return h.entries[0].sql
+			}
+			return ""
+		}
+
+		t.Run("run = \"cmd+r\" makes ⌘R run the statement, and ⌘Enter run nothing, with the keyboard in the editor", func(t *testing.T) {
+			w := keyed(t, "run = \"cmd+r\"\n")
+			w.typeIn("SELECT 1")
+			w.inEditor()
+			w.press(ui.Cmd, ui.KeyEnter)
+			if front(w).pane.running {
+				t.Fatal("⌘Enter runs the statement")
+			}
+			w.chord("cmd+r")
+			if got := w.handed() && ran(w) == "SELECT 1"; !got {
+				t.Errorf("⌘R ran %q, want SELECT 1", ran(w))
+			}
+		})
+
+		t.Run("every action takes another key", func(t *testing.T) {
+			tests := []struct {
+				name string
+				// keys is the line of the [keys] table, and press the key it gives the action.
+				keys, press string
+				// before readies the window for the action, and did tells whether it was done.
+				before func(w *keysWindow)
+				did    func(w *keysWindow) bool
+				// hands is set for an action that ends on another goroutine, which did is asked of once it has.
+				hands bool
+			}{
+				{
+					name: "new_query opens a query on the selected connection",
+					keys: `new_query = "cmd+alt+n"`, press: "cmd+alt+n",
+					before: func(w *keysWindow) { w.a.connections.selected = "shop" },
+					did:    func(w *keysWindow) bool { return len(w.a.tabs) == 3 },
+				},
+				{
+					name: "reopen_tab reopens the tab closed last",
+					keys: `reopen_tab = "cmd+alt+z"`, press: "cmd+alt+z",
+					before: func(w *keysWindow) { w.a.closeTab(w.a.active) },
+					did:    func(w *keysWindow) bool { return len(w.a.tabs) == 2 },
+				},
+				{
+					name: "close_tab closes the tab",
+					keys: `close_tab = "cmd+alt+w"`, press: "cmd+alt+w",
+					did: func(w *keysWindow) bool { return len(w.a.tabs) == 1 },
+				},
+				{
+					name: "next_tab goes to the next tab",
+					keys: `next_tab = "cmd+alt+]"`, press: "cmd+alt+]",
+					did: func(w *keysWindow) bool { return front(w) == w.query(1) },
+				},
+				{
+					name: "previous_tab goes to the previous tab",
+					keys: `previous_tab = "cmd+alt+["`, press: "cmd+alt+[",
+					did: func(w *keysWindow) bool { return front(w) == w.query(1) },
+				},
+				{
+					name: "next_space goes to the next space",
+					keys: `next_space = "cmd+alt+l"`, press: "cmd+alt+l",
+					did: func(w *keysWindow) bool { return w.a.connections.space() == "Blog" },
+				},
+				{
+					name: "previous_space goes to the previous space",
+					keys: `previous_space = "cmd+alt+j"`, press: "cmd+alt+j",
+					before: func(w *keysWindow) { w.a.connections.show(1) },
+					did:    func(w *keysWindow) bool { return w.a.connections.space() == "Shop" },
+				},
+				{
+					name: "search puts the keyboard in the search field of the sidebar",
+					keys: `search = "cmd+alt+s"`, press: "cmd+alt+s",
+					did: func(w *keysWindow) bool { return w.tester.Focused(locales.SidebarSearch()) },
+				},
+				{
+					name: "reload reads the config file again",
+					keys: `reload = "f5"`, press: "f5",
+					before: func(w *keysWindow) { w.write(added + "[keys]\nreload = \"f5\"\n") },
+					did:    func(w *keysWindow) bool { return w.tester.HasText("added") },
+					hands:  true,
+				},
+				{
+					name: "run runs the statement the caret is in",
+					keys: `run = "cmd+r"`, press: "cmd+r",
+					before: func(w *keysWindow) { w.typeIn("SELECT 1; SELECT 2") },
+					did:    func(w *keysWindow) bool { return ran(w) == "SELECT 2" },
+					hands:  true,
+				},
+				{
+					name: "run_all runs every statement",
+					keys: `run_all = "cmd+alt+r"`, press: "cmd+alt+r",
+					before: func(w *keysWindow) { w.typeIn("SELECT 1; SELECT 2") },
+					did:    func(w *keysWindow) bool { return ran(w) == "SELECT 1; SELECT 2" },
+					hands:  true,
+				},
+				{
+					name: "commit commits the edits",
+					keys: `commit = "cmd+alt+s"`, press: "cmd+alt+s",
+					before: func(w *keysWindow) { w.events().setCell(cell{0, colNote}, text("other")) },
+					did:    func(w *keysWindow) bool { return front(w).pane.running },
+				},
+				{
+					name: "history opens History",
+					keys: `history = "cmd+alt+y"`, press: "cmd+alt+y",
+					did: func(w *keysWindow) bool { return front(w).pane.historyOpen },
+				},
+			}
+			if len(tests) != len(actions) {
+				t.Errorf("%d actions have a case that presses another key, of %d", len(tests), len(actions))
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w := keyed(t, tt.keys+"\n")
+					if tt.before != nil {
+						tt.before(w)
+						w.settle()
+					}
+					if tt.did(w) {
+						t.Fatal("the action is done before the key is pressed")
+					}
+					w.chord(tt.press)
+					if tt.hands && !w.handed() {
+						t.Fatalf("%s started nothing", tt.press)
+					}
+					if !tt.did(w) {
+						t.Errorf("%s did not do it: the window shows %q", tt.press, w.tester.Texts())
+					}
+				})
+			}
+		})
+
+		t.Run("run = \"cmd+r\" makes ⌘R read the rows of a table again", func(t *testing.T) {
+			w := keyed(t, "run = \"cmd+r\"\n")
+			w.events()
+			w.chord("cmd+r")
+			if !front(w).pane.running {
+				t.Error("⌘R reads no rows")
+			}
+		})
+
+		t.Run("an action with an array is done by each of its keys, and no longer by the ones it had", func(t *testing.T) {
+			for _, key := range []string{"cmd+alt+]", "f6"} {
+				w := keyed(t, "next_tab = [\"cmd+alt+]\", \"f6\"]\n")
+				w.chord(key)
+				if front(w) != w.query(1) {
+					t.Errorf("%s left the query 2 in front", key)
+				}
+			}
+			for _, key := range []string{"cmd+shift+]", "ctrl+tab"} {
+				w := keyed(t, "next_tab = [\"cmd+alt+]\", \"f6\"]\n")
+				w.chord(key)
+				if front(w) != w.query(2) {
+					t.Errorf("%s still goes to the next tab", key)
+				}
+			}
+		})
+
+		t.Run("an action with an empty array is done by no key", func(t *testing.T) {
+			w := keyed(t, "history = []\n")
+			w.chord("cmd+shift+y")
+			if front(w).pane.historyOpen {
+				t.Error("⌘⇧Y opens History")
+			}
+		})
+
+		t.Run("an action the table does not name keeps its key", func(t *testing.T) {
+			w := keyed(t, "run = \"cmd+r\"\n")
+			w.chord("cmd+shift+y")
+			if !front(w).pane.historyOpen {
+				t.Error("⌘⇧Y does not open History")
+			}
+		})
+
+		t.Run("a file without the table leaves every action the keys it has by itself", func(t *testing.T) {
+			w := newKeysWindow(t, threeSpaces)
+			if got, want := w.a.connections.keys.of, defaultKeymap().of; !reflect.DeepEqual(got, want) {
+				t.Errorf("got the keys %v, want %v", got, want)
+			}
+		})
+
+		t.Run("history = \"cmd+d\" takes ⌘D from the editor, which has it back once history has another key and the file is read again", func(t *testing.T) {
+			w := keyed(t, "history = \"cmd+d\"\n")
+			p := front(w).pane
+			w.typeIn("ab")
+			w.chord("cmd+d")
+			if !p.historyOpen {
+				t.Fatal("⌘D does not open History")
+			}
+			w.chord("cmd+d")
+			w.inEditor()
+			w.typeIn("c")
+			if got := p.editor.Buffer.String(); got != "abc" {
+				t.Fatalf("the editor holds %q, want abc: ⌘D selected a word in it", got)
+			}
+			w.write(threeSpaces + "[keys]\nhistory = \"cmd+alt+y\"\n")
+			w.chord("cmd+shift+r")
+			if !w.handed() {
+				t.Fatal("the file was not read again")
+			}
+			w.chord("cmd+d")
+			if p.historyOpen {
+				t.Fatal("⌘D still opens History")
+			}
+			w.typeIn("x")
+			if got := p.editor.Buffer.String(); got != "x" {
+				t.Errorf("the editor holds %q, want x in place of the word ⌘D selected", got)
+			}
+		})
+
+		t.Run("a key of an action runs no command of the editor in a tab that does not have the action", func(t *testing.T) {
+			w := keyed(t, "history = \"cmd+d\"\n")
+			w.events()
+			if err := w.tester.Click(locales.TableFilter()); err != nil {
+				t.Fatal(err)
+			}
+			w.settle()
+			p := front(w).pane
+			w.typeIn("ab")
+			w.chord("cmd+d")
+			w.typeIn("c")
+			if got := p.editor.Buffer.String(); got != "abc" || p.historyOpen {
+				t.Errorf("the field of the condition holds %q, and History is open: %v, want abc and no History: ⌘D selected a word", got, p.historyOpen)
+			}
+		})
+
+		t.Run("a key the file gives an action works after Reload in a tab that was already open", func(t *testing.T) {
+			w := keyed(t, "")
+			w.typeIn("SELECT 1")
+			w.chord("cmd+r")
+			if front(w).pane.running {
+				t.Fatal("⌘R runs the statement before the file gives it to run")
+			}
+			w.write(threeSpaces + "[keys]\nrun = \"cmd+r\"\n")
+			if err := w.tester.Click(locales.SidebarReload()); err != nil {
+				t.Fatal(err)
+			}
+			if !w.handed() {
+				t.Fatal("the file was not read again")
+			}
+			// The click left the keyboard on the button.
+			x, y := w.spot(0, 0.5, 0.2)
+			w.tester.ClickAt(x, y)
+			w.inEditor()
+			w.chord("cmd+r")
+			if got := w.handed() && ran(w) == "SELECT 1"; !got {
+				t.Errorf("⌘R ran %q, want SELECT 1", ran(w))
+			}
+		})
+
+		t.Run("a file with an error in its keys changes no key, and the sidebar says what is wrong", func(t *testing.T) {
+			tests := []struct {
+				name string
+				keys string
+				want string
+			}{
+				{name: "for an action the table does not have", keys: "histry = \"cmd+y\"\n", want: `unknown action "histry": [keys] takes new_query, reopen_tab, close_tab, next_tab, previous_tab, next_space, previous_space, search, reload, run, run_all, commit, history`},
+				{name: "for a key every text field uses", keys: "history = \"cmd+c\"\n", want: `action "history" cannot have the key "cmd+c", which every text field uses: write another key`},
+				{name: "for the default key of another action", keys: "history = \"cmd+w\"\n", want: `the key "cmd+w" of "history" is the default key of "close_tab": give "close_tab" another key too, or [] for none`},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w := keyed(t, "history = \"cmd+d\"\n")
+					w.write(added + "[keys]\nrun = \"cmd+r\"\n" + tt.keys)
+					w.chord("cmd+shift+r")
+					if !w.handed() {
+						t.Fatal("the file was not read again")
+					}
+					if !w.tester.HasText(locales.SidebarConfigReadFailed(tt.want)) {
+						t.Errorf("the sidebar does not say %q: %q", tt.want, w.tester.Texts())
+					}
+					if w.tester.HasText("added") {
+						t.Error("the sidebar shows a connection of the file with the error")
+					}
+					w.chord("cmd+r")
+					if front(w).pane.running {
+						t.Error("⌘R runs the statement, as the file with the error has it")
+					}
+					w.chord("cmd+d")
+					if !front(w).pane.historyOpen {
+						t.Error("⌘D no longer opens History")
+					}
+				})
+			}
+		})
+
+		t.Run("Reopen Closed Tab shows the key in effect", func(t *testing.T) {
+			tests := []struct {
+				name string
+				keys string
+				// want is the key the item shows, written as the file writes one, or "" for none.
+				want string
+			}{
+				{name: "shows ⌘⇧T without a key in the file", want: "cmd+shift+t"},
+				{name: "shows the key the file gives reopen_tab", keys: "reopen_tab = \"cmd+alt+z\"\n", want: "cmd+alt+z"},
+				{name: "shows the first key of several", keys: "reopen_tab = [\"f7\", \"cmd+alt+z\"]\n", want: "f7"},
+				{name: "shows no key when reopen_tab has none", keys: "reopen_tab = []\n"},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					w := keyed(t, tt.keys)
+					got, has := w.a.connections.keys.first("reopen_tab")
+					if !has {
+						if tt.want != "" {
+							t.Errorf("the item shows no key, want %s", tt.want)
+						}
+						return
+					}
+					mods, key, err := ParseKey(cmp.Or(tt.want, "f1"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if tt.want == "" || got != (shortcut{mods: mods, key: key}) {
+						t.Errorf("the item shows %+v, want %q", got, tt.want)
+					}
+					if err := w.choose(1, locales.TabsReopen()); err == nil || !strings.Contains(err.Error(), "disabled") {
+						t.Errorf("choosing the item with no tab closed gave %v, want it disabled", err)
+					}
+				})
+			}
+		})
+
+		t.Run("the keys the actions have by themselves", func(t *testing.T) {
+			known := make([]config.Action, len(actions))
+			for i, act := range actions {
+				known[i] = config.Action{Name: act.name, Keys: act.keys}
+			}
+			t.Run("are keys the config file takes on macOS", func(t *testing.T) {
+				if _, err := config.CheckKeys(nil, known, true); err != nil {
+					t.Error(err)
+				}
+			})
+			t.Run("are keys the config file takes on Windows and Linux", func(t *testing.T) {
+				if _, err := config.CheckKeys(nil, known, false); err != nil {
+					t.Error(err)
+				}
+			})
+			t.Run("are each of the window or of a tab", func(t *testing.T) {
+				for _, act := range actions {
+					if (act.window == nil) == (act.pane == nil) {
+						t.Errorf("the action %q is of the window: %v, and of a tab: %v", act.name, act.window != nil, act.pane != nil)
+					}
+				}
+			})
+			t.Run("name every key the config file can write", func(t *testing.T) {
+				for _, name := range config.KeyNames() {
+					if _, _, err := ParseKey("cmd+" + name); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+		})
+	})
+}
+
+// handed runs what the app handed back from another goroutine, and tells whether it handed anything back.
+func (w *keysWindow) handed() bool {
+	select {
+	case fn := <-w.updates:
+		fn()
+		w.settle()
+		return true
+	case <-time.After(2 * time.Second):
+		return false
+	}
+}
+
+// chord presses a key written as the config file writes one.
+func (w *keysWindow) chord(text string) {
+	w.t.Helper()
+	mods, key, err := ParseKey(text)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.press(mods, key)
+}
+
+// events opens the tab of a table that has read the row of typesConn, and returns what it shows.
+func (w *keysWindow) events() *result {
+	w.t.Helper()
+	tb := w.a.tableTab("shop", "", "public", "events", "", testDriver{})
+	tb.pane.open = func(context.Context) (driver.Conn, error) { return typesConn{written: new([]statement)}, nil }
+	tb.pane.Reload()
+	if !w.handed() || tb.pane.result == nil || tb.pane.result.edits == nil {
+		w.t.Fatalf("the table read %+v", tb.pane.result)
+	}
+	return tb.pane.result
 }

@@ -150,6 +150,74 @@ page_rows = 500
 A new value applies after you click **Reload**, to the next query you run and the next rows a table loads. Results that are already showing don't change.
 A larger `max_rows` uses more memory for each result.
 
+## `[keys]`
+
+The keys that do the app's actions. Each key of the table is an action, and its value is the keys that do it:
+
+```toml
+[keys]
+run = "cmd+r"
+next_tab = ["cmd+shift+]", "ctrl+tab"]
+history = []
+```
+
+| Key | What it does | Default |
+| --- | --- | --- |
+| `new_query` | Opens a query on the selected connection | `"cmd+t"` |
+| `reopen_tab` | Reopens the tab closed last | `"cmd+shift+t"` |
+| `close_tab` | Closes the tab | `"cmd+w"` |
+| `next_tab` | Goes to the next tab | `["cmd+shift+]", "ctrl+tab"]` |
+| `previous_tab` | Goes to the previous tab | `["cmd+shift+[", "ctrl+shift+tab"]` |
+| `next_space` | Goes to the next space | `"cmd+alt+right"` |
+| `previous_space` | Goes to the previous space | `"cmd+alt+left"` |
+| `search` | Puts the keyboard in the sidebar's search field | `"cmd+shift+f"` |
+| `reload` | Reads the config file again | `"cmd+shift+r"` |
+| `run` | Runs the statement of a query, reloads the rows of a table, or applies the value panel's JSON | `"cmd+enter"` |
+| `run_all` | Runs every statement of a query | `"cmd+shift+enter"` |
+| `commit` | Commits the edits | `"cmd+s"` |
+| `history` | Opens or closes **History** | `"cmd+shift+y"` |
+
+These thirteen actions are the only ones the table accepts. The other keys on the [Keyboard shortcuts](../shortcuts/) page are fixed.
+
+A value is one key in quotes, or an array of keys.
+An empty array leaves the action without a key.
+An action the table doesn't name keeps its default.
+
+A value replaces the default and doesn't add to it: `next_tab = "cmd+]"` takes <kbd>Ctrl</kbd><kbd>Tab</kbd> away from the action.
+
+A new table applies after you click **Reload**, to the tabs that are already open too.
+**Reopen Closed Tab** shows the first key of `reopen_tab` in its menu.
+
+### Write a key
+
+Write a key as modifiers and one key, joined with `+`: `cmd+shift+f`.
+
+- The modifiers are `cmd`, `shift`, `alt` and `ctrl`. `cmd` is <kbd>⌘</kbd> on macOS, and <kbd>Ctrl</kbd> on Windows and Linux, so `cmd+tab` and `ctrl+tab` are the same key there. `alt` is <kbd>Option</kbd> on macOS.
+- The key is a letter, a digit, `f1` to `f12`, `enter`, `escape`, `backspace`, `tab`, `space`, `delete`, `home`, `end`, `pageup`, `pagedown`, `left`, `right`, `up`, `down`, or one of ``[ ] - = , . / ; ' \ ` ``.
+- A key needs `cmd`, `ctrl` or `alt`, so that it isn't a key that types. `f1` to `f12` need no modifier.
+
+You can't write a key of two presses, such as <kbd>⌘</kbd><kbd>K</kbd> <kbd>⌘</kbd><kbd>S</kbd>.
+
+### Keys the table refuses
+
+Each of these is an error, and the sidebar says which action and which key:
+
+- An action the table doesn't have, or a key PixelRow can't read.
+- A key without `cmd`, `ctrl` or `alt`, other than `f1` to `f12`.
+- One key for two actions. The default of an action the table doesn't name counts. To move a key from one action to another, set both.
+- `cmd+c`, `cmd+x`, `cmd+v`, `cmd+a`, `cmd+z` and `cmd+shift+z`, which every text field uses.
+- `cmd+k`, which starts the editor's two-key commands.
+- On macOS, a key of the menu bar, which never reaches the window: `cmd+q`, `cmd+h`, `cmd+alt+h`, `cmd+m`, `cmd+shift+w`, `cmd+0`, `cmd+=`, `cmd+-`, `ctrl+cmd+f`, `cmd+alt+i` and `cmd+shift+alt+v`.
+
+As with every error in the file, the keys stay what they were until the file reads again.
+
+### Keys in an editor
+
+A key of an action does the action while the keyboard is in an editor too.
+The editor's own command on that key no longer runs.
+With `history = "cmd+d"`, for example, <kbd>⌘</kbd><kbd>D</kbd> opens **History** and no longer selects the next match of the word at the caret.
+Give the action another key and click **Reload**, and the editor has its command back.
+
 ## `[tools]`
 
 Paths to the command-line tools the app runs, for when it cannot find them on its own.
@@ -207,4 +275,9 @@ path = "~/Documents/notes.db"
 
 [spaces.Storefront]
 color = "#2f9461"
+
+[keys]
+run = "cmd+r"
+next_tab = ["cmd+shift+]", "ctrl+tab"]
+history = []
 ```

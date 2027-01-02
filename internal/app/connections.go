@@ -73,6 +73,8 @@ type connections struct {
 	hidden bool
 	// font is the font of the editors, as the config file last gave it. Its zero fields are for the toolkit to fill.
 	font ui.Font
+	// keys are the keys of the actions, as the config file last gave them.
+	keys keymap
 	// limits are how many rows the panes read, as the config file last gave them. A zero field is for the pane to fill.
 	limits config.Results
 	// notifyAfter is how long work runs for before its end is notified of, as the config file last gave it, and 0 notifies of nothing.
@@ -908,6 +910,12 @@ func (s *connections) apply(file config.File, mine []config.Connection, mineErr,
 		s.loadErr = err
 		return
 	}
+	keys, err := newKeymap(file.Keys)
+	if err != nil {
+		s.loadErr = err
+		return
+	}
+	s.keys = keys
 	if s.onLanguage != nil && (lang != s.language || !s.languageSet) {
 		s.language, s.languageSet = lang, true
 		s.onLanguage(lang)

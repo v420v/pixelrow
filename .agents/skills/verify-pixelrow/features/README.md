@@ -17,6 +17,7 @@ The page of the website that describes the feature is the longer text: `website/
 | Tabs: closing and reopening | [tabs.md](tabs.md) | none yet |
 | Activity: the sessions of a server | [activity.md](activity.md) | `journeys/activity.steps` |
 | Locks: the lock waits of a server | [locks.md](locks.md) | `journeys/locks.steps` |
+| Keys: changing the keyboard shortcuts | [keys.md](keys.md) | none yet |
 
 Not mapped yet: the connection dialog, importing from other clients, SQL files, SSH tunnels, read-only connections, spaces and their colors, the keys of the config file.
 Add the file when a change touches one.
@@ -45,6 +46,7 @@ Tables for the awkward cases:
 | Names that need quoting | `showcase."Mixed Case Table"` of `shop`, with the columns `select`, `with space` and `日本語の列` |
 | No primary key | `showcase.no_primary_key` of `shop` |
 | Many rows | `showcase.many_rows`: 250,000 in `shop`, 200,000 in `blog`. `orders` of `shop` has 5,000, and `customers` 500 |
+| A table the server has no estimate of the rows of | `showcase.never_analyzed` of `shop`, made after the seed's `ANALYZE` |
 | A generated column | `order_items.line_total` of `shop`, `posts.word_count` of `blog`, `notes.word_count` of `notes` |
 | A key of two columns without a default | `order_items` of `shop` |
 | A column without a type, holding a blob in its first row | `settings.value` of `notes` |
