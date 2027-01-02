@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
@@ -36,7 +37,9 @@ type dumper struct {
 
 type dumpForm struct {
 	conf config.Connection
-	tool *tools.Dumper
+	// database is the one of the server that holds what to dump.
+	database string
+	tool     *tools.Dumper
 	// schema is what to dump, and table narrows it to one table when not "".
 	schema string
 	table  string
@@ -58,13 +61,14 @@ type dumpForm struct {
 	err string
 }
 
-func (d *dumper) ask(conn, schema, table string) {
+// ask asks how to dump table of schema, or the whole schema when table is "", in database of conn, which is "" for the connection's own.
+func (d *dumper) ask(conn, database, schema, table string) {
 	conf, ok := d.connections.conf(conn)
 	tool := tools.Dumpers[conf.Kind]
 	if !ok || tool == nil {
 		return
 	}
-	f := &dumpForm{conf: conf, tool: tool, schema: schema, table: table, extras: make([]bool, len(tool.Extras))}
+	f := &dumpForm{conf: conf, database: cmp.Or(database, conf.Database), tool: tool, schema: schema, table: table, extras: make([]bool, len(tool.Extras))}
 	for i, extra := range tool.Extras {
 		f.extras[i] = extra.Default
 	}
@@ -83,7 +87,7 @@ func (d *dumper) ask(conn, schema, table string) {
 	}
 	f.loading = true
 	go func() {
-		tables, err := d.listTables(conn, schema)
+		tables, err := d.listTables(conn, database, schema)
 		d.update(func() {
 			f.loading = false
 			if err != nil {
@@ -98,10 +102,10 @@ func (d *dumper) ask(conn, schema, table string) {
 	}()
 }
 
-func (d *dumper) listTables(conn, schema string) ([]driver.Table, error) {
+func (d *dumper) listTables(conn, database, schema string) ([]driver.Table, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	c, err := d.connections.dial(ctx, conn)
+	c, err := d.connections.dial(ctx, conn, database)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +131,7 @@ func (d *dumper) dialog(c *ui.Context) {
 	dialog(c, &d.asking, 480, func() {
 		ui.Column(c).Gap(2).Children(func() {
 			ui.Text(c, locales.DumpTitle(f.target())).FontSize(16).Bold()
-			ui.Text(c, f.conf.Name+" · "+address(f.conf)).TextColor(t.TextMuted).FontSize(12)
+			ui.Text(c, f.conf.Name+" · "+f.address()).TextColor(t.TextMuted).FontSize(12)
 		})
 
 		programField(c, f.tool.Name, &f.program)
@@ -204,6 +208,12 @@ func (f *dumpForm) checkAll(on bool) {
 	}
 }
 
+func (f *dumpForm) address() string {
+	conf := f.conf
+	conf.Database = f.database
+	return address(conf)
+}
+
 func (f *dumpForm) target() string {
 	if f.table != "" {
 		return f.schema + "." + f.table
@@ -213,7 +223,7 @@ func (f *dumpForm) target() string {
 
 func (f *dumpForm) options() (tools.DumpOptions, bool) {
 	o := tools.DumpOptions{
-		Target:  target(f.conf, f.conf.Database),
+		Target:  target(f.conf, f.database),
 		Schema:  f.schema,
 		Content: f.content,
 		Drop:    f.drop && !f.custom,

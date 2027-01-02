@@ -4,6 +4,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -38,8 +39,8 @@ type App struct {
 
 	// histories holds the queries run by hand since the app started, by connection.
 	histories map[string]*history
-	// catalogs holds the tables known for completion, by connection.
-	catalogs map[string]*catalog
+	// catalogs holds the tables known for completion, by connection and by database of it.
+	catalogs map[source]*catalog
 
 	// tabs are those of every space. A tab belongs to the space of its connection, and the bars show those of the space in view.
 	// active is the place among them of the tab in front: the one the area with the focus shows.
@@ -85,10 +86,19 @@ type App struct {
 	closed []closedTab
 }
 
+// source is a database of a connection.
+type source struct {
+	conn string
+	// database is "" for the connection's own, or the name of another of its server.
+	database string
+}
+
 // tab is one query pane, with a database session of its own on one connection.
 type tab struct {
 	id   int
 	conn string
+	// database is "" for the database of the connection, or the name of another of its server that the tab is on.
+	database string
 	// table is the key of the table the tab was opened for, or "" for a blank query.
 	table string
 	title string
@@ -170,8 +180,8 @@ func New(o Options) *App {
 		askpass:      o.Askpass,
 		dataPath:     o.DataPath,
 		secrets:      o.Secrets,
-		onQuery:      a.newQuery,
-		onTable:      a.openTable,
+		onQuery:      a.queryOn,
+		onTable:      func(conn, database, schema, table string) { a.openRows(conn, database, schema, table, "") },
 		onDisconnect: a.disconnected,
 		onLanguage:   o.SetLanguage,
 		onTheme:      o.SetTheme,
@@ -202,7 +212,7 @@ func New(o Options) *App {
 	a.connections.onRole = a.openRole
 	a.connections.onActivity = a.openActivity
 	a.connections.onLocks = a.openLocks
-	a.connections.onRefresh = func(conn string) { delete(a.catalogs, conn) }
+	a.connections.onRefresh = a.forget
 	a.connections.onRunFile = a.fileRunner.ask
 	a.connections.footer = a.jobs.view
 	a.connections.onSweep, a.connections.canSweep = a.sweep, func() bool { return slices.ContainsFunc(a.bar, a.sweeps) }
@@ -643,7 +653,7 @@ func (a *App) areaView(c *ui.Context, p placed, several bool, held *heldTab, sti
 	tb := r.bar[r.chosen]
 	// Read each time, so a color or readonly changed in the config file shows after a reload.
 	if conf, ok := a.connections.conf(tb.conn); ok {
-		a.mark(tb.pane, conf)
+		a.mark(tb.pane, conf, tb.database)
 	}
 	// One tab at a time, as it comes to the front, so that opening a connection does not open a session for each of its tabs at once.
 	if tb.asleep && a.connections.opened(tb.conn) {
@@ -902,17 +912,20 @@ func (a *App) tabBar(c *ui.Context, r *area, still bool, act *tabAction) {
 	})
 }
 
-func (a *App) newQuery(conn string) {
+func (a *App) newQuery(conn string) { a.queryOn(conn, "") }
+
+// queryOn opens a blank query on database of conn, which is "" for the connection's own.
+func (a *App) queryOn(conn, database string) {
 	a.queries++
-	a.addTab(conn, "", locales.TabsQuery(a.queries))
+	a.addTab(conn, database, "", locales.TabsQuery(a.queries))
 }
 
 func (a *App) openTable(conn, schema, table string) {
-	a.openRows(conn, schema, table, "")
+	a.openRows(conn, "", schema, table, "")
 }
 
-// openRows opens the table as openTable does, on the rows that cond holds for unless it is "".
-func (a *App) openRows(conn, schema, table, cond string) {
+// openRows opens the table of database, which is "" for the connection's own, on the rows that cond holds for unless it is "".
+func (a *App) openRows(conn, database, schema, table, cond string) {
 	conf, ok := a.connections.conf(conn)
 	if !ok {
 		return
@@ -921,28 +934,34 @@ func (a *App) openRows(conn, schema, table, cond string) {
 	if drv == nil {
 		return
 	}
-	key := schema + "\x00" + table
-	for i, tb := range a.tabs {
-		if tb.conn == conn && tb.table == key {
-			a.show(i)
-			tb.asleep = false
-			// A pane with edits not yet committed reads nothing, so its condition is left to say what its rows are of.
-			if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
-				tb.view = 0
-				tb.pane.setCondition(cond)
-			}
-			tb.pane.Reload()
-			return
+	if i := a.find(conn, database, schema+"\x00"+table); i >= 0 {
+		tb := a.tabs[i]
+		a.show(i)
+		tb.asleep = false
+		// A pane with edits not yet committed reads nothing, so its condition is left to say what its rows are of.
+		if cond != "" && !tb.pane.busy() && !tb.pane.unsaved() {
+			tb.view = 0
+			tb.pane.setCondition(cond)
 		}
+		tb.pane.Reload()
+		return
 	}
-	a.tableTab(conn, schema, table, cond, drv).pane.Reload()
+	a.tableTab(conn, database, schema, table, cond, drv).pane.Reload()
+}
+
+// find returns the place among the tabs of the one that key names on database of conn, or -1.
+// A table of one name in two databases of a connection has a tab for each.
+func (a *App) find(conn, database, key string) int {
+	return slices.IndexFunc(a.tabs, func(tb *tab) bool {
+		return tb.conn == conn && tb.database == database && tb.table == key
+	})
 }
 
 // tableTab adds the tab of the table, under cond, and reads nothing yet.
-func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab {
-	tb := a.addTab(conn, schema+"\x00"+table, table)
+func (a *App) tableTab(conn, database, schema, table, cond string, drv driver.Driver) *tab {
+	tb := a.addTab(conn, database, schema+"\x00"+table, table)
 	tb.structure = &structure{
-		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
+		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn, database) },
 		update: a.update,
 		schema: schema,
 		table:  table,
@@ -956,7 +975,7 @@ func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab
 		table:  table,
 		// A table of the diagram opens on its own relations, so that the user can walk from table to table.
 		open: func(schema, table string) {
-			a.openTable(conn, schema, table)
+			a.openRows(conn, database, schema, table, "")
 			a.tabs[a.active].view = 2
 		},
 	}
@@ -975,48 +994,44 @@ func (a *App) tableTab(conn, schema, table, cond string, drv driver.Driver) *tab
 	return tb
 }
 
-func (a *App) openDiagram(conn, schema string) {
+func (a *App) openDiagram(conn, database, schema string) {
 	// No table has a name with this byte, so the key cannot be that of a table's tab.
-	key := "\x00diagram\x00" + schema
-	for i, tb := range a.tabs {
-		if tb.conn == conn && tb.table == key {
-			a.show(i)
-			a.wake(tb)
-			return
-		}
+	if i := a.find(conn, database, "\x00diagram\x00"+schema); i >= 0 {
+		a.show(i)
+		a.wake(a.tabs[i])
+		return
 	}
-	a.diagramTab(conn, schema)
+	a.diagramTab(conn, database, schema)
 }
 
 // The tab is a query like any other, for the user to change what it holds and run it.
-func (a *App) openRoutine(conn, schema string, r driver.Routine, read func(done func(ddl string, err error))) {
-	a.openText(conn, "\x00routine\x00"+schema+"\x00"+routineKey(r), r.Name, read)
+func (a *App) openRoutine(conn, database, schema string, r driver.Routine, read func(done func(ddl string, err error))) {
+	a.openText(conn, database, "\x00routine\x00"+schema+"\x00"+routineKey(r), r.Name, read)
 }
 
-func (a *App) openSequence(conn, schema, name string, read func(done func(ddl string, err error))) {
-	a.openText(conn, "\x00sequence\x00"+schema+"\x00"+name, name, read)
+func (a *App) openSequence(conn, database, schema, name string, read func(done func(ddl string, err error))) {
+	a.openText(conn, database, "\x00sequence\x00"+schema+"\x00"+name, name, read)
 }
 
-func (a *App) openTrigger(conn, schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
-	a.openText(conn, "\x00trigger\x00"+schema+"\x00"+triggerKey(t), t.Name, read)
+func (a *App) openTrigger(conn, database, schema string, t driver.Trigger, read func(done func(ddl string, err error))) {
+	a.openText(conn, database, "\x00trigger\x00"+schema+"\x00"+triggerKey(t), t.Name, read)
 }
 
+// The roles are of the server, so the tab of one is on the connection's own database.
 func (a *App) openRole(conn string, r driver.Role, read func(done func(grants string, err error))) {
-	a.openText(conn, "\x00role\x00"+r.Name+"\x00"+r.Host, roleName(r), read)
+	a.openText(conn, "", "\x00role\x00"+r.Name+"\x00"+r.Host, roleName(r), read)
 }
 
 // A click on Activity with the tab open already reads the list again, as one on a table reads its rows again.
 func (a *App) openActivity(conn string) {
 	// No table has a name with this byte, so the key cannot be that of a table's tab.
 	const key = "\x00activity"
-	for i, tb := range a.tabs {
-		if tb.conn == conn && tb.table == key {
-			a.show(i)
-			tb.activity.reload()
-			return
-		}
+	if i := a.find(conn, "", key); i >= 0 {
+		a.show(i)
+		a.tabs[i].activity.reload()
+		return
 	}
-	tb := a.addTab(conn, key, locales.ActivityTitle())
+	tb := a.addTab(conn, "", key, locales.ActivityTitle())
 	tb.activity = &activity{monitor: a.newMonitor(conn), row: -1}
 	tb.activity.after = tb.activity.load
 	tb.activity.load()
@@ -1026,23 +1041,22 @@ func (a *App) openActivity(conn string) {
 func (a *App) openLocks(conn string) {
 	// No table has a name with this byte, so the key cannot be that of a table's tab.
 	const key = "\x00locks"
-	for i, tb := range a.tabs {
-		if tb.conn == conn && tb.table == key {
-			a.show(i)
-			tb.locks.reload()
-			return
-		}
+	if i := a.find(conn, "", key); i >= 0 {
+		a.show(i)
+		a.tabs[i].locks.reload()
+		return
 	}
-	tb := a.addTab(conn, key, locales.LocksTitle())
+	tb := a.addTab(conn, "", key, locales.LocksTitle())
 	tb.locks = &locks{monitor: a.newMonitor(conn), row: -1}
 	tb.locks.after = tb.locks.load
 	tb.locks.load()
 }
 
 // The tab sets after, which reads its own list.
+// What a server does is the same seen from any of its databases, so the list is read on the connection's own.
 func (a *App) newMonitor(conn string) *monitor {
 	return &monitor{
-		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
+		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn, "") },
 		update: a.update,
 		readOnly: func() bool {
 			conf, _ := a.connections.conf(conn)
@@ -1063,15 +1077,13 @@ func (tb *tab) monitor() *monitor {
 }
 
 // read reads the text of the query off the UI thread, and hands it to done on it.
-// key tells the tab from the others of conn, and starts with a byte no table has in its name, so that it cannot be that of a table's tab.
-func (a *App) openText(conn, key, title string, read func(done func(text string, err error))) {
-	for i, tb := range a.tabs {
-		if tb.conn == conn && tb.table == key {
-			a.show(i)
-			return
-		}
+// key tells the tab from the others on database of conn, and starts with a byte no table has in its name, so that it cannot be that of a table's tab.
+func (a *App) openText(conn, database, key, title string, read func(done func(text string, err error))) {
+	if i := a.find(conn, database, key); i >= 0 {
+		a.show(i)
+		return
 	}
-	tb := a.addTab(conn, key, title)
+	tb := a.addTab(conn, database, key, title)
 	pane := tb.pane
 	read(func(text string, err error) {
 		switch {
@@ -1088,21 +1100,22 @@ func (a *App) openText(conn, key, title string, read func(done func(text string,
 	})
 }
 
-func (a *App) diagramTab(conn, schema string) *tab {
-	tb := a.addTab(conn, "\x00diagram\x00"+schema, schema)
+func (a *App) diagramTab(conn, database, schema string) *tab {
+	tb := a.addTab(conn, database, "\x00diagram\x00"+schema, schema)
 	tb.diagram = &erDiagram{
-		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
+		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn, database) },
 		update: a.update,
 		schema: schema,
-		open:   func(table string) { a.openTable(conn, schema, table) },
+		open:   func(table string) { a.openRows(conn, database, schema, table, "") },
 	}
 	return tb
 }
 
-func (a *App) addTab(conn, table, title string) *tab {
+// addTab adds a tab on database of conn, which is "" for the connection's own, and brings it to the front.
+func (a *App) addTab(conn, database, table, title string) *tab {
 	a.ids++
 	conf, _ := a.connections.conf(conn)
-	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) }, a.update)
+	pane := NewQueryPane(a.drivers[conf.Kind], func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn, database) }, a.update)
 	pane.Connection = conn
 	pane.font = &a.connections.font
 	pane.keys = &a.connections.keys
@@ -1116,12 +1129,12 @@ func (a *App) addTab(conn, table, title string) *tab {
 		a.histories[conn] = &history{}
 	}
 	pane.history = a.histories[conn]
-	pane.follow = func(schema, table, cond string) { a.openRows(conn, schema, table, cond) }
-	a.mark(pane, conf)
+	pane.follow = func(schema, table, cond string) { a.openRows(conn, database, schema, table, cond) }
+	a.mark(pane, conf, database)
 	pane.Complete = func(text string, offset int, show func(start int, items []editor.Completion)) {
-		a.catalog(conn).complete(text, offset, show)
+		a.catalog(conn, database).complete(text, offset, show)
 	}
-	tb := &tab{id: a.ids, conn: conn, table: table, title: title, pane: pane}
+	tb := &tab{id: a.ids, conn: conn, database: database, table: table, title: title, pane: pane}
 	// Beside the tab in front of its space, which is in the area with the focus there.
 	if i := a.tabIndex(a.front[conf.Space]); i >= 0 {
 		tb.area = a.tabs[i].area
@@ -1245,8 +1258,11 @@ func (a *App) arrange() *area {
 	return root
 }
 
-func (a *App) mark(pane *QueryPane, conf config.Connection) {
-	pane.Address, pane.ReadOnly = address(conf), conf.ReadOnly
+// mark writes on pane what conf says of its connection, for a tab on database, which is "" for the connection's own.
+func (a *App) mark(pane *QueryPane, conf config.Connection, database string) {
+	pane.ReadOnly = conf.ReadOnly
+	conf.Database = cmp.Or(database, conf.Database)
+	pane.Address = address(conf)
 	pane.Color = ui.Color{}
 	if conf.Color != "" {
 		pane.Color = ui.Hex(conf.Color)
@@ -1332,25 +1348,32 @@ func (a *App) dropTab(id, at int, s side) {
 	a.moveTab(i, i, at)
 }
 
-// catalog returns what is known of the tables of the connection named conn, shared by its tabs.
-func (a *App) catalog(conn string) *catalog {
-	if cat := a.catalogs[conn]; cat != nil {
+// catalog returns what is known of the tables of database of the connection named conn, shared by the tabs on it.
+// database is "" for the connection's own.
+func (a *App) catalog(conn, database string) *catalog {
+	at := source{conn: conn, database: database}
+	if cat := a.catalogs[at]; cat != nil {
 		return cat
 	}
 	conf, _ := a.connections.conf(conn)
 	cat := &catalog{
-		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn) },
+		dial:   func(ctx context.Context) (driver.Conn, error) { return a.connections.dial(ctx, conn, database) },
 		update: a.update,
 		drv:    a.drivers[conf.Kind],
 	}
 	if cat.drv != nil {
-		cat.defaultSchema = cat.drv.DefaultSchema(conf.Database)
+		cat.defaultSchema = cat.drv.DefaultSchema(cmp.Or(database, conf.Database))
 	}
 	if a.catalogs == nil {
-		a.catalogs = map[string]*catalog{}
+		a.catalogs = map[source]*catalog{}
 	}
-	a.catalogs[conn] = cat
+	a.catalogs[at] = cat
 	return cat
+}
+
+// forget drops what completion knows of every database of conn, so that the next completion reads the tables again.
+func (a *App) forget(conn string) {
+	maps.DeleteFunc(a.catalogs, func(at source, _ *catalog) bool { return at.conn == conn })
 }
 
 func (a *App) closeTab(i int) {
@@ -1443,11 +1466,11 @@ func (a *App) sweep() {
 	}
 }
 
-// disconnected closes the sessions of the tabs on the connection named conn.
+// disconnected closes the sessions of the tabs on the connection named conn, whichever of its databases they are on.
 // The tabs stay, with their text, and connect again when they next run.
 func (a *App) disconnected(conn string) {
-	// The next completion reads the tables again, as they may be what changed.
-	delete(a.catalogs, conn)
+	// The tables may be what changed.
+	a.forget(conn)
 	for _, tb := range a.tabs {
 		if tb.conn == conn {
 			tb.pane.Close()

@@ -160,7 +160,7 @@ func (n *notifying) dump(o outcome) {
 	d.run = func(_ *tools.Dumper, ctx context.Context, _, _ string, _ tools.DumpOptions, _ *atomic.Int64) (int64, error) {
 		return 0, n.work(ctx, o)
 	}
-	d.ask("a", "public", "users")
+	d.ask("a", "", "public", "users")
 	// Any file that exists stands for the program, which the fake run never starts.
 	d.form.program = n.a.connections.path
 	n.job(d.start, o)
@@ -270,7 +270,7 @@ func TestNotifications(t *testing.T) {
 			{
 				name: "says nothing of a table that was slow to open",
 				do: func(n *notifying, o outcome) {
-					tb := n.a.tableTab("a", "public", "users", "", testDriver{})
+					tb := n.a.tableTab("a", "", "public", "users", "", testDriver{})
 					n.connect(tb.pane, o)
 					tb.pane.Reload()
 					n.settle(tb.pane.busy)
@@ -280,7 +280,7 @@ func TestNotifications(t *testing.T) {
 			{
 				name: "says nothing of the next rows of a table that were slow to read",
 				do: func(n *notifying, o outcome) {
-					tb := n.a.tableTab("a", "public", "users", "", testDriver{})
+					tb := n.a.tableTab("a", "", "public", "users", "", testDriver{})
 					n.connect(tb.pane, o)
 					tb.pane.Reload()
 					n.settle(tb.pane.busy)

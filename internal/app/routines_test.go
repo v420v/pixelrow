@@ -159,7 +159,7 @@ func TestRoutinesInTheSidebar(t *testing.T) {
 	t.Run("opens a procedure in a tab of its own when a function of its name is open", func(t *testing.T) {
 		for _, kind := range []driver.RoutineKind{driver.KindFunction, driver.KindProcedure} {
 			r := driver.Routine{Name: "total", Kind: kind}
-			a.openRoutine("free", "shop", r, func(done func(ddl string, err error)) {
+			a.openRoutine("free", "", "shop", r, func(done func(ddl string, err error)) {
 				done(routineConn{}.Definition(t.Context(), "shop", r))
 			})
 		}

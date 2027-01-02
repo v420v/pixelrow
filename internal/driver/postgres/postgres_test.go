@@ -666,3 +666,46 @@ func TestErrorPlaces(t *testing.T) {
 		}
 	})
 }
+
+func TestOtherDatabases(t *testing.T) {
+	t.Run("lists the other databases of a server", func(t *testing.T) {
+		for _, tt := range []struct {
+			name      string
+			cockroach bool
+		}{
+			{name: "a session of PostgreSQL lists them"},
+			{name: "a session of CockroachDB lists them", cockroach: true},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				if _, ok := session(&conn{cockroach: tt.cockroach}, t.Name(), "1", false).(driver.Reaching); !ok {
+					t.Error("the session lists none")
+				}
+			})
+		}
+	})
+	tests := []struct {
+		name      string
+		cockroach bool
+		names     []string
+		want      []string
+	}{
+		{
+			name:  "lists a database of PostgreSQL named system, which is the user's",
+			names: []string{"postgres", "system"},
+			want:  []string{"postgres", "system"},
+		},
+		{
+			name:      "leaves out the database CockroachDB keeps for itself",
+			cockroach: true,
+			names:     []string{"defaultdb", "postgres", "system"},
+			want:      []string{"defaultdb", "postgres"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := reachable(tt.names, tt.cockroach); !slices.Equal(got, tt.want) {
+				t.Errorf("got %q want %q", got, tt.want)
+			}
+		})
+	}
+}

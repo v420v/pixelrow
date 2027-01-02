@@ -183,11 +183,6 @@ func (c *conn) Close() error {
 	return errors.Join(c.sc.Close(), c.db.Close())
 }
 
-// Databases and Schemas return the same names: a MySQL schema is a database.
-func (c *conn) Databases(ctx context.Context) ([]string, error) {
-	return c.Schemas(ctx)
-}
-
 func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 	// System schemas sort last. TiDB writes the names of some in upper case, and has one of its own.
 	rows, err := c.sc.QueryContext(ctx, `

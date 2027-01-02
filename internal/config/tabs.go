@@ -34,10 +34,12 @@ type Area struct {
 // Tab is a blank query, or the tab of a table when Table is set, or of the diagram of Schema when Diagram is.
 type Tab struct {
 	Connection string `json:"connection"`
-	Title      string `json:"title"`
-	Schema     string `json:"schema,omitempty"`
-	Table      string `json:"table,omitempty"`
-	Diagram    bool   `json:"diagram,omitempty"`
+	// Database is the database of the server that the tab is on, when it is not the connection's own, and "" for that one.
+	Database string `json:"database,omitempty"`
+	Title    string `json:"title"`
+	Schema   string `json:"schema,omitempty"`
+	Table    string `json:"table,omitempty"`
+	Diagram  bool   `json:"diagram,omitempty"`
 	// Text is what the editor holds: the query, or for a table its condition as the field shows it.
 	Text string `json:"text,omitempty"`
 	// View is the view of a table that shows: 0 for the rows, 1 for the structure and 2 for the relations.

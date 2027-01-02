@@ -16,6 +16,7 @@ The sidebar lists the connections of the space in view. Clicking one connects it
 - The keys of the spaces and of the history do nothing while the keyboard is in a text field that is not an editor, as the search field or the find bar. A key of the tabs pressed there gives the keyboard to the editor of the tab that comes to the front.
 - The menu of a PostgreSQL or CockroachDB materialized view has **Refresh Materialized View** after **Dump Table…**. A table, a view and the other kinds of database do not have the item.
 - The folders of a schema after its tables: **Routines**, **Sequences**, **Triggers**. Each shows only in a schema that has some, and is closed until it is clicked.
+- The folder **Other Databases** of a PostgreSQL or CockroachDB connection, after its schemas and before **Roles**, closed until it is clicked. A database in it opens on a session of its own, and its menu has **New Query**, **Run SQL File…** and **Refresh**.
 
 ## How to get to it (user POV)
 
@@ -118,6 +119,55 @@ menu Refresh Materialized View
 - On `warehouse` the item is there and disabled: `refused menu Refresh Materialized View`, then `closemenu`.
 - For a refresh that fails, make the query of a view fail on the rows it reads now, such as a division by a column that a later `UPDATE` sets to 0.
 - `rightclick orders`, then `items`, shows that a table has no such item.
+
+### Other databases
+
+Another database of a server is reached through the folder **Other Databases** of its connection, and a click on the database, which connects to it:
+
+```
+size 1280 1100
+click Shop
+click shop
+see shop: Connected
+click audit
+see Other Databases
+gone shop_archive
+click Other Databases
+see shop_archive
+click shop_archive
+see delivered_orders
+click orders
+see 5 rows ·
+see /shop_archive
+shot archive The rows are the five orders of shop_archive, and the toolbar names it
+rightclick shop_archive
+menu New Query
+type SELECT current_database()
+key cmd+enter
+see 1 row ·
+texts current The one cell of the result is shop_archive
+```
+
+| Connection | Other databases | What they hold |
+| --- | --- | --- |
+| `shop` | `postgres`, `shop_archive` | `shop_archive` has `public` with `customers` (3 rows), `orders` (5 rows, other columns than the `orders` of `shop`, which has 5,000) and the view `delivered_orders`; `postgres` has an empty `public` |
+| `warehouse`, read-only | `postgres` | an empty `public` |
+| `ledger` | `defaultdb`, `postgres` | nothing of the seed. `system` is not listed |
+| `blog`, `helpdesk`, `rides`, `notes`, `cache` | no folder | |
+
+- `click postgres` and `rightclick postgres` go to the row of the connection, which shows its kind as a text, not to the database `postgres`. Take the place of the database with `where Other Databases`, which says where the folder is, and `clickat` or `rightclickat` one row of 28 points below it: `clickat 110 326` on `shop` with `audit` closed.
+- The first schema of a database opens by itself, as that of a connection does. With `public` of `shop` closed, `click orders` goes to the `orders` of `shop_archive`, and with both open to the one of `shop`, which is above it. `click public` always goes to the one of `shop`.
+- The proof that a tab is on another database is the address of its toolbar, `see /shop_archive`, and rows only that database has: `see 5 rows ·` for `orders`, where `shop` shows `100+ rows ·`. For a query it is `SELECT current_database()`.
+- For two tabs of one name, open `public` of `shop` and `click orders` after the steps above: the bar then has two tabs `shop orders`, told apart by their rows and their address.
+- Nothing connects to a database before the click on it. The proof is `SELECT datname, count(*) FROM pg_stat_activity WHERE datname IS NOT NULL GROUP BY 1` in a query of `shop` before and after `click Other Databases` and a search for `archive`: no row for `shop_archive` until the database is clicked. The result does not change by itself: `click Run` runs the query again, with its tab in front. **Activity** of `shop` lists the sessions of every database too.
+- `rightclick shop_archive` before the database was opened has **Refresh** disabled: `refused menu Refresh`, then `closemenu`.
+- The menu of a schema and of a table under a database is that under the connection: `rightclick delivered_orders` and `menu Dump Table…` opens the dialog of `dumps.md`, whose second line ends in `/shop_archive`, and `rightclick public` reaches the `public` of `shop`, so take the place of the other with `where customers`, its first table, and `rightclickat` one row above it.
+- **Run SQL File…** on a database: `choose <file>`, `rightclick shop_archive`, `menu Run SQL File…`. The dialog reads `Runs on` with an address that ends in `/shop_archive`. On `warehouse` the item is disabled: `rightclickat` the database `postgres`, then `refused menu Run SQL File…`.
+- Read-only: on `warehouse`, `click Other Databases`, `rightclickat` the database `postgres`, `menu New Query`, `type CREATE TABLE t (id int)`, `key cmd+enter`, then `see read-only transaction`.
+- A database that refuses the session: no database of the seed does, as the connections are of a superuser. Open the folder, drop the database from a query of another one (`DROP DATABASE shop_archive`, in a query of `shop`), then click it: `see does not exist`, the error is under its name, and the schemas of `shop` above it stay. **Refresh** of `shop` then takes the database out of the folder. The statement fails while a session is on the database, so drop it before it is opened. The next `docker compose up -d --wait` brings the database back.
+- `ledger` is in the space **Connections**, in the group **Distributed SQL**: its folder lists `defaultdb` and `postgres`, and `gone system` after `click Other Databases` holds as long as no tab shows that word.
+- **Disconnect** on the connection folds its tree, so the databases are `gone` with it. That their sessions closed shows in `pg_stat_activity`, read from another connection to the same server, which the dev config does not have: write a config file beside the script with the lines of `shop` again under another name and the database `postgres`, then `config <path>` and `click Reload`. That connection has a folder **Other Databases** of its own, so `gone delivered_orders` is the proof of the fold, not `gone Other Databases`. The sessions close off the UI thread: run the query a few times before the `see 1 row ·` that ends the proof.
+- `relaunch` brings back no tab, as a run keeps none, so a tab coming back on its database is stated by its test alone. The dev servers have no SSH server either, so neither is the tunnel driven.
 
 ### Password files
 
