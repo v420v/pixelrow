@@ -78,7 +78,7 @@ password_file = "/etc/pixelrow/pgpass"
 
 	t.Run("opens a connection saved without a password with the one its file keeps", func(t *testing.T) {
 		s, d := start(t, conf, fileDriver{password: "file secret"})
-		if _, err := s.dial(t.Context(), "named"); err != nil {
+		if _, err := s.dial(t.Context(), "named", ""); err != nil {
 			t.Fatal(err)
 		}
 		if d.opened.Password != "file secret" {
@@ -87,7 +87,7 @@ password_file = "/etc/pixelrow/pgpass"
 	})
 	t.Run("never reads the file for a connection with a saved password", func(t *testing.T) {
 		s, d := start(t, conf, fileDriver{password: "file secret"})
-		if _, err := s.dial(t.Context(), "saved"); err != nil {
+		if _, err := s.dial(t.Context(), "saved", ""); err != nil {
 			t.Fatal(err)
 		}
 		var target tools.Target
@@ -101,7 +101,7 @@ password_file = "/etc/pixelrow/pgpass"
 	})
 	t.Run("opens without a password when the file keeps none for the connection", func(t *testing.T) {
 		s, d := start(t, conf, fileDriver{})
-		if _, err := s.dial(t.Context(), "named"); err != nil {
+		if _, err := s.dial(t.Context(), "named", ""); err != nil {
 			t.Fatal(err)
 		}
 		if d.opened.Password != "" {
@@ -149,7 +149,7 @@ password_file = "/etc/pixelrow/pgpass"
 		s, d := start(t, conf, fileDriver{err: unusable})
 		named, _ := s.conf("named")
 		var target tools.Target
-		if _, err := s.dial(t.Context(), "named"); !errors.Is(err, unusable) {
+		if _, err := s.dial(t.Context(), "named", ""); !errors.Is(err, unusable) {
 			t.Errorf("a tab got %v, want %v", err, unusable)
 		}
 		if err := s.reach(t.Context(), named, &target); !errors.Is(err, unusable) {
@@ -161,14 +161,14 @@ password_file = "/etc/pixelrow/pgpass"
 	})
 	t.Run("names the file when the database refuses a password that came from it", func(t *testing.T) {
 		s, _ := start(t, conf, fileDriver{password: "file secret", refused: &driver.Error{Message: "password authentication failed"}})
-		_, err := s.dial(t.Context(), "named")
+		_, err := s.dial(t.Context(), "named", "")
 		if err == nil || !strings.Contains(errorText(err), "password authentication failed · the password is from "+passwordFile) {
 			t.Errorf("got %v", err)
 		}
 	})
 	t.Run("names no file when the database refuses a saved password", func(t *testing.T) {
 		s, _ := start(t, conf, fileDriver{password: "file secret", refused: &driver.Error{Message: "password authentication failed"}})
-		_, err := s.dial(t.Context(), "saved")
+		_, err := s.dial(t.Context(), "saved", "")
 		if err == nil || strings.Contains(errorText(err), passwordFile) {
 			t.Errorf("got %v", err)
 		}

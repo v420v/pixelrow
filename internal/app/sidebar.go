@@ -31,6 +31,15 @@ type browser struct {
 	rolesOpen bool
 	// rolesErr is why the roles could not be read, which leaves the schemas to show.
 	rolesErr error
+	// others are the other databases of the server, sorted by name, which show in a folder after the schemas that othersOpen opens.
+	others     []*otherDatabase
+	othersOpen bool
+	// othersErr is why their names could not be read, which leaves the schemas to show.
+	othersErr error
+	// other makes the browser of another database of the server, and is nil in a browser that is nested.
+	other func(database string) *browser
+	// nested is set in the browser of another database, which reads neither the roles of the server nor its databases: the tree of the connection shows them once.
+	nested bool
 	// activity is set once the session of the tree is known to be a driver.Activity.
 	activity bool
 	// locks is set once the session of the tree is known to be a driver.Locks.
@@ -63,8 +72,28 @@ type treeActions struct {
 	diagram func(schema string)
 	// runFile asks to run a SQL file in schema. It is nil where a schema is not something a file can be aimed at.
 	runFile func(schema string)
+	// within returns what the items of another database of the server do.
+	// It and the three after it are nil in what it returns: a database of the folder has no folder of its own.
+	within func(database string) treeActions
+	// newQuery opens a query on another database.
+	newQuery func(database string)
+	// runFileOn asks to run a SQL file on another database. It is nil where no program runs one, or the connection takes no writes.
+	runFileOn func(database string)
+	// reread is called after the user asked to read the schemas of another database again.
+	reread func()
 	// readOnly is set for a connection that takes no writes, which leaves what writes in the menus disabled.
 	readOnly bool
+}
+
+type otherDatabase struct {
+	name string
+	open bool
+	// browser is nil until the user opens the database, and nothing connects to it before.
+	browser *browser
+}
+
+func (d *otherDatabase) found(query string) bool {
+	return hasText(d.name, query) || d.browser != nil && d.browser.found(query)
 }
 
 type schemaNode struct {
@@ -115,7 +144,93 @@ func (b *browser) items(c *ui.Context, selected *string, prefix, query string, a
 			b.schemaItem(c, n, selected, prefix, query, actions)
 		}
 	}
+	b.databaseItems(c, selected, prefix, query, actions)
 	b.roleItems(c, selected, prefix, query, actions)
+}
+
+func (b *browser) databaseItems(c *ui.Context, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// A server without any has no folder, unless it is there to say why they could not be read.
+	failed := b.othersErr != nil && query == ""
+	if !failed && !slices.ContainsFunc(b.others, func(d *otherDatabase) bool { return d.found(query) }) {
+		return
+	}
+	open, searching := &b.othersOpen, query != ""
+	if searching {
+		open = new(true)
+	}
+	folder := ui.TreeItem(c, "", open, func() {
+		if failed {
+			ui.Text(c, errorText(b.othersErr)).TextColor(t.Danger).Padding(t.Space(1), t.Space(2)).Selectable()
+		}
+		for _, d := range b.others {
+			if d.found(query) {
+				b.databaseItem(c, d, selected, prefix, query, actions)
+			}
+		}
+	}).Label(locales.SidebarOtherDatabases())
+	chosenLook(c, folder, false)
+	folder.Children(func() {
+		treeIcon(c, iconFolder, t.TextMuted)
+		ui.Text(c, locales.SidebarOtherDatabases()).SingleLine()
+	})
+	if folder.Clicked() && !searching {
+		b.othersOpen = !b.othersOpen
+	}
+}
+
+func (b *browser) databaseItem(c *ui.Context, d *otherDatabase, selected *string, prefix, query string, actions treeActions) {
+	t := c.Theme()
+	// Opening the item connects, and closing one that failed lets the next opening try again.
+	// A search opens the item to show what it found without setting open, so it connects to nothing.
+	if d.open && d.browser == nil {
+		d.browser = b.other(d.name)
+		d.browser.load()
+	}
+	if !d.open && d.browser != nil && d.browser.err != nil {
+		d.browser.close()
+		d.browser = nil
+	}
+	// A database found by its own name shows everything it holds.
+	if hasText(d.name, query) {
+		query = ""
+	}
+	open, searching := &d.open, query != ""
+	if searching {
+		open = new(true)
+	}
+	item := ui.TreeItem(c, "", open, func() {
+		if d.browser != nil {
+			// No schema has an empty name and the key of a role has two of these bytes before its name, so the keys of what the database holds cannot be those of what the connection's own does.
+			d.browser.items(c, selected, prefix+"\x00\x00\x00"+d.name, query, actions.within(d.name))
+		}
+	}).Label(d.name)
+	chosenLook(c, item, false)
+	item.Children(func() {
+		treeIcon(c, iconDatabase, t.TextMuted)
+		ui.Text(c, d.name).SingleLine()
+	})
+	refresh := false
+	item.ContextMenu(func(m *ui.Menu) {
+		if m.Item(locales.SidebarNewQuery()).Chosen() {
+			actions.newQuery(d.name)
+		}
+		if m.Item(locales.SidebarRunFile()).Disabled(actions.runFileOn == nil).Chosen() {
+			actions.runFileOn(d.name)
+		}
+		m.Separator()
+		if m.Item(locales.SidebarRefresh()).Disabled(d.browser == nil).Chosen() {
+			refresh = true
+		}
+	})
+	switch {
+	case refresh:
+		d.browser.load()
+		actions.reread()
+	case item.Clicked() && !searching:
+		// A click on the name opens the database, not only its arrow.
+		d.open = !d.open
+	}
 }
 
 func (b *browser) roleItems(c *ui.Context, selected *string, prefix, query string, actions treeActions) {
@@ -189,7 +304,8 @@ func (b *browser) found(query string) bool {
 		}
 		found = found || n.found(query)
 	}
-	return found || slices.ContainsFunc(b.roles, func(r driver.Role) bool { return hasText(roleName(r), query) })
+	return found || slices.ContainsFunc(b.roles, func(r driver.Role) bool { return hasText(roleName(r), query) }) ||
+		slices.ContainsFunc(b.others, func(d *otherDatabase) bool { return d.found(query) })
 }
 
 func (n *schemaNode) found(query string) bool {
@@ -487,6 +603,8 @@ func (b *browser) load() {
 		var names []string
 		var roles []driver.Role
 		var rolesErr error
+		var others []string
+		var othersErr error
 		var activity, locks bool
 		var refreshes bool
 		err := b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
@@ -496,10 +614,16 @@ func (b *browser) load() {
 			names, err = conn.Schemas(ctx)
 			return err
 		})
-		// A server that lists its schemas and not its roles still shows its schemas.
-		if err == nil {
+		// A server that lists its schemas and not its roles or its databases still shows its schemas.
+		if err == nil && !b.nested {
 			rolesErr = b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
 				roles, err = conn.Roles(ctx)
+				return err
+			})
+			othersErr = b.withConn(func(ctx context.Context, conn driver.Conn) (err error) {
+				if reaching, ok := conn.(driver.Reaching); ok {
+					others, err = reaching.OtherDatabases(ctx)
+				}
 				return err
 			})
 		}
@@ -508,6 +632,8 @@ func (b *browser) load() {
 			if err == nil {
 				b.setSchemas(names)
 				b.roles, b.rolesErr = roles, rolesErr
+				b.setOthers(others)
+				b.othersErr = othersErr
 				b.activity, b.locks, b.refreshes = activity, locks, refreshes
 			}
 		})
@@ -532,6 +658,28 @@ func (b *browser) setSchemas(names []string) {
 	}
 	if first && len(b.schemas) > 0 {
 		b.schemas[0].open = true
+	}
+}
+
+// setOthers keeps the databases that are open as they are, and closes those the server no longer has.
+func (b *browser) setOthers(names []string) {
+	old := map[string]*otherDatabase{}
+	for _, d := range b.others {
+		old[d.name] = d
+	}
+	b.others = make([]*otherDatabase, len(names))
+	for i, name := range names {
+		d := old[name]
+		if d == nil {
+			d = &otherDatabase{name: name}
+		}
+		delete(old, name)
+		b.others[i] = d
+	}
+	for _, d := range old {
+		if d.browser != nil {
+			d.browser.close()
+		}
 	}
 }
 
@@ -686,10 +834,16 @@ func (b *browser) session(limit time.Duration, fn func(ctx context.Context, conn
 	return err
 }
 
-// close waits for any ongoing load to finish before closing the connection. The browser is not used again.
+// close waits for any ongoing load to finish before closing the connection, and closes the other databases with it.
+// The browser is not used again. It is called on the UI thread.
 func (b *browser) close() {
 	if b.stop != nil {
 		b.stop()
+	}
+	for _, d := range b.others {
+		if d.browser != nil {
+			d.browser.close()
+		}
 	}
 	go func() {
 		b.mu.Lock()

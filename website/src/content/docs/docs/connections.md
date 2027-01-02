@@ -247,7 +247,8 @@ Under a connection are its schemas, and under a schema its tables and views.
 A schema that has functions or procedures lists them after its tables, in a folder named **Routines**.
 A schema that has sequences lists them after that, in a folder named **Sequences**.
 A schema that has triggers lists them last, in a folder named **Triggers**.
-After the schemas, a folder named **Roles** lists the roles and users of the server.
+After the schemas, a folder named **Other Databases** lists the server's other databases, for PostgreSQL and CockroachDB: see [Other databases](#other-databases).
+After that, a folder named **Roles** lists the roles and users of the server.
 The dot at the end of a connection's row shows its state: not connected, connecting, connected, or failed to connect.
 
 Right-click an item in the tree for more:
@@ -256,6 +257,7 @@ Right-click an item in the tree for more:
 | --- | --- |
 | A connection | **New Query**, **Run SQL File…**, **Activity**, **Locks**, **Refresh**, **Disconnect**, **Edit…**, **Duplicate…**, **Delete…** |
 | A schema | **ER Diagram**, **Dump Schema…**, and, for MySQL, MariaDB, and TiDB, **Run SQL File…** |
+| A database in **Other Databases** | **New Query**, **Run SQL File…**, **Refresh** |
 | A table | **Open**, **Dump Table…** |
 | A PostgreSQL or CockroachDB materialized view | **Open**, **Dump Table…**, **Refresh Materialized View** |
 | A function or a procedure | **Open** |
@@ -267,6 +269,39 @@ An item the database does not support, such as a dump for Redis, is shown but di
 **Activity** and **Locks** are different: the menu has each only for an open connection to a database that supports it.
 
 **Refresh** reloads the connection's schemas and tables, for when something else has changed them.
+It also reloads the names in **Other Databases**.
+
+### Other databases
+
+A PostgreSQL or CockroachDB session reads one database: the one the connection's `database` names.
+To work in another database of the same server, open the folder **Other Databases** and click the database.
+You don't need a second connection.
+
+The folder lists the server's other databases by name. It leaves out the connection's own database, templates, databases that allow no connections, and CockroachDB's `system`.
+A server with no other database has no folder.
+
+- PixelRow connects to a database only when you open it in the folder. Loading the tree and searching the sidebar connect to none.
+- A session on another database uses the connection's host, user, password, options and SSH tunnel. Only the database differs.
+- An open database lists its schemas, with their tables, views, routines, sequences and triggers. Their menus have the same items as under the connection.
+- A click on a table opens its rows in a tab. **Structure**, **Relations**, **ER Diagram** and completion read the tab's database.
+- **Dump Schema…**, **Dump Table…** and **Refresh Materialized View** act on the database they are under.
+- A tab's toolbar shows its database in the address, such as `postgres@127.0.0.1:5432/shop_archive`.
+- Two databases can each have a table of the same name. Each table opens in its own tab.
+- If a database refuses the session, the tree shows the database's error under its name. To try again, close the database and open it.
+- The sidebar's search finds another database by its name. It finds the tables of the databases you have opened.
+- **Disconnect** closes the sessions of the other databases too.
+
+The menu of a database has three items:
+
+| Item | What it does |
+| --- | --- |
+| **New Query** | Opens a query tab on that database |
+| **Run SQL File…** | Runs a SQL file on that database |
+| **Refresh** | Reloads the database's schemas and tables. Disabled until you open the database |
+
+**Roles**, [**Activity**](#activity) and [**Locks**](#locks) belong to the server, so they stay with the connection. The [history](../queries/#history) is one for the connection, whichever database a query ran on.
+
+You can't create, rename or drop a database from the tree, run one query across two databases, or change the database of a query tab that is already open.
 
 ### Materialized views
 

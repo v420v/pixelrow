@@ -248,6 +248,7 @@ Use it again to bring back the tab closed before that one.
 
 - The tab comes back in its connection's [space](../spaces/), in the pane and at the place it was closed from, in front. A pinned tab comes back pinned. If its pane is gone, the tab opens in the pane with the focus.
 - A query comes back with its title and the text of its editor. Its results do not.
+- A tab on one of a server's [other databases](../connections/#other-databases) comes back on that database.
 - A table comes back with its condition and the view that was showing, and a diagram with its schema. If the connection is open in the sidebar, the tab reads from the database again. If it isn't, the tab shows **Not connected** until you click **Connect**.
 - Edits that were not committed don't come back, and neither does the order a table was sorted in.
 - Tabs closed with **Close Tabs** come back one at a time, the last one closed first.
