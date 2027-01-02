@@ -26,31 +26,46 @@ see Exported 500 rows to customers.csv
 
 The file is in the evidence folder. Read it: the first line is the names of the columns.
 
-To see two exports at once, start the second while the first still reads. `showcase.many_rows` of shop has 250,000 rows, so its export lasts long enough to start another in the tab of a second table:
+An export of `showcase.many_rows`, the largest table, ends within the step that started it. To see one running, lock its table in a query tab of the app first, and unlock it to let the export end. On blog (MySQL):
 
 ```
+click showcase
 click many_rows
 see 100+ rows ·
-saveas many_rows.csv
+rightclick blog
+menu New Query
+type LOCK TABLES showcase.many_rows WRITE
+key cmd+enter
+see 0 rows
+key cmd+shift+[
+saveas many.csv
 click Export
 menu Export as CSV…
-see Exporting to many_rows.csv
-click customers
-see 100+ rows ·
-saveas customers.csv
-click Export
-menu Export as CSV…
-see Exported 500 rows to customers.csv
-see Exporting to many_rows.csv
-shot two-rows
+see Exporting to many.csv
 ```
 
-With a dump as the second task, the steps are in [dumps.md](dumps.md).
+While it waits, a second task to the same file is refused. `saveas` takes a name once in a run, so name the file again with `saveagain`:
+
+```
+saveagain many.csv
+click Export
+menu Export as JSON…
+see A running dump or export is already writing many.csv
+shot export-refused The second export shows as a failed row while the first still runs
+key cmd+shift+]
+key cmd+a
+type UNLOCK TABLES
+key cmd+enter
+see Exported 200,000 rows to many.csv
+```
+
+The table must be open before the lock, as opening it reads it. For a dump to that file, `saveagain many.csv` before `click Dump…`: the dialog stays, with the same sentence.
+With a dump or a SQL file as the other task, the steps are in [dumps.md](dumps.md).
+To see the rows scroll, make the window small (`size 1100 560`) and end seven tasks: the foot keeps to a third of the sidebar.
 
 ## Gotchas
 
 - The rows are at the foot of the sidebar, whichever tab is in front. `click Cancel` and `click Dismiss` go to the first row that has one.
-
 - Without `saveas` before it, the dialog is canceled and nothing is written.
 - An export reads every row of the table, not only the page in view, so the count is the table's.
 - The report says the name the app suggested to the save dialog, as `shop-customers.csv`, which is how to show the extension of a format.

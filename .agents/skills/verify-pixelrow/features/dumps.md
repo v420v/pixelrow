@@ -75,28 +75,28 @@ see is an archive of pg_dump and not a SQL file
 `refused click Run` does not pass there: the click on the dimmed button goes through and starts nothing, so prove it by the dialog that stays and a `shot`.
 On a read-only connection **Run SQL File…** is in the menu and disabled: `refused menu Run SQL File…`.
 
-To see two rows at once, start a dump while something slow still runs. An export of `showcase.many_rows` of shop writes 250,000 rows, which gives the time for it (see [files.md](files.md) for the export):
+To see several rows at once, start a task that lasts: a SQL file that only sleeps, which changes nothing. On MySQL, a file with `DO SLEEP(12);` runs for 12 seconds. Then start a dump while it runs:
 
 ```
-click many_rows
-see 100+ rows ·
-saveas many_rows.csv
-click Export
-menu Export as CSV…
-see Exporting to many_rows.csv
-rightclick categories
+choose build/evidence/<name>/slow.sql
+rightclick blog
+menu Run SQL File…
+see slow.sql
+click Run
+see Running slow.sql
+rightclick tags
 menu Dump Table…
-saveas categories.sql
+saveas tags.sql
 click Dump…
-see Dumped public.categories to categories.sql
-see Exporting to many_rows.csv
-shot two-rows The dump ended in its own row while the export still runs in its row
-see rows to many_rows.csv
+see Dumped blog.tags to tags.sql
+see Running slow.sql
+shot two-rows The dump ended in its own row while the SQL file still runs in its row
+see Ran slow.sql on blog
 shot two-outcomes Each of the two has its own outcome and its own Dismiss
 ```
 
-Two dumps of small tables both end before a `shot` shows them running, so that pair shows the two outcomes alone.
-For the refusal, `saveas many_rows.csv` again before `click Dump…` while the export runs, then `see A running dump or export is already writing many_rows.csv`.
+`choose` comes before the menu, as **Run SQL File…** asks for the file first.
+A dump or an export of the tables of `dev/db` ends within the step that started it, so it is never seen running on its own: see [files.md](files.md) for how to make an export wait, and for the refusal of a file that a running task writes.
 
 ## Gotchas
 

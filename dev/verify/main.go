@@ -61,6 +61,8 @@ A script holds one step on a line. A line that starts with # is a comment, and i
   texts <name>         write every text of the window to <name>.txt
   saveas <name>        make the next dialog that asks where to save answer with that file of the evidence;
                        the report says the name the app suggested
+  saveagain <name>     make the next dialog that asks where to save answer with a file an earlier saveas named,
+                       for what the app must refuse, or must write over it
   choose <path>        make the next dialog that asks for a file to open answer with that file
   config <path>        replace the config file of the run with that file, for Reload to read
   home <name> <path>   copy that file into the home folder of the run under that name, readable by its owner alone:
@@ -469,6 +471,11 @@ func (s *session) do(st step) (note string, err error) {
 		if s.saveAs, err = filepath.Abs(filepath.Join(s.out, file)); err == nil {
 			note = fmt.Sprintf(" → [%s](%s)", file, file)
 		}
+	case "saveagain":
+		if !slices.Contains(s.saved, st.arg) {
+			return "", fmt.Errorf("no saveas named %q before this step: saveagain takes the name of one", st.arg)
+		}
+		s.saveAs, err = filepath.Abs(filepath.Join(s.out, st.arg))
 	case "config":
 		var text []byte
 		if text, err = os.ReadFile(st.arg); err == nil {

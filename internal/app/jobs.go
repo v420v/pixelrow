@@ -46,7 +46,6 @@ type jobOutcome struct {
 	failed bool
 }
 
-// task is what start is asked to run.
 type task struct {
 	label    string
 	progress func() (text string, fraction float64)
