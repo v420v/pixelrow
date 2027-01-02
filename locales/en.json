@@ -168,6 +168,8 @@
   "@sidebarProcedure": {"description": "The tooltip of a procedure in the tree."},
   "sidebarRoles": "Roles",
   "@sidebarRoles": {"description": "The folder of the roles and users of a server, after its schemas."},
+  "sidebarOtherDatabases": "Other Databases",
+  "@sidebarOtherDatabases": {"description": "The folder of the databases of a server that are not the connection's own, after its schemas and before its roles."},
   "sidebarOpen": "Open",
   "@sidebarOpen": {"description": "In the menu of a table, which opens its rows in a tab, of a function or a procedure, which opens how it is created, and of a role, which opens what it may do."},
   "sidebarDumpTable": "Dump Table…",

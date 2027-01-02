@@ -288,7 +288,7 @@ func TestReopeningClosedTabs(t *testing.T) {
 	// table opens the table users of shop under a condition, and returns its tab once it has its rows.
 	table := func(t *testing.T, w *sideWindow) *tab {
 		t.Helper()
-		w.a.openRows("shop", "public", "users", `"id" = 2`)
+		w.a.openRows("shop", "", "public", "users", `"id" = 2`)
 		tb := w.a.tabs[w.a.active]
 		read(t, tb)
 		w.settle()
@@ -312,7 +312,7 @@ func TestReopeningClosedTabs(t *testing.T) {
 	})
 	t.Run("brings a diagram back with its schema", func(t *testing.T) {
 		w := start(t)
-		w.a.openDiagram("shop", "public")
+		w.a.openDiagram("shop", "", "public")
 		w.a.closeTab(w.a.active)
 		key(w)
 		if tb := front(w); tb.diagram == nil || tb.diagram.schema != "public" {
@@ -332,7 +332,7 @@ func TestReopeningClosedTabs(t *testing.T) {
 	})
 	t.Run("connects to no database to bring a diagram back, and shows Not connected with Connect", func(t *testing.T) {
 		w := start(t)
-		w.a.openDiagram("shop", "public")
+		w.a.openDiagram("shop", "", "public")
 		w.a.closeTab(w.a.active)
 		asked := len(*queries)
 		key(w)
@@ -438,7 +438,7 @@ func TestReopeningClosedTabs(t *testing.T) {
 		w := start(t)
 		w.a.newQuery("blog")
 		table(t, w)
-		w.a.openDiagram("shop", "public")
+		w.a.openDiagram("shop", "", "public")
 		for range 3 {
 			w.a.closeTab(len(w.a.tabs) - 1)
 		}

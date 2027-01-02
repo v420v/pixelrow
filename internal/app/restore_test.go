@@ -74,10 +74,10 @@ func TestRestoringTabs(t *testing.T) {
 	first := start()
 	first.newQuery("blog")
 	first.tabs[0].pane.SetText("SELECT 1;\nSELECT 2;")
-	first.openRows("shop", "public", "users", `"id" = 2`)
+	first.openRows("shop", "", "public", "users", `"id" = 2`)
 	wait(t)
 	first.tabs[1].view = 1
-	first.openDiagram("shop", "public")
+	first.openDiagram("shop", "", "public")
 	first.newQuery("shop")
 	first.tabs[3].pane.SetText("SELECT 3")
 	first.newQuery("blog")

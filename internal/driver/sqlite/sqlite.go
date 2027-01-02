@@ -159,11 +159,7 @@ func (c *conn) read(ctx context.Context, query string, args []string, row func(s
 	return wrapErr(ctx, stmt.Err())
 }
 
-// Databases and Schemas return the same names: the file opened is main, and those attached to it follow.
-func (c *conn) Databases(ctx context.Context) ([]string, error) {
-	return c.Schemas(ctx)
-}
-
+// The file opened is main, and those attached to it follow.
 func (c *conn) Schemas(ctx context.Context) ([]string, error) {
 	var names []string
 	// temp holds what this session alone made, which is nothing.

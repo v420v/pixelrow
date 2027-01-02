@@ -80,7 +80,7 @@ func (a *App) keep() {
 
 // kept is what comes back of the tab, for the next run or when it is opened again after it was closed: nothing of where it was.
 func (tb *tab) kept() config.Tab {
-	k := config.Tab{Connection: tb.conn, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Pinned: tb.pinned}
+	k := config.Tab{Connection: tb.conn, Database: tb.database, Title: tb.title, Text: tb.pane.editor.Buffer.String(), View: tb.view, Pinned: tb.pinned}
 	switch {
 	case tb.diagram != nil:
 		k.Schema, k.Diagram, k.Text = tb.diagram.schema, true, ""
@@ -172,16 +172,16 @@ func (a *App) restored(k config.Tab) *tab {
 		return nil
 	}
 	if k.Table == "" && !k.Diagram {
-		tb := a.addTab(k.Connection, "", k.Title)
+		tb := a.addTab(k.Connection, k.Database, "", k.Title)
 		tb.pane.SetText(k.Text)
 		return tb
 	}
 	var tb *tab
 	if k.Diagram {
-		tb = a.diagramTab(k.Connection, k.Schema)
+		tb = a.diagramTab(k.Connection, k.Database, k.Schema)
 	} else {
 		conf, _ := a.connections.conf(k.Connection)
-		tb = a.tableTab(k.Connection, k.Schema, k.Table, condition(k.Text), a.drivers[conf.Kind])
+		tb = a.tableTab(k.Connection, k.Database, k.Schema, k.Table, condition(k.Text), a.drivers[conf.Kind])
 		// The field shows the condition as it was written, which may not be one yet.
 		tb.pane.SetText(k.Text)
 		tb.view = min(max(k.View, 0), 2)

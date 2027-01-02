@@ -283,7 +283,7 @@ func TestSizesOfATable(t *testing.T) {
 			TabsPath:   filepath.Join(dir, "tabs.json"),
 			Update:     func(fn func()) { shows <- fn },
 		})
-		s := a.tableTab("locked", "showcase", "many_rows", "", drv).structure
+		s := a.tableTab("locked", "", "showcase", "many_rows", "", drv).structure
 		tester := ui.NewTester(s.view, 1100, 800)
 		tester.Frame()
 		select {

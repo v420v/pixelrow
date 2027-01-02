@@ -86,7 +86,7 @@ func TestDumpFormat(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				a, _ := kindsApp(t)
 				tester := ui.NewTester(a.View, 900, 800)
-				a.dumper.ask(tt.conn, "public", "users")
+				a.dumper.ask(tt.conn, "", "public", "users")
 				tester.Frame()
 				if !shows(tester, locales.DumpGzip()) {
 					t.Fatal("the dialog of the dump does not show")
@@ -114,7 +114,7 @@ func TestDumpFormat(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				a, _ := kindsApp(t)
 				tester := ui.NewTester(a.View, 900, 800)
-				a.dumper.ask("pg", "public", "users")
+				a.dumper.ask("pg", "", "public", "users")
 				tester.Frame()
 				if tt.custom {
 					if err := tester.Click(locales.DumpFormatCustom()); err != nil {
@@ -178,7 +178,7 @@ func TestDumpFormat(t *testing.T) {
 					got, gotPath = o, path
 					return 0, nil
 				}
-				a.dumper.ask("pg", "public", "users")
+				a.dumper.ask("pg", "", "public", "users")
 				f := a.dumper.form
 				f.custom, f.drop, f.gzip = tt.form.custom, tt.form.drop, tt.form.gzip
 				// Any file that exists stands for the program, which the fake run never starts.

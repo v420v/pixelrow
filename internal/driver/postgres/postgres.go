@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -156,11 +157,22 @@ func (c *conn) Close() error {
 	return c.pg.Close(ctx)
 }
 
-func (c *conn) Databases(ctx context.Context) ([]string, error) {
-	return c.names(ctx, `
+var _ driver.Reaching = (*conn)(nil)
+
+func (c *conn) OtherDatabases(ctx context.Context) ([]string, error) {
+	names, err := c.names(ctx, `
 		SELECT datname FROM pg_database
-		WHERE NOT datistemplate AND datallowconn
+		WHERE NOT datistemplate AND datallowconn AND datname <> current_database()
 		ORDER BY datname`)
+	return reachable(names, c.cockroach), err
+}
+
+// reachable leaves out of names the database CockroachDB keeps for itself, which is the server's own as a template of PostgreSQL is.
+func reachable(names []string, cockroach bool) []string {
+	if !cockroach {
+		return names
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return name == "system" })
 }
 
 func (c *conn) Schemas(ctx context.Context) ([]string, error) {

@@ -139,7 +139,7 @@ func TestConnectionsOfTheApp(t *testing.T) {
 	})
 	t.Run("takes the password of a connection made in the app from the keychain", func(t *testing.T) {
 		a, opened, _ := appWith(t, conf, mine, 0o600, keychain(t))
-		if _, err := a.connections.dial(t.Context(), "made"); err != nil {
+		if _, err := a.connections.dial(t.Context(), "made", ""); err != nil {
 			t.Fatal(err)
 		}
 		if opened.Password != "stored secret" {
@@ -148,7 +148,7 @@ func TestConnectionsOfTheApp(t *testing.T) {
 	})
 	t.Run("never looks in the keychain for a connection of config.toml", func(t *testing.T) {
 		a, opened, _ := appWith(t, conf, mine, 0o600, keychain(t))
-		if _, err := a.connections.dial(t.Context(), "first"); err != nil {
+		if _, err := a.connections.dial(t.Context(), "first", ""); err != nil {
 			t.Fatal(err)
 		}
 		if opened.Password != "config secret" {
@@ -157,7 +157,7 @@ func TestConnectionsOfTheApp(t *testing.T) {
 	})
 	t.Run("keeps the secrets in connections.toml where the system has no keychain", func(t *testing.T) {
 		a, opened, _ := appWith(t, conf, "[connections.made]\nhost = \"h\"\npassword = \"file secret\"\n", 0o600, nil)
-		if _, err := a.connections.dial(t.Context(), "made"); err != nil {
+		if _, err := a.connections.dial(t.Context(), "made", ""); err != nil {
 			t.Fatal(err)
 		}
 		if opened.Password != "file secret" {
@@ -196,7 +196,7 @@ func TestConnectionsOfTheApp(t *testing.T) {
 		if a.connections.mineErr == nil {
 			t.Error("the reload kept no error for connections.toml")
 		}
-		if _, err := a.connections.dial(t.Context(), "made"); err != nil {
+		if _, err := a.connections.dial(t.Context(), "made", ""); err != nil {
 			t.Fatal(err)
 		}
 		if opened.Password != "stored secret" {
@@ -212,7 +212,7 @@ func TestConnectionsOfTheApp(t *testing.T) {
 			dumped <- o
 			return 0, nil
 		}
-		a.dumper.ask("made", "public", "users")
+		a.dumper.ask("made", "", "public", "users")
 		// Any file that exists stands for the program, which the fake run never starts.
 		a.dumper.form.program = a.connections.path
 		a.dumper.start()
