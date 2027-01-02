@@ -357,7 +357,7 @@ func (e *connEditor) confirmDelete() {
 // moved tells, at the foot of the sidebar, why the saved queries of the connection name did not follow what was done to it, if err says so.
 func (e *connEditor) moved(name string, err error) {
 	if err != nil {
-		e.jobs.last = &jobOutcome{text: locales.SavedNotWritten(name, err.Error()), detail: err.Error(), failed: true}
+		e.jobs.tell(locales.SavedNotWritten(name, err.Error()), err.Error(), true)
 	}
 }
 

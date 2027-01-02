@@ -432,6 +432,21 @@ func TestSavedQueries(t *testing.T) {
 				t.Errorf("queries.json holds %+v, want %+v", got, want)
 			}
 		})
+		t.Run("are reported at the foot of the sidebar when they cannot follow a renamed connection", func(t *testing.T) {
+			e, saved := made(t)
+			// A file of the folder stands where a folder would have to be, so that nothing can be written.
+			saved.path = filepath.Join(e.data, "queries.json")
+			if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
+				t.Fatal(err)
+			}
+			e.fill(locales.ConnFormName(), "-renamed")
+			e.click(locales.ConnFormSave())
+			e.next()
+			want := locales.SavedNotWritten("made-renamed", "")
+			if !slices.ContainsFunc(e.tester.Texts(), func(text string) bool { return strings.HasPrefix(text, want) }) {
+				t.Errorf("the window shows %q, want a text that starts with %q", e.tester.Texts(), want)
+			}
+		})
 		t.Run("stay as they are when the connection is saved under the name it had", func(t *testing.T) {
 			e, saved := made(t)
 			if err := e.menu("made", locales.SidebarEditConnection()); err != nil {
